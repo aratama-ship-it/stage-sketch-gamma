@@ -39,7 +39,7 @@ ${vid("timeline-play", "Opening the timeline in scene 1-2 of “Romeo and Juliet
         html: `
 <p>Press ${kbd("E")} to open all timeline lanes, including dialogue. Add an M cue with ${ui("＋")} in the music lane, then double-click it. Use ${ui("Upload audio")} for a local file or choose a registered track in ${ui("Audio")}.</p>
 ${table(["Control", "Meaning"], [
-  [ui("Upload audio"), "Audio stays <strong>on this device</strong>; show exports contain references, not audio files"],
+  [ui("Upload audio"), "Audio stays <strong>on this device</strong>. The .stageproj.zip from Export includes connected audio, but JSON files do not"],
   [ui("Audio"), "Each M cue starts its selected track and stops the previous track. Another cue restarts even the same track"],
   [ui("Gain (dB)"), "Volume correction for this M cue"],
   [ui("Audio start offset (seconds)"), "New selections start at zero; migrated audio retains its existing offset"],

@@ -193,6 +193,7 @@
       row.append(copy);
       const done=mode==='legacy'&&saved.has(entry.id),button=element('button','stage-minor-action',tx(done?'保存済み':mode==='samples'?'入手して開く':'プロジェクトとして保存'));
       button.type='button';button.disabled=busy||done;button.onclick=()=>acquire(entry,button);row.append(button);list.append(row);
+      if (mode === 'samples') button.setAttribute('data-contract-view', '');
     }
   }
   async function fetchLocal(url,signal){const response=await root.fetch(url,{credentials:'same-origin',signal});if(!response.ok||response.redirected)fail('library-fetch');return response;}
@@ -256,10 +257,10 @@
     try{return visibleSamples(validateIndex(await(await fetchLocal('./stage-samples/library/index.json',controller.signal)).json()));}
     finally{root.clearTimeout(timer);}
   }
-  async function open(nextMode='samples'){
+  async function open(nextMode='samples', {returnFocus} = {}){
     if(nextMode==='legacy'&&!native())return;
     if(busy)return;
-    host?.closeShows?.();makeDialog();previous=document.activeElement;closeRequested=false;mode=nextMode;entries=[];errorBox.hidden=true;
+    host?.closeShows?.();makeDialog();previous=returnFocus || document.activeElement;closeRequested=false;mode=nextMode;entries=[];errorBox.hidden=true;
     if(!dialog.open){dialog.hidden=false;dialog.showModal();}render();status.textContent=tx('読み込んでいます…');const token=++loadGeneration;
     try{const data=nextMode==='samples'?await loadIndex():await readLegacy(root);if(token!==loadGeneration)return;entries=data;render();
       if(requestedFeature&&nextMode==='samples'&&native()){

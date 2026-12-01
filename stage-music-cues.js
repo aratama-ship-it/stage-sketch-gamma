@@ -171,9 +171,10 @@
     for(let i=0;i<clips.length-1;i++)clips[i].end=Math.min(clips[i].end,clips[i+1].start);
     return {clips,errors};
   }
-  function editCue(project,id,patch,TD) {
+  function editCue(project,id,patch,TD,alternatives=root.STAGE_SCENE_ALTERNATIVES) {
     const cue=project.cues.find(c=>c.id===id && c.kind==='timeline' && c.cueType==='music');
     if(!cue)return false;
+    const edited = {...cue};
     if(patch.showSeconds !== undefined) {
       const seconds=patch.showSeconds,d=TD.resolve(project),old=TD.cuePosition(d,cue);
       if(!Number.isFinite(seconds)||!old||d.config&&!d.valid||seconds<0||seconds>=d.duration
@@ -184,14 +185,18 @@
         const map=song?TD.timelineOffset(d,song):{offset:section.start,errors:[]};
         const at=Math.round((seconds-map.offset)*10)/10;
         if(map.offset===null||map.errors.length||seconds<section.start||seconds>=section.end||at<0)return false;
-        cue.atSeconds=at;
+        edited.atSeconds=at;
       }else{
         const source=d.byId.get(cue.sceneId),target=d.scenes.find(s=>seconds>=s.start&&seconds<s.end);
         if(!source||!target||source.sectionId!==target.sectionId)return false;
-        cue.sceneId=target.id;cue.offsetSeconds=Math.round((seconds-target.start)*10)/10;
+        edited.sceneId=target.id;edited.offsetSeconds=Math.round((seconds-target.start)*10)/10;
       }
     }
-    if(typeof patch.memo==='string')cue.memo=patch.memo.slice(0,2000);
+    if(typeof patch.memo==='string')edited.memo=patch.memo.slice(0,2000);
+    const move = alternatives?.planCueMove(project,cue,edited,{confirmed:patch.confirmed});
+    if (move?.moveConfirmation) return move;
+    Object.assign(cue,edited);
+    move?.apply(cue);
     return true;
   }
   const api=Object.freeze({migrate,needsMigration,binding,bindingTable,activeCues,schedule,editCue,supported});

@@ -1,4 +1,4 @@
-@import url("gamma-select.css?v=20261115-v0420");
+@import url("gamma-select.css?v=20261116-v0421");
 :root {
   --study-bg: var(--desk); --study-panel: var(--desk-2); --study-ink: var(--milk);
   --study-muted: var(--ink-soft-sm); --study-accent: var(--brass); --study-danger: var(--rust-ink);
@@ -35,7 +35,7 @@
 .study-block { padding-block: var(--study-s4); border-top: 1px solid var(--study-muted); }
 .study-status { min-height: 26px; white-space: pre-wrap; }
 button.study-entry { font: var(--study-small)/1.6 var(--study-font); margin: var(--study-s2); }
-dialog.study { margin: auto; font-weight: 400; width: min(var(--study-dialog), calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: var(--study-s6); border: 1px solid var(--study-muted); border-radius: var(--study-radius); overflow-y: auto; }
+dialog.study { margin: auto; font-weight: 400; width: min(var(--study-dialog), calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: var(--study-s6); border: 1px solid var(--line-dark); border-radius: var(--study-radius); overflow-y: auto; }
 dialog.study::backdrop { background: #211d19d9; }
 .study-dialog-top { display: flex; justify-content: space-between; gap: var(--study-s4); align-items: start; }
 .study-notes { margin: 0; padding-left: var(--study-s6); }

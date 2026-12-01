@@ -141,6 +141,7 @@
     });
     let active = true, opened = false, readOnly = false, runtime = null, generation = 0, messageGeneration = 0;
     let audio = new Map(), removedAudio = new Map(), lastSent = null, opening = Promise.resolve(), readOnlyValue = null;
+    let contractViewing = null, expirySnapshotOwner = null;
     const pendingAudio = new Set();
     const uploadingAudio = new Set();
     const audioConfirmations = new Map(), timedOutConfirmations = new Map();
@@ -151,6 +152,7 @@
     const initialOpen = new Promise(resolve => { resolveInitial = resolve; });
     const capability = "documentSessionV1";
     const driveRequests = new Map();
+    let pendingFileSave = null;
     const driveBackupAvailable = () => active && opened && owner && !readOnly && !tentative && !transition && !prepared
       && shellSession?.capabilities?.includes("driveBackupV1") === true;
     function driveBackupRequest(action, options = {}) {
@@ -185,9 +187,28 @@
       if (!payload || !matches(payload) || !tokenOK(payload.requestId)) throw Error("Stale document request");
       return {...identity(), requestId:payload.requestId};
     }
+    function saveFile(expectedOwner) {
+      if (!matches(expectedOwner) || tentative || transition || prepared) return Promise.resolve("NATIVE_SAVE_STALE");
+      if (!owner || !shellSession?.capabilities?.includes("explicitFileSaveV1")) return Promise.resolve("NATIVE_SAVE_UNSUPPORTED");
+      if (!active || !opened || readOnly) return Promise.resolve("NATIVE_SAVE_UNCONFIRMED");
+      if (pendingFileSave) return Promise.resolve("NATIVE_SAVE_PENDING");
+      const source = {...identity(), requestId:requestId()};
+      return new Promise(resolve => {
+        const finish = code => {
+          host.clearTimeout(timer);
+          pendingFileSave = null;
+          resolve(code);
+        };
+        const timer = host.setTimeout(() => finish("NATIVE_SAVE_TIMEOUT"), 120000);
+        pendingFileSave = {source, finish};
+        try { ownedPost("saveProjectFile", source); }
+        catch (_) { finish("NATIVE_SAVE_UNCONFIRMED"); }
+      });
+    }
     // Publish the same runtime capability used by every document operation.
     // A prepared/tentative delivery stays blocked until explicit commit or rollback.
     function setTransitioning(value) {
+      if (value) pendingFileSave?.finish("NATIVE_SAVE_STALE");
       if(value)for(const [id,pending] of driveRequests){host.clearTimeout(pending.timer);driveRequests.delete(id);pending.reject(Object.assign(Error('stale-context'),{code:'stale-context'}));}
 
       runtime.setTransitioning?.(value);
@@ -337,7 +358,7 @@
           if (payload.show !== "") lastSent = contentSignature(runtime.snapshot().show);
           ownedPost("opened", {...incoming,requestId:payload.requestId}, {ok:true});
           // Old shells retain ordinary saving/export. They cannot initiate a second open.
-          if (!incoming) { tentative = null;runtime.commitTransition?.(); setTransitioning(false); host.STAGE_WELCOME?.hide({restoreEditor:false}); if (payload.show === "") changed(); }
+          if (!incoming) { tentative = null;runtime.commitTransition?.(); setTransitioning(false); host.STAGE_WELCOME?.hide({restoreEditor:false}); if (payload.show === "") changed(true, { openingBlank: true }); }
         } catch (error) {
           if (tentative !== delivery) return;
           restoreTentative();
@@ -359,12 +380,30 @@
         return JSON.stringify(document);
       } catch (_) { return show; }
     }
-    function changed(force = false) {
-      if (!active || !opened || readOnly || tentative) return false;
+    function updateContractStatus(viewing) {
+      if (contractViewing === false && viewing && opened && !tentative && !readOnly) expirySnapshotOwner = identity();
+      contractViewing = viewing;
+      if (!viewing) expirySnapshotOwner = null;
+      if (expirySnapshotOwner) {
+        // Snapshot edits at the existing licence boundary, before changing the native UI state.
+        // If delivery fails, keep the same document's permission for its next flush.
+        try { changed(); } catch (_) { /* flush will retry and surface a failure */ }
+      }
+    }
+    function maySendContent() {
+      return !contractViewing || (expirySnapshotOwner && matches(expirySnapshotOwner));
+    }
+    function changed(force = false, { openingBlank = false } = {}) {
+      if (!active || !opened || readOnly || tentative || !maySendContent()) return false;
       const value = readOnlyValue || runtime.snapshot();
-      if (!force && contentSignature(value.show) === lastSent) return true;
-      if (host.__GAMMA_TRACE_PERFORMANCE) post("performanceStage", {stage:"changed-post", at:Date.now()});
-      post("changed", { ...value, generation:++messageGeneration }); lastSent = contentSignature(value.show); return true;
+      const signature = contentSignature(value.show), contentChanged = !openingBlank && signature !== lastSent;
+      if (force || contentChanged) {
+        if (host.__GAMMA_TRACE_PERFORMANCE) post("performanceStage", {stage:"changed-post", at:Date.now()});
+        post("changed", { ...value, contentChanged, generation:++messageGeneration });
+        lastSent = signature;
+      }
+      expirySnapshotOwner = null;
+      return true;
     }
     async function flush(payload) {
       const source = operation(payload), token = generation;
@@ -376,9 +415,12 @@
         await Promise.all([...pendingAudio]);
         if (token !== generation || !matches(source) || tentative) throw Error("Stale document flush");
         const value = readOnlyValue || runtime.snapshot();
+        const signature = contentSignature(value.show), maySend = maySendContent() && !readOnly;
         sendThumbnail();
         const draftRecoveryRecords=payload?.draftRecoverySnapshot===true ? collectCloseDrafts() : undefined;
-        ownedPost("flushed", source, {...value,...(draftRecoveryRecords ? {draftRecoveryRecords} : {}),generation:++messageGeneration}); lastSent = contentSignature(value.show);
+        ownedPost("flushed", source, {...value,...(draftRecoveryRecords ? {draftRecoveryRecords} : {}),
+          contentChanged: Boolean(maySend && signature !== lastSent), generation:++messageGeneration});
+        if (maySend) { lastSent = signature; expirySnapshotOwner = null; }
         return true;
       } catch (error) {
         ownedPost("flushFailed", source, {error:String(error.message || error)});
@@ -457,7 +499,8 @@
       venueVersionResult(payload) {
         const ticket = venueRequests.get(payload?.requestId);
         if (!ticket || ticket.receiptReceived || !fields.every(key => payload[key] === ticket.source[key]) || payload.operationId && payload.operationId !== ticket.operationId) return false;
-        if (payload.ok === true && (!ticket.committed || payload.saved !== true || payload.verified !== true || !payload.path)) return false;
+        const verifiedDestination = payload.hasFile === false ? !ticket.versioned && !payload.path : Boolean(payload.path);
+        if (payload.ok === true && (!ticket.committed || payload.saved !== true || payload.verified !== true || !verifiedDestination)) return false;
         ticket.receiptReceived = true;
         venueReceipts.set(ticket.operationId, structuredClone(payload));
         host.dispatchEvent?.(new CustomEvent("stageSketchProject:venueReceipt", {detail:payload}));
@@ -575,7 +618,7 @@
           Object.assign(parent.source,identity());parent.token=generation;parent.runtime=runtime.captureRuntime?.();
         }
         setTransitioning(Boolean(parent && transition === parent));
-        host.STAGE_WELCOME?.hide({restoreEditor:false}); if (empty) changed(); return true;
+        host.STAGE_WELCOME?.hide({restoreEditor:false}); if (empty) changed(true, { openingBlank: true }); return true;
       },
       rollbackDocumentTransition(payload) {
         if (!tentative || !matches(payload) || tentative.requestId !== payload?.requestId) return false;
@@ -603,6 +646,20 @@
       saveState(payload) {
         if (!matches(payload) || !payload || !["received", "saving", "saved", "failed", "hold"].includes(payload.state) || !Number.isFinite(Date.parse(payload.at))) return;
         if (owner && !tokenOK(payload.requestId)) return;
+        if (payload.detailCurated === true && typeof payload.detail === "string" && payload.detailTranslations) {
+          // Shell-only keys can be relabelled when the Web UI changes language.
+          for (const [language, pack] of Object.entries(host.SHOSAI_I18N_PACKS || {})) {
+            const translation = payload.detailTranslations[language];
+            if (pack.text && typeof translation === "string" && translation && !Object.hasOwn(pack.text, payload.detail))
+              Object.defineProperty(pack.text, payload.detail, {value:translation, writable:true, enumerable:true, configurable:true});
+          }
+        }
+        const pending = pendingFileSave;
+        if (pending && payload.requestId === pending.source.requestId && matches(pending.source)) {
+          if (payload.cancelled === true) pending.finish("NATIVE_SAVE_CANCELLED");
+          else if (["failed", "hold"].includes(payload.state)) pending.finish("NATIVE_SAVE_UNCONFIRMED");
+          else if (payload.state === "saved") pending.finish(payload.hasFile === true ? null : "NATIVE_SAVE_UNNAMED");
+        }
         // A warning belongs to this delivery and survives received/saving until a
         // successful receipt. A different delivery starts without the old receipt.
         if (!["failed", "hold"].includes(noticeReceipt?.state) || ["saved", "failed", "hold"].includes(payload.state))
@@ -692,11 +749,12 @@
           throw Object.assign(Error("source-changed"), {stage:"source-changed"});
         changed(true); // ordered source snapshot, never the candidate, before cloning
         return await new Promise(resolve => {
-          const ticket = {source,operationId,resolve,expired:false};
+          const ticket = {source,operationId,resolve,versioned:candidate.versioned,expired:false};
           venueRequest = ticket; venueRequests.set(source.requestId,ticket);
           ticket.timer = preparation.timer;
           preparation.sentCandidate=true;
-          ownedPost("createVenueVersion",source,{operationId,sourceShow,show:candidate.show,title:candidate.title,versioned:candidate.versioned,...parentData});
+          ownedPost("createVenueVersion",source,{operationId,sourceShow,show:candidate.show,title:candidate.title,versioned:candidate.versioned,
+            ...(candidate.explainVenueChange === true ? {explainVenueChange:true} : {}),...parentData});
         });
       } catch (error) {
         if (venueRequest?.source === source) { venueRequest=null;ownedPost("cancelVenueVersion",source); }
@@ -737,7 +795,7 @@
       },
       put(id, file, { durationSeconds = 0 } = {}) {
         if (file?.size > audioLimit) return Promise.reject(Error(audioSizeMessage));
-        if (!active || !opened || tentative || readOnly || !validId(id) || !file?.size
+        if (!active || !opened || tentative || readOnly || contractViewing || !validId(id) || !file?.size
             || !Number.isFinite(durationSeconds) || durationSeconds < 0) return Promise.reject(Error("Invalid project audio upload"));
         const token = generation, source = {...identity(),requestId:requestId()};
         if (uploadingAudio.has(id)) return Promise.reject(Error("Project audio confirmation pending"));
@@ -773,7 +831,7 @@
         return job;
       },
       async remove(id) {
-        if (!opened || readOnly || !validId(id)) return false;
+        if (!opened || readOnly || contractViewing || !validId(id)) return false;
         const entry = audio.get(id), token = generation;
         // Keep only the removed source in memory for this page's existing Undo.
         // The package retains its bytes, but after audioRemoved its GET is offline.
@@ -820,7 +878,7 @@
     host.addEventListener?.("pageshow", event => { if (event.persisted && active) sendReady(); });
     sendReady();
     return {
-      initialOpen, store, changed, identity, matches, createVenueVersion, cancelVenueVersion, driveBackupAvailable, driveBackupRequest,
+      initialOpen, store, changed, updateContractStatus, identity, matches, saveFile, createVenueVersion, cancelVenueVersion, driveBackupAvailable, driveBackupRequest,
       get standardRigParentStatus() { return standardRigParentStatus; },
       venueOperationFor(intent) {
         const key=JSON.stringify([identity().documentSessionId,contentSignature(runtime.snapshot().show),intent]);

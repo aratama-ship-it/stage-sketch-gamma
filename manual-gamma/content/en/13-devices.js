@@ -16,27 +16,27 @@
     "F-25",
     "F-26"
   ],
-  "html": "<p>Studio and Company include Rehearsal to the right of Run of show. Lite and read-only viewers do not. On iPad, use the Stage and Rehearsal tabs at the top. The phone reader has no rehearsal tab. At 760px or less, controls stack below the diagrams. E opens the timeline; T switches diagrams. Device-specific pen input and the packaged Mac app require separate checks.</p>"
+  "html": "<p>Studio and Company include Rehearsal to the right of Run of show. Lite and read-only viewers do not. The phone reader has no rehearsal tab. At 760px or less, controls stack below the diagrams. E opens the timeline; T switches diagrams. Device-specific pen input and the packaged Mac app require separate checks.</p>"
 },
       {
         id: "browser-storage", title: "Browser saving and file backups", status: "sourced",
         keywords: ["Safari", "backup", "保存", "控え", "7日", "ホーム画面", "Mac", "passphrase", "download", "installation"],
         html: `
-<p>Shows in the browser version are first saved automatically in this device’s browser. Browser settings or a long period of inactivity may erase them. We recommend the Mac version for everyday work. When using the browser version on another computer, export a backup file.</p>
-<h4>Autosave JSON files in Chrome or Edge</h4>
-<p>Open “Autosave to a JSON file” in the Information panel and use “Choose destination” to select a dedicated .stagesketch file. An existing JSON file requires explicit overwrite confirmation. Cancelling the picker keeps the previous destination.</p>
-<p>Only successfully saved browser content enters the file queue. Saving starts 2 seconds after an edit, or within 10 seconds during continuous editing. Browser and file save results are shown separately. JSON includes audio references, but not audio files. Use Export to keep separate .stageproj.zip backups with audio. JSON autosave does not update the audio backup timestamp.</p>
+<p>Shows edited on a computer in the browser version are first saved automatically in that browser. Browser settings or a long period of inactivity may erase them. We recommend the Mac version for everyday work. When using the browser version on another computer, export a backup file.</p>
+<h4>Autosave to a show file in Chrome or Edge</h4>
+<p>Open “Autosave to a show file (audio not included)” in the Information panel and use “Choose destination” to select a dedicated .stagesketch file. If the file already contains a show, confirm before overwriting it. Cancelling the picker keeps the previous destination.</p>
+<p>Only successfully saved browser content enters the file queue. Saving starts 2 seconds after an edit, or within 10 seconds during continuous editing. Browser and file save results are shown separately. The show file contains audio references. Audio files are not included. Use Export to keep separate .stageproj.zip backups with audio. File autosave does not update the audio backup timestamp.</p>
 <p>Do not edit the dedicated file in another app at the same time. If permission expires, click “Allow destination again”. An external change or a content mismatch on restart stops file autosave while keeping the current show open. Choose another destination or “Stop file autosave”. The app never silently imports the older file. Stopping does not delete the file. After switching, importing or duplicating a show, select the destination again.</p>
-<p>Safari and environments without the required locking support retain browser saving and manual backups. Use the Mac app for automatic saving to files. Native Mac project saving is separate from browser JSON autosave.</p>
-<p>Safari deletes saved data after 7 days without interaction with this site. These are days of Safari use, not simply seven calendar days. Web apps added to the Home Screen are exempt from this seven-day limit.</p>
-${steps(["On iPad or iPhone, use Safari’s Share button to Add to Home Screen, then open the added icon. On Mac, use Safari’s File → Add to Dock, then open the app.", "Press Export now in the reminder at the top and save the JSON backup in a device folder.", "Update backups regularly and keep a copy on another device or external drive. To restore one, use the show file import."])}
+<p>Safari and environments without the required locking support retain browser saving and manual backups. Use the Mac app for automatic saving to files. Native Mac project saving is separate from browser file autosave.</p>
+<p>Safari may erase saved shows after 7 days of using Safari without interacting with this site. Web apps added to the Home Screen on iPhone are exempt from this 7-day limit.</p>
+${steps(["On iPhone, use Safari’s Share button to Add to Home Screen, then open the added icon. On Mac, use Safari’s File → Add to Dock, then open the app.", "Press Export now in the reminder at the top and save the JSON backup in a device folder.", "Update backups regularly and keep a copy on another device or external drive. To restore one, use the show file import."])}
 <p>The reminder uses bold text and ! if you have never exported a backup or it is more than seven days old. It turns gray only when the app is installed and persistent storage has been granted. Still keep backups: protection cannot prevent deletion by the user. Reopening a show after at least seven days displays a dismissible export reminder.</p>
 ${fig("release401-storage-band", "The browser storage reminder at the top, with a button to export a backup.", "Browser storage reminder")}
 ${fig("release095-storage-band", "The browser storage reminder at the top, with a button to export a backup.", "Browser storage reminder")}
-<h4>Create independent Google Drive backups</h4>
-<p>In desktop Chrome and the supported Mac app, prepare Google Drive for desktop, then open Information → Back up to Google Drive. Choose a folder, review the show and contents, and press Start automatic backup. On Mac, save the show to a file first. Chrome and Mac each need their own folder permission.</p>
+<h4>Keep independent backups in a folder</h4>
+<p>In desktop Chrome and the supported Mac app, open ${ui("Information")} → ${ui("Back up to a folder (Google Drive, Dropbox, etc.)")}. Choose a folder, review the show and contents, and press Start automatic backup. On Mac, save the show to a file first. Chrome and Mac each need their own folder permission. If you use Google Drive, set up a synced folder in Google Drive for desktop.</p>
 <p>The ordinary save remains authoritative. Additional JSON, audio packages and history are created. Missing audio leaves a JSON-only copy, never a complete package. Initial settings: 2 seconds after saving (10 during continuous edits), 5 seconds after audio changes, changed history every 10 minutes, 20 JSON copies, 3 packages, 2 GiB. Details lets you choose retention, capacity and automatic removal of older copies. Removal is off initially and keeps the new complete package, its previous complete package and other writers. Keep at least two audio packages.</p>
-<p>Saved means written and read back on this device. Check Google Drive for cloud arrival and sync status. Reconnect after permission loss. If the saved show and backup differ, open a backup as another show or choose a new folder. Restoration opens another show (a new Mac document), without inheriting the old backup connection. On another device, or if the connection settings are lost, open a ZIP from the sync folder through the existing show-file import. Do not point JSON file autosave at this feature's latest file. Reconnect missing audio through its existing slot.</p>
+<p>Saved means written and read back on this device. Check your sync app, such as Google Drive, for cloud arrival and sync status. Reconnect after permission loss. If the saved show and backup differ, open a backup as another show or choose a new folder. Restoration opens another show (a new Mac document), without inheriting the old backup connection. On another device, or if the connection settings are lost, open a ZIP from the sync folder through the existing show-file import. Keep the latest backup and the show autosave in separate files. Reconnect missing audio through its existing slot.</p>
 <h4>Mac menus and language</h4>
 <p>App menus and alerts follow the display language selected in Settings. Choose Settings… (⌘,) from the Stage Sketch γ menu to open the app's preferences. The same menu provides Hide (⌘H), Hide Others (⌥⌘H), Show All and Services.</p>
 <p>The Window menu provides Minimise (⌘M), Zoom and Bring All to Front. The View menu provides Enter Full Screen (⌃⌘F). Help → Stage Sketch γ User Guide opens the booklet bundled with this app in a separate window. The English booklet opens for display languages other than Japanese.</p>
@@ -54,26 +54,26 @@ ${steps([(window.MANUAL_SUBSCRIBER_DOWNLOADS ? "Download the latest zip using th
         html: `
 <p>This copies the table in Settings → ${ui("Differences by device")}. ● means make and edit, ○ means view or limited, — means not in this version.</p>
 ${table(["Task", "Browser (desk)", "Tablet (rehearsal room)", "Phone (in hand)"], [
-  ["Open and switch shows", "●", "●", "○ open what you receive"],
-  ["Place and move performers and props", "●", "●", "—"],
-  ["Build a stage set", "●", "●", "—"],
-  ["Place lights and write the intent", "●", "●", "—"],
-  ["Paint the backdrop and draw arrows", "●", "●", "—"],
-  ["Add and reorder scenes", "●", "●", "○ step through only"],
-  ["Stage machinery (lifts, revolves, curtain changes)", "●", "—", "—"],
+  ["Open and switch shows", "●", "Planned", "○ open what you receive"],
+  ["Place and move performers and props", "●", "Planned", "—"],
+  ["Build a stage set", "●", "Planned", "—"],
+  ["Place lights and write the intent", "●", "Planned", "—"],
+  ["Paint the backdrop and draw arrows", "●", "Planned", "—"],
+  ["Add and reorder scenes", "●", "Planned", "○ step through only"],
+  ["Stage machinery (lifts and scrims)", "●", "—", "—"],
   ["3D camera and a performer's view", "●", "—", "—"],
   ["Assign music to M cues", "●", "—", "—"],
   ["Play music from timeline M cues", "●", "—", "—"],
-  ["Write notes", "●", "●", "●"],
-  ["Autosave inside this device", "●", "●", "●"],
-  ["See saving warnings", "●", "●", "●"],
-  ["Export to a file", "●", "●", "●"],
-  ["Import a file", "●", "●", "●"],
-  ["Open without a signal (once opened before)", "●", "●", "●"],
-  ["Everyone looking at the same stage (shared session)", "●", "●", "○ join when invited"]
+  ["Write notes", "●", "Planned", "—"],
+  ["Autosave inside this device", "●", "Planned", "—"],
+  ["See saving warnings", "●", "Planned", "●"],
+  ["Export to a file", "●", "Planned", "●"],
+  ["Import a file", "●", "Planned", "○ open what you receive"],
+  ["Open without a signal (once opened before)", "●", "Planned", "●"]
 ])}
+<p>Real-time meeting sharing has been discontinued.</p>
 ${fig("48-device-diff", "Differences by device, inside the app.", "Differences by device")}
-${note("Gamma's new tabs are not in this table", "The table dates from the beta. " + ui("Theatre design") + ", " + ui("Equipment placement") + ", " + ui("Light design") + ", " + ui("Lines") + " and " + ui("Q sheets") + " are built for the computer, and touch use on iPad has not been checked. A “—” means not carried on that device, not broken. Sharing uses Gamma's dedicated host (" + ref("share", "Part 11, 11-4") + ").")}`
+${note("Gamma's new tabs are not in this table", "The table dates from the beta. " + ui("Theatre design") + ", " + ui("Equipment placement") + ", " + ui("Light design") + ", " + ui("Lines") + " and " + ui("Q sheets") + " are designed for use on a computer. A “—” means not carried on that device, not broken. Sharing uses Gamma's dedicated host (" + ref("share", "Part 11, 11-4") + ").")}`
       },
       {
         id: "pc", editions: ["studio", "company"], title: "Computer (everything)", status: "verified",
@@ -83,19 +83,14 @@ ${note("Gamma's new tabs are not in this table", "The table dates from the beta.
 <p>Keyboard shortcuts are for the computer too (${ref("shortcut-table", "Appendix A-1")}).</p>`
       },
       {
-        id: "ipad", editions: ["studio", "company"], title: "iPad (Add to Home Screen, use in rehearsal)", status: "unverified",
+        id: "ipad", editions: ["studio", "company"], title: "iPad and other tablets (editing planned)", status: "unverified",
         keywords: ["ipad", "tablet", "home screen", "add", "pwa", "install", "offline", "no signal", "finger", "touch", "safari"],
         html: `
-${steps([
-  "Open Gamma's address in Safari on the iPad.",
-  "Use the Share button → " + ui("Add to Home Screen") + ".",
-  "From then on open it from the home screen icon. Once opened, it starts even without a signal (the first addition needs a connection)."
-])}
 ${grid([
   fig("release401-ipad", "iPad landscape (about 1024×768) — reproduced in a desktop browser. Tools, the scene bar and the front view stack vertically.", "iPad landscape"),
-  fig("release401-ipad-portrait", "iPad portrait (about 768×1024).", "iPad portrait")
+  fig("release401-ipad-portrait", "iPad portrait (about 768×1024), reproduced in a desktop browser.", "iPad portrait")
 ])}
-${note("Not checked on a real iPad", "These pictures reproduce the iPad's screen size in a desktop browser. How v0.2.16 behaves on a real iPad or as a home-screen app (touch, offline start, Gamma's new tabs) has not yet been checked for this booklet. The same goes for " + ui("iPad display mode") + " in Settings.", true)}`
+${note("Editing on iPad and other tablets", "Editing on iPad and other tablets is planned. Please use a computer to edit. We will list the devices that support viewing and annotating performer links after verification.", true)}`
       },
       {
         id: "iphone", title: "iPhone (the viewer)", status: "verified",

@@ -115,7 +115,7 @@
         "転換",
         "field mode"
       ],
-      "html": "<p>In Studio or Company, open the Rehearsal tab to the right of Run of show. Expand Run, enter a name and press New run. Add pen annotations to front and plan views and type continuous notes. The original show remains unchanged.</p><p>Previous drawing and Next drawing change the scene being viewed and recorded, independently of the progress position in the right column. Return to progress drawing restores that view. Set start to this drawing selects a position and stops; GO starts progress. Notes and progress controls share the desk on the right. Drag its divider left or focus it and press Left/Right to resize. Home or a double-click restores the default; the width is stored on this device. Drawings fill the available width and height without page scrolling. A shared SVG toolbar selects Pen, Hand or Eraser for both views, with Thin, Medium or Thick strokes. The same view selector as the Stage tab switches Front + plan, Front or Plan. The icon to the left of each heading enlarges that view and returns. Typing, composition and drawing keep the note attached to its scene.</p><p>Next attempt from here adds a numbered separator and starting scene within the same run. Continuous scene notes are retained, and recorded drawings carry an attempt number. Take a break saves and stops. Resume recording returns to the same record. Switching tabs or reloading retains the record and never automatically starts playback.</p><p>Review run stops progress so you can add notes. Under Review and export, Finalise record asks for confirmation before making the text and drawings read-only. Later addenda are saved separately. Export is a separate action and writes text, drawings, attempts and addenda to a .stagerun.zip file, without audio files. Run management, the run of show, lighting and work lights remain available in the right column. Lighting and work-light switches stay below the progress controls in the right column, alongside the always-visible review tools. E opens the timeline; T changes the displayed views.</p><p>While editing, open Rehearsal records from scene details. Review the recorded diagrams and notes, or link them manually to a copied show. Records never apply changes automatically. Lite and shared read-only viewers have no Rehearsal tab. During sharing, the host can use GO and scene navigation with the existing show clock, but cannot start a new run. Guests follow the host and cannot operate GO. If the recording view cannot load, the controls and run notes remain available.</p><p>If device storage fails, export the unsaved draft. Keep a record file before clearing storage or changing computers.</p><p class=\"m-source\">Checked in H-1–H-4 and M-5, v0.3.70. Physical pen input and Safari PWA offline restart remain unverified.</p>" + window.H.fig("release401-field", "Rehearsal tab (H-1), with notes, progress controls and run management below the front and plan views.", "Rehearsal records")
+      "html": "<p>In Studio or Company, open the Rehearsal tab to the right of Run of show. Expand Run, enter a name and press New run. Add pen annotations to front and plan views and type continuous notes. The original show remains unchanged.</p><p>Previous drawing and Next drawing change the scene being viewed and recorded, independently of the progress position in the right column. Return to progress drawing restores that view. Set start to this drawing selects a position and stops; GO starts progress. Notes and progress controls share the desk on the right. Drag its divider left or focus it and press Left/Right to resize. Home or a double-click restores the default; the width is stored on this device. Drawings fill the available width and height without page scrolling. A shared SVG toolbar selects Pen, Hand or Eraser for both views, with Thin, Medium or Thick strokes. The same view selector as the Stage tab switches Front + plan, Front or Plan. The icon to the left of each heading enlarges that view and returns. Typing, composition and drawing keep the note attached to its scene.</p><p>Next attempt from here adds a numbered separator and starting scene within the same run. Continuous scene notes are retained, and recorded drawings carry an attempt number. Take a break saves and stops. Resume recording returns to the same record. Switching tabs or reloading retains the record and never automatically starts playback.</p><p>Review run stops progress so you can add notes. Under Review and export, Finalise record asks for confirmation before making the text and drawings read-only. Later addenda are saved separately. Export is a separate action and writes text, drawings, attempts and addenda to a .stagerun.zip file, without audio files. Run management, the run of show, lighting and work lights remain available in the right column. Lighting and work-light switches stay below the progress controls in the right column, alongside the always-visible review tools. E opens the timeline; T changes the displayed views.</p><p>While editing, open Rehearsal records from scene details. Review the recorded diagrams and notes, or link them manually to a copied show. Records never apply changes automatically. Lite and shared read-only viewers have no Rehearsal tab. If the recording view cannot load, the controls and run notes remain available.</p><p>If device storage fails, export the unsaved draft. Keep a record file before clearing storage or changing computers.</p><p class=\"m-source\">Checked in H-1–H-4 and M-5, v0.3.70. Physical pen input and Safari PWA offline restart remain unverified.</p>" + window.H.fig("release401-field", "Rehearsal tab (H-1), with notes, progress controls and run management below the front and plan views.", "Rehearsal records")
     },
     {
       "id": "new-03-runshow",
@@ -155,7 +155,7 @@
         "scrim",
         "room"
       ],
-      "html": "<p>Place a front scrim at the front of the stage and switch registered stage machinery on or off for each scene. Adjust the selected scrim’s transparency.</p>\n<p>Scrims appear in front, plan and 3D views. Only bright parts of a projected image glow. You can also create a room outline to apply to a scrim or backdrop.</p>\n<p>Where: Stage → Stage machinery → Add scrim, or Create room outlines. Theatre settings also offers Place front scrim.</p>\n<p>Try it in: D-3 (curtains), G-5 → G-6 (scrim transparency and projection).</p>\n<p class=\"m-source\">Release history: v0.3.32, v0.3.34, v0.3.35</p>"
+      "html": "<p>Place a front scrim at the front of the stage and switch registered stage machinery on or off for each scene. Adjust the selected scrim’s transparency.</p>\n<p>Scrims appear in front, plan and 3D views. Only bright parts of a projected image glow. You can also create a room outline to apply to a scrim or backdrop.</p>\n<p>Where: Stage → Stage machinery → Add scrim, or Create room outlines. Theatre settings also offers Place front scrim.</p>\n<p>Try it in: D-3 (scrim), G-5 → G-6 (scrim transparency and projection).</p>\n<p class=\"m-source\">Release history: v0.3.32, v0.3.34, v0.3.35</p>"
     },
     {
       "id": "new-03-lighting",
@@ -231,7 +231,7 @@
     {
       "id": "new-03-ipad",
       "editions": ["studio", "company"],
-      "title": "Writing on performer links on iPad",
+      "title": "Annotation pages in performer links (v0.3.36)",
       "status": "sourced",
       "keywords": [
         "iPad",
@@ -240,7 +240,7 @@
         "拡大",
         "performer link"
       ],
-      "html": "<p>On iPad, performer links let you add handwriting and text over the stage drawing, scene name and description.</p>\n<p>Use two fingers to zoom or move the whole view. Annotations are saved on this device for each scene and view.</p>\n<p>Where: Open a performer link on iPad and choose an annotation tool. Start from Share to create the link.</p>\n<p>Try it in: H-3 (assignments and cues). See Part 11 for creating a link and signing in.</p>\n<p class=\"m-source\">Release history: v0.3.36</p>"
+      "html": "<p>Version 0.3.36 added annotation pages for handwriting and typed notes over the stage drawing, scene name and description. The release notes described two-finger zoom and pan, and on-device saving for each scene and view.</p>\n<p>We will list the devices that support viewing and annotating performer links after verification.</p>\n<p>Try it in: H-3 (assignments and cues). See Part 11 for creating a link and signing in.</p>\n<p class=\"m-source\">Release history: v0.3.36</p>"
     },
     {
       "id": "new-03-compatibility",
@@ -368,7 +368,7 @@
 ${table(["Key", "What it does", "Changeable"], [
   [kbd("1"), "Stage tab", "Yes"], [kbd("2"), "Theatre design tab", "Yes"], [kbd("3"), "Lighting tab", "Yes"], [kbd("4"), "Script tab", "Yes"], [kbd("5"), "3D tab", "Yes"],
   [kbd("V"), "Move objects", "Yes"], [kbd("A"), "Draw an arrow", "Yes"], [kbd("P"), "Paint backdrop", "Yes"], [kbd("Shift+E"), "Erase backdrop", "Yes"], [kbd("R"), "Draw route", "Yes"], [kbd("N"), "Add a note", "Yes"],
-  [kbd("F"), "Full screen", "Yes"], [kbd("T"), "Switch which views are shown (front / plan / both 1 / both 2)", "Yes"], [kbd("C"), "Show or hide lighting effects", "Yes"], [kbd("G"), "Work lights on / off", "Yes"], [kbd("X"), "Swap the full-screen views (front ⇄ plan)", "Yes"],
+  [kbd("F"), "Full screen", "Yes"], [kbd("Shift+B"), "Toggle presentation in full screen", "Yes"], [kbd("T"), "Switch which views are shown (front / plan / both 1 / both 2)", "Yes"], [kbd("C"), "Show or hide lighting effects", "Yes"], [kbd("G"), "Work lights on / off", "Yes"], [kbd("X"), "Swap the full-screen views (front ⇄ plan)", "Yes"],
   [kbd("⌘S"), "Save to work folder / export project with audio (works while typing)", "Yes"], [kbd("⌘Z"), "Undo", "Yes"], [kbd("⇧⌘Z"), "Redo", "Yes"],
   [kbd("↑") + kbd("↓"), "Step through scenes", "—"], [kbd("←") + kbd("→"), "Step through cues (in 3D: change scene)", "—"], [kbd("Delete"), "Delete what is selected", "—"], [kbd("Esc"), "Close a window, leave full screen, close 3D", "—"],
   [kbd("M"), "Mute / unmute while playback continues", "Yes"], [kbd("0"), "Reset visible views in the current tab", "Yes"],
@@ -437,8 +437,8 @@ ${table(["App number", "Scene", "What to check"], [
   ["4-1 / 4-2", "C-1 everything on the floor / C-2 prop registration and holding", "Set pieces and held items"],
   ["4-3–4-5", "C-3 every prop shape (72 / 71 / 71)", "All 214 prop shapes"],
   ["4-6 / 4-7", "C-4 aerial and apparatus / C-5 flown, riding, backstage", "Aerial and flown, sitting on stairs, five effects (rain, snow, bubbles, confetti, flame)"],
-  ["4-8 / 4-9", "C-6 saved sets / C-7 wall angles (0, 45, 90°)", "Saved sets and walls"],
-  ["5-1–5-3", "D-1 lifts and revolve / D-2 moving deck, water and pool floor / D-3 six curtains and scrim transparency", "Stage machinery"],
+  ["4-8 / 4-9", "C-6 round and stacked platforms / C-7 wall angles (0, 45, 90°)", "Platforms and walls"],
+  ["5-1–5-3", "D-1 stage lift / D-3 scrim transparency", "Stage machinery"],
   ["6-1 / 6-2", "E-1 four kinds of light, groups, routes / E-2 lighting intent (data)", "Light pieces"],
   ["7-1–7-4", "F-1 static cue and new standard 48 (including four high-side washes) / legacy migration (N-V049-RIG) / F-2 sweeps and circles / F-3 strobe and chases / F-4 lasers, cyc, haze, mirror ball", "Light design (LX cue cards, scene stepping above the plan and the Presets in Rig layout are also in F-1)"],
   ["8-1–8-4", "G-1 notes and pen / G-2 arrows / G-3 screen text and backdrop photo / G-4 backdrop colour, blackout, transition note", "Drawing on the views"],
@@ -452,7 +452,7 @@ ${table(["Check-list chapter", "What you can try", "Scenes to open"], [
   ["K Dialogue (script)", "Seven script lines (performer speakers, a free-text speaker, a line with no cue, a line whose cue was deleted), importing the 【台本】 lines from a note, export", "H-1, H-3, H-4, I-1"],
   ["L Theatre setup", "Theatre types and the eight sample theatres in the library, tracing a plan drawing, Delete for the selected part, applying a theatre keeps the lighting, floor colour, wings, viewpoints", "C-1, J-2 (Theatre setup tab)"],
   ["M Q sheets and run of show", "Run-of-show language, table width, item index, per-row stage view (H-2 shows the plan), Q sheets, LX cue naming (serial / 1.2.2), printouts", "H-1 to H-4, F-1, C-2"],
-  ["N Sharing, editions, languages, timecode", "Timecode, export and Lite, meeting and performer sharing, four languages", "Any scene"]
+  ["N Sharing, editions, languages, timecode", "Timecode, export and Lite, performer sharing, four languages", "Any scene"]
 ])}
 <p>Remove the testing ground from All shows and reload the page, and it comes back in its original state. Break it as much as you like.</p>`
       },

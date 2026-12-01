@@ -53,7 +53,26 @@
     let device; try{device=config.device||storage.getItem(deviceKey);if(!DEVICE.test(device||'')){device=crypto.randomUUID();storage.setItem(deviceKey,device);}}
     catch(_){error='storage';state=config.required?'unverified':'legacy';}
     const now=()=>Math.max(wallNow(),anchor+Math.max(0,wallNow()-wall,elapsedNow()-elapsed));
-    function persist(){if(!cache)return;cache.observed=Math.max(cache.observed||0,now());cache.wall=Math.max(cache.wall||0,wallNow());storage.setItem(key,JSON.stringify(cache));}
+    function readStored(raw=storage.getItem(key)){return raw?JSON.parse(raw):null;}
+    function adoptStoredDenial(raw){
+      if(!claims||!cache||cache.denied)return false;
+      let stored;
+      try{stored=readStored(raw);}catch(_){return false;}
+      // Exact token and account match reuse the locally verified grant.
+      if(stored?.token!==cache.token||stored.account!==cache.account||typeof stored.denied!=='string'||!stored.denied)return false;
+      cache.denied=error=stored.denied;
+      locked=true;
+      state='renewal-required';
+      return true;
+    }
+    function persist(){
+      if(!cache)return;
+      const adopted=adoptStoredDenial();
+      cache.observed=Math.max(cache.observed||0,now());
+      cache.wall=Math.max(cache.wall||0,wallNow());
+      storage.setItem(key,JSON.stringify(cache));
+      if(adopted)changed();
+    }
     function read(){
       if(claims&&!locked&&now()>=accessUntil(claims)){locked=true;state='renewal-required';error='renewal-required';changed();}
       return Object.freeze({state,error,plan:claims?.plan??null,user:claims?.sub??cache?.account??'',until:claims?new Date(claims.until).toISOString():null,nextRenewalAt:claims?.nextRenewalAt??null,paymentIssue:claims&&!locked&&now()<claims.paymentIssue?.graceUntil?claims.paymentIssue:null,
@@ -81,10 +100,13 @@
     }
     return Object.freeze({read,device,accept,deny,
       async restore(){
+        // Roll-forward build with no trust at all (required:false, no issuer, no keys): never read a paid grant cached by an earlier required build; it stays on disk untouched.
+        if(config.required!==true&&!config.issuer&&!Object.keys(config.keys||{}).length)return read();
         let hadGrant=false;
-        try{const raw=storage.getItem(key);hadGrant=Boolean(raw);if(raw){cache=JSON.parse(raw);await accept(cache,{restoring:true});}}
+        try{const raw=storage.getItem(key);hadGrant=Boolean(raw);if(raw){cache=readStored(raw);await accept(cache,{restoring:true});}}
         catch(_){if(config.required||hadGrant||cache)deny('invalid-license');}return read();
       },
+      storageChanged(changedKey,raw){if(changedKey===key&&adoptStoredDenial(raw))changed();},
       checkpoint(){try{persist();}catch(_){deny('storage');}},
       decision(){return {allowed:read().state==='licensed'||state==='legacy',reason:error||'license-required'};},
       remaining(){read();return claims&&!locked?Math.max(0,accessUntil(claims)-now()):null;},

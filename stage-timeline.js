@@ -10,6 +10,7 @@
   const countTimelineEnabled = window.GAMMA_EDITIONS?.RELEASE_FEATURES.countTimeline === true;
   const panel = document.getElementById("stage-timeline-panel");
   let compactTransport = null;
+  let collapsedBar = null;
   // The app restores large projects asynchronously; its bridge can arrive after
   // this parser-loaded script. Wait without hiding a valid timeline permanently.
   if (panel && !bridge) {
@@ -394,7 +395,7 @@
       transitions.push({ id: `boundary-${edge}`, sourceSceneId: boundary.scene.id, targetSceneId: target, start: 0, end: boundary.seconds });
     }
     for (const transition of transitions) {
-      const rows = TD.transitionFeasibility(project, transition, geometry, speedSettings).filter(r => r.status !== "ok");
+      const rows = TD.transitionFeasibility(project, transition, geometry, speedSettings, bridge.performerTransitionPaths).filter(r => r.status !== "ok");
       feasibilityByTransition.set(transition.id, rows);
       if (rows.length) groups.push({ transition, rows });
     }
@@ -703,12 +704,36 @@
     return Math.max(MIN_HEIGHT, Math.min(Math.round(window.innerHeight * 0.72), window.innerHeight - 160));
   }
 
+  /* H3（2026-11-27）: リハーサルの間は、作業面の GO と「新しいラン」が隠れない所までしか
+   * タイムラインを見せない。見た目だけの上限で、保存してある高さ（ui.height・全部のタブで共有）は
+   * 変えない。リハーサルを出ると元の高さに戻る。作業面の最低の高さは 1024×768・1280×720・
+   * 1366×768 の実測で決めた。iPad PWA・スマホは作業面に場所を空けない作りなので対象外。 */
+  // 「新しいラン」が丸ごと見えて押せる 330px（GO は 200px）に、文字の差の余裕 10px を足した。
+  const REHEARSAL_DESK_MIN = 340;
+  // リハーサルでは時間の目盛りと数行が見えれば足りる。260px（MIN_HEIGHT）を守ると 1280×720 で作業面が足りない。
+  const REHEARSAL_TIMELINE_FLOOR = 120;
+  function rehearsalHeightCap() {
+    if (document.body.dataset.gammaWorkspace !== "rehearsal" || window.innerWidth < 761
+        || root.matches(".stage-pwa-tablet, .stage-phone-viewer")) return Infinity;
+    const desk = document.getElementById("stage-field-run-dialog");
+    if (!desk || desk.hidden || !desk.open) return Infinity;
+    const style = getComputedStyle(root);
+    const reserve = (Number.parseFloat(style.getPropertyValue("--stage-timeline-grip-hit-height")) || 0)
+      + (Number.parseFloat(style.getPropertyValue("--stage-timeline-grip-gap")) || 0);
+    const top = desk.getBoundingClientRect().top;
+    return Math.max(REHEARSAL_TIMELINE_FLOOR, Math.floor(window.innerHeight - top - reserve - REHEARSAL_DESK_MIN));
+  }
+  function shownTimelineHeight() {
+    return Math.min(ui.height, rehearsalHeightCap());
+  }
+
   function applyTimelineHeight(nextHeight = ui.height, { save = false } = {}) {
     ui.height = clamp(Math.round(finite(nextHeight, DEFAULT_HEIGHT)), MIN_HEIGHT, maxTimelineHeight());
-    root.style.setProperty("--stage-timeline-height", `${ui.height}px`);
+    const shown = shownTimelineHeight();
+    root.style.setProperty("--stage-timeline-height", `${shown}px`);
     if (els.resize) {
-      els.resize.setAttribute("aria-valuemax", String(maxTimelineHeight()));
-      els.resize.setAttribute("aria-valuenow", String(ui.height));
+      els.resize.setAttribute("aria-valuemax", String(Math.min(maxTimelineHeight(), rehearsalHeightCap())));
+      els.resize.setAttribute("aria-valuenow", String(shown));
     }
     syncGripBottom();
     window.dispatchEvent(new CustomEvent("stage-timeline-layout-change", {
@@ -732,7 +757,7 @@
       : null;
     const offset = Number.isFinite(previewHeight)
       ? previewHeight
-      : (collapsed ? timelineResizeHandleHeight() : ui.height);
+      : (collapsed ? timelineResizeHandleHeight() : shownTimelineHeight());
     root.style.setProperty("--stage-timeline-grip-bottom", `${Math.max(0, Math.round(offset))}px`);
   }
 
@@ -773,7 +798,8 @@
       else element.removeAttribute("aria-hidden");
     });
     if (save) saveUi();
-    syncCompactTransport();
+    syncPlaybackDock();
+    renderTimelineCueTimingReview();
   }
 
   function clickElement(element) {
@@ -783,7 +809,7 @@
   function projectDocument() {
     const record = rehearsal(); if (record) return record.document;
     try {
-      const documentValue = JSON.parse(bridge.exportDocumentString());
+      const documentValue = JSON.parse(bridge.exportDocumentString({ timingView: true }));
       return documentValue && documentValue.project ? documentValue : null;
     } catch (_) { return null; }
   }
@@ -826,7 +852,7 @@
     return Number.isFinite(number) ? Math.round(Math.max(number, 0.1) * 10) / 10 : null;
   }
 
-  function writeCurrentSectionDuration(value, { render = false, finalize = false } = {}) {
+  function writeCurrentSectionDuration(value, { render = false, finalize = false, review = true } = {}) {
     const documentValue = projectDocument();
     const section = documentValue && currentSection(documentValue.project);
     const seconds = normalizedSectionDuration(value);
@@ -838,7 +864,7 @@
     }
     const changed = Math.abs(sectionDurationSeconds(documentValue.project, section) - seconds) > 1e-9;
     const checkpoint = changed && durationEditSectionId !== section.id;
-    const applied = bridge.setSectionTimelineDurationSeconds(section.id, seconds, { checkpoint, finalize });
+    const applied = bridge.setSectionTimelineDurationSeconds(section.id, seconds, { checkpoint, finalize, review });
     if (!applied) return false;
     if (changed) durationEditSectionId = section.id;
     /* 2026-09-17 修正: 打っている最中は文字を書き戻さない。
@@ -852,8 +878,8 @@
     return true;
   }
 
-  function finishSectionDurationEdit(value) {
-    writeCurrentSectionDuration(value, { render: true, finalize: true });
+  function finishSectionDurationEdit(value, review = true) {
+    writeCurrentSectionDuration(value, { render: true, finalize: true, review });
     durationEditSectionId = null;
   }
 
@@ -885,7 +911,7 @@
     const blocked = timelineInteractionIsBlocked();
     panel.classList.toggle("is-suspended", blocked);
     panel.inert = blocked;
-    syncCompactTransport();
+    syncPlaybackDock();
   }
 
   let fieldCuePresentations = [];
@@ -896,7 +922,7 @@
       const current = [...fieldCuePresentations].reverse().find(cue => cue.seconds <= seekSeconds + 1e-6 && cue.sceneId === activeStageSceneId());
       return { canPlay: Boolean(timeline && !els.play.disabled), playing: timelineIsPlaying(),
         elapsed: timeDomain?.valid ? seekSeconds + timeline.timeOffset - timeDomain.origin : seekSeconds + (timeline.timeOffset || 0),
-        currentCue: current ? cueShownName(current) : "", nextCue: next ? `${next.sceneNumber} · ${cueShownName(next)}` : "" };
+        currentCue: current ? [cueShownName(current), current.rangeText].filter(Boolean).join(" · ") : "", nextCue: next ? [next.sceneNumber, cueShownName(next), next.rangeText].filter(Boolean).join(" · ") : "" };
     },
     go: toggleTimelinePlayback,
     next: () => stepNearestTimelineCue(1, "all", false),
@@ -1373,6 +1399,7 @@
       seekToSeconds(clamp(local, 0, timeline.duration)); return true;
     }
     if (!scene || timeScope === "show") return false;
+    if (blockLightNavigation(scene.id)) return false;
     pendingTcSeek = { showSeconds: show, sceneId: scene.id, until: Date.now() + 3000 };
     openTimelineSceneById(scene.id);
     return applyPendingTcSeek() || true;
@@ -1970,7 +1997,7 @@
   // tl を渡すと、いま出ていないセクションのタイムラインでも同じ計算をする（セリフキューパネル用）
   function cueSegment(cue, tl = timeline) {
     if (!tl) return null;
-    const legacy = cue.sceneId && tl.segments.find((segment) => segment.sceneId === cue.sceneId);
+    const legacy = !cue.sectionId && cue.sceneId && tl.segments.find((segment) => segment.sceneId === cue.sceneId);
     if (legacy) return legacy;
     return tl.segments.find((segment) => cue.seconds >= segment.start - 1e-6
       && cue.seconds < segment.end - 1e-6 && segment.sceneId)
@@ -1978,11 +2005,11 @@
       || tl.segments.find((segment) => segment.sceneId) || null;
   }
 
-  function timelineCues(project, tl = timeline) {
+  function timelineCues(project, tl = timeline, domain) {
     if (!tl) return [];
     const segments = new Map(tl.segments.map((segment) => [segment.sceneId, segment]));
     if (tl.source === "show") {
-      const domain = TD.resolve(project);
+      domain ||= TD.resolve(project);
       return window.STAGE_MUSIC_CUES.activeCues(project).filter(c => ["timeline","light-unplaced","light-disabled"].includes(c.kind) && CUE_TYPES.includes(c.cueType)).map(cue => {
         if (cue.positionUnspecified) return segments.has(cue.sceneId) ? {...cue,seconds:null} : null;
         const position = TD.cuePosition(domain, cue); return position ? { ...cue, seconds: position.seconds } : null;
@@ -1992,15 +2019,17 @@
       .filter((cue) => cue && ["timeline","light-unplaced","light-disabled"].includes(cue.kind) && CUE_TYPES.includes(cue.cueType))
       .map((cue) => {
         if (cue.positionUnspecified) return segments.has(cue.sceneId) ? {...cue,seconds:null} : null;
-        if (cue.sectionId === tl.sectionId) {
-          if (cue.timelineId && cue.timelineId !== tl.songId) return null;
+        if (cue.sectionId) {
+          if (cue.sectionId !== tl.sectionId || cue.timelineId && cue.timelineId !== tl.songId) return null;
           return { ...cue, seconds: clamp(finite(cue.atSeconds, 0), 0, tl.duration) };
         }
         // 直前の試作で保存したシーン相対キューも、そのシーンがこのセクション内なら表示する。
         const segment = segments.get(cue.sceneId);
         if (!segment) return null;
-        const offset = clamp(finite(cue.offsetSeconds, 0), 0, Math.max(0, segment.end - segment.start));
-        return { ...cue, seconds: segment.start + offset };
+        const seconds = segment.start + Math.max(0, finite(cue.offsetSeconds, 0));
+        return seconds > tl.duration
+          ? { ...cue, seconds: tl.duration, originalSeconds: seconds, sectionEnd: true }
+          : { ...cue, seconds };
       })
       .filter(Boolean)
       .sort((a, b) => a.seconds - b.seconds);
@@ -2028,8 +2057,9 @@
       if (draft) project = {...project, lightingDesign:draft};
     }
     const sceneNumbers = timelineSceneNumberMap(project.scenes);
+    const cueDomain = TD.resolve(project);
     const ordinals = new Map();
-    return timelineCues(project, tl).map((cue) => {
+    return timelineCues(project, tl, cueDomain).map((cue) => {
       const segment = cueSegment(cue, tl);
       const sceneId = segment && segment.sceneId || "show";
       const sceneNumber = sceneNumbers.get(sceneId) || "1";
@@ -2043,6 +2073,7 @@
         ...cue,
         sceneId,
         sceneNumber,
+        rangeText: TD.cueRangeText(cueDomain, cue, sceneNumbers, tx),
         lx,
         sceneTitle: segment && segment.title || tx("シーン"),
         /* 修正バッチ 2026-10-07 #8: ライトキューの呼び名は Qシート・進行表と同じ関数（既定は通し番号・設定で 1.2.2） */
@@ -2064,7 +2095,7 @@
     timelineLightEvents=bridge.setTimelineLightSchedule({
       segments:timeline.segments.map(s=>({...s,blackout:!!project.scenes.find(row=>row.id===s.sceneId)?.blackout})),
       transitions:timeline.transitions,
-      cues:timelineCuePresentations(project).filter(c=>c.cueType==='light' && !c.positionUnspecified && c.lx?.enabled!==false).map(c=>({id:c.id,sceneId:c.sceneId,seconds:c.seconds,cueType:c.cueType}))
+      cues:timelineCuePresentations(project).filter(c=>c.cueType==='light' && !c.positionUnspecified && !c.sectionEnd && c.lx?.enabled!==false).map(c=>({id:c.id,sceneId:c.sceneId,seconds:c.seconds,cueType:c.cueType}))
     })||[];
     appliedLightCueIdentity=null;
   }
@@ -2199,8 +2230,9 @@
     pendingSceneOpenTimer = 0;
   }
 
+  const blockLightNavigation = (sceneId,cueId) => window.GAMMA_WORKSPACE?.blockLightNavigation(sceneId,cueId);
   function openTimelineScene(segment) {
-    if (!segment || !segment.sceneId) return;
+    if (!segment?.sceneId || blockLightNavigation(segment.sceneId)) return;
     if (timeline?.managed) { seekToSeconds(segment.start); renderTimeline(); bridge.focusTimelineScene?.(segment.sceneId); return; }
     // Capture before opening the scene: replacing its source pauses the old audio.
     const play = Boolean(els.audio && !els.audio.paused);
@@ -2223,7 +2255,7 @@
   window.addEventListener("stage-timeline-scene-open-request", openTimelineSceneFromList);
 
   async function openTimelineTransition(transition, source, target, expand = false) {
-    if (!source?.sceneId || !target?.sceneId) return;
+    if (!source?.sceneId || !target?.sceneId || blockLightNavigation(target.sceneId)) return;
     if (expand) {
       await window.GAMMA_WORKSPACE?.select("normal");
       if (window.GAMMA_WORKSPACE?.mode() !== "normal") return;
@@ -2295,19 +2327,41 @@
 
   function openCueDetails(cue, returnFocus, focusTarget = null) {
     if (!cue || !els.cueDetailModal) return;
+    els.cueDetailModal.querySelector("[data-cue-move-confirmation]")?.remove();
     cueDetailId = cue.id;
     cueDetailReturnFocus = returnFocus || null;
     els.cueDetailTitle.textContent = cueShownName(cue);
     els.cueDetailDelete.textContent=cue.cueType==="light" ? tx("配置を外す") : tx("削除する");
     els.cueDetailDelete.disabled=Boolean(cue.locked || cue.cueType==="light" && cue.positionUnspecified);
     els.cueDetailScene.textContent = `${cue.sceneNumber}  ${cue.sceneTitle}`;
-    els.cueDetailPosition.textContent = cue.positionUnspecified ? tx("時刻未指定") : labelPosition(cue.seconds);
+    els.cueDetailPosition.textContent = cue.positionUnspecified ? tx("時刻未指定") : labelPosition(cue.originalSeconds ?? cue.seconds);
     let input = document.getElementById("stage-timecode-cue-position");
     if (!input) { input = document.createElement("input"); input.id = "stage-timecode-cue-position"; input.type = "text"; input.className = "stage-text-input"; input.setAttribute("aria-label", tx("キューのタイムコード")); input.addEventListener("input", () => input.setCustomValidity("")); els.cueDetailPosition.after(input); }
     input.hidden = !tcEditable() && !cue.positionUnspecified;
     input.disabled = !!cue.locked; input.value = cue.positionUnspecified ? "" : timeLabel(cue.seconds);
     input.placeholder = cue.positionUnspecified ? tx("時刻未指定") : "";
     els.cueDetailPosition.hidden = !input.hidden;
+    let range = document.getElementById("stage-timeline-cue-detail-range");
+    let pack = document.getElementById("stage-timeline-cue-detail-pack");
+    if (!range) {
+      range = document.createElement("p");
+      range.id = "stage-timeline-cue-detail-range";
+      pack = document.createElement("button");
+      pack.id = "stage-timeline-cue-detail-pack";
+      pack.type = "button";
+      pack.className = "btn-quiet";
+      input.after(range, pack);
+    }
+    range.textContent = cue.rangeText || "";
+    range.hidden = !cue.rangeText;
+    const review = !rehearsal() && bridge.cueTimingDetail?.(cue.sceneId, cue.id);
+    pack.hidden = !review;
+    pack.disabled = !review || review.locked || review.packed === null;
+    pack.textContent = review?.label || "";
+    pack.title = review?.locked ? tx("鍵") : "";
+    pack.onclick = () => {
+      if (review && bridge.packCueTimingDetail?.(review)) closeCueDetails();
+    };
     els.cueDetailNote.value = String(cue.memo || "");
     cueDetailOriginalMemo = els.cueDetailNote.value;
     renderCueDetailVox(cue);
@@ -2710,6 +2764,15 @@
     return clamp(snappedSeconds(raw), 0, timeline.duration);
   }
 
+  function cueDragSceneStart(cue) {
+    if (cue.sectionId) return null;
+    return timeline.segments.find(segment => segment.sceneId === cue.sceneId)?.start ?? null;
+  }
+
+  function cueDragPosition(seconds, sceneStart) {
+    return sceneStart === null ? { atSeconds: seconds } : { offsetSeconds: seconds - sceneStart };
+  }
+
   /* ===== T-5: 範囲選択（マーキー） ===== */
 
   /* 空いているところからのドラッグだけを範囲選択にする。
@@ -2807,11 +2870,15 @@
       items: cues.map((row) => ({
         id: row.id,
         startSeconds: row.seconds,
+        sceneStart: cueDragSceneStart(row),
         button: els.surface.querySelector(`.stage-timeline-cue[data-cue-id="${row.id}"]`),
       })).filter((item) => item.button),
       delta: 0,
       moved: false,
     };
+    if (cueGroupDrag.items.some((item) => item.sceneStart !== null)) {
+      cueGroupDrag.timingEdit = bridge.beginCueTimingEdit?.();
+    }
     button.setPointerCapture(event.pointerId);
     event.preventDefault();
     event.stopPropagation();
@@ -2826,7 +2893,7 @@
        こうすると相対の間隔が変わらないまま、スナップも掴んだものに効く。 */
     const anchorNext = cueSecondsAfterDrag(event, cueGroupDrag.anchorStart, cueGroupDrag.startX);
     let delta = anchorNext - cueGroupDrag.anchorStart;
-    const lowest = Math.min(...cueGroupDrag.items.map((item) => item.startSeconds));
+    const lowest = Math.min(...cueGroupDrag.items.map((item) => item.startSeconds - (item.sceneStart ?? 0)));
     const highest = Math.max(...cueGroupDrag.items.map((item) => item.startSeconds));
     delta = Math.max(-lowest, Math.min(timeline.duration - highest, delta));
     cueGroupDrag.delta = delta;
@@ -2847,12 +2914,12 @@
     if (drag.moved || event.type === "pointercancel") finishCuePointerInteraction();
     drag.items.forEach((item) => item.button.classList.remove("is-dragging"));
     clearCueDropFeedback();
-    if (event.type !== "pointercancel" && drag.moved && Math.abs(drag.delta) > 1e-9
+    if (event.type === "pointerup" && drag.moved && Math.abs(drag.delta) > 1e-9
       && typeof bridge.updateTimelineCues === "function") {
       suppressCueClickId = drag.anchorId;
       bridge.updateTimelineCues(drag.items.map((item) => ({
-        id: item.id, atSeconds: item.startSeconds + drag.delta,
-      })));
+        id: item.id, ...cueDragPosition(item.startSeconds + drag.delta, item.sceneStart),
+      })), drag.timingEdit);
       window.setTimeout(() => { suppressCueClickId = null; }, 0);
     }
     renderTimeline();
@@ -2883,9 +2950,11 @@
       button,
       startX: event.clientX,
       startSeconds: cue.seconds,
+      sceneStart: cueDragSceneStart(cue),
       nextSeconds: cue.seconds,
       moved: false,
     };
+    if (cueDrag.sceneStart !== null) cueDrag.timingEdit = bridge.beginCueTimingEdit?.();
     button.setPointerCapture(event.pointerId);
     event.preventDefault();
     event.stopPropagation();
@@ -2896,7 +2965,7 @@
     if (!cueDrag || event.pointerId !== cueDrag.pointerId) return;
     if (!cueDrag.moved && Math.abs(event.clientX - cueDrag.startX) < 4) return;
     cueDrag.moved = true;
-    cueDrag.nextSeconds = cueSecondsAfterDrag(event, cueDrag.startSeconds, cueDrag.startX);
+    cueDrag.nextSeconds = Math.max(cueDrag.sceneStart ?? 0, cueSecondsAfterDrag(event, cueDrag.startSeconds, cueDrag.startX));
     cueDrag.button.classList.add("is-dragging");
     document.body.classList.add("is-timeline-cue-drag");
     els.cueLanes[cueDrag.cue.cueType]?.classList.add("is-cue-drop-target");
@@ -2914,9 +2983,9 @@
     drag.button.classList.remove("is-dragging");
     clearCueDropFeedback();
     try { if (drag.button.hasPointerCapture(event.pointerId)) drag.button.releasePointerCapture(event.pointerId); } catch (_) { /* pointercancel */ }
-    if (event.type !== "pointercancel" && drag.moved) {
+    if (event.type === "pointerup" && drag.moved) {
       suppressCueClickId = drag.cue.id;
-      bridge.updateTimelineCue(drag.cue.id, { atSeconds: drag.nextSeconds });
+      bridge.updateTimelineCue(drag.cue.id, cueDragPosition(drag.nextSeconds, drag.sceneStart), drag.timingEdit);
       window.setTimeout(() => { suppressCueClickId = null; }, 0);
       renderTimeline();
     } else if (drag.moved) {
@@ -2959,7 +3028,7 @@
     peek.textContent = "";
     const head = document.createElement("p");
     head.className = "stage-timeline-cue-peek-head";
-    head.textContent = `${cueShownName(cue)}  ${labelPosition(cue.seconds)}`;
+    head.textContent = [cueShownName(cue), labelPosition(cue.originalSeconds ?? cue.seconds), cue.rangeText].filter(Boolean).join(" · ");
     peek.append(head);
     if (entry && entry.speaker) {
       const who = document.createElement("p");
@@ -3157,12 +3226,26 @@
       label.textContent = (cue.cueType === "light" && cue.lx
         ? cue.displayName + (cue.lx.name ? `「${cue.lx.name}」` : "") : cueShownName(cue))
         +(cue.lx?.enabled===false?" · "+tx("無効"):"");
+      if (cue.sectionEnd) button.dataset.cueSectionEnd = "true";
+      if (cue.rangeText || cue.sectionEnd) {
+        const mark = document.createElement("span");
+        mark.className = "stage-timeline-cue-timing";
+        mark.textContent = "⚠ ";
+        mark.setAttribute("aria-hidden", "true");
+        button.append(mark);
+      }
       button.append(label);
+      if (cue.rangeText) {
+        button.dataset.cueRangeText = cue.rangeText;
+        button.setAttribute("aria-label", [labelPosition(cue.originalSeconds ?? cue.seconds), cueShownName(cue), cue.rangeText].join(" · "));
+        label.textContent += " · " + cue.rangeText;
+      }
       if (cue.cueType === "light") {
         const caption = document.createElement("span");caption.className="stage-timeline-cue-timing";
         caption.textContent=lightCueTimingCaption(cue);button.append(caption);
       }
-      button.title = `${labelPosition(cue.seconds)}  ${cueShownName(cue)}（${cue.locked ? tx("キューポイントを固定") : tx("選択してDeleteで削除")}）`;
+      button.title = `${labelPosition(cue.originalSeconds ?? cue.seconds)}  ${cueShownName(cue)}（${cue.locked ? tx("キューポイントを固定") : tx("選択してDeleteで削除")}）`;
+      if (cue.rangeText) button.title += " · " + cue.rangeText;
       if(cue.cueType === "light") {
         const event=timelineLightEvents.find(event=>event.kind==="lx" && event.id===cue.id);
         if(event) {
@@ -3173,11 +3256,11 @@
           button.addEventListener("focus",()=>showLightBandPeek(event,button,"ダブルクリックで詳細を開く"));
           button.addEventListener("blur",hideCuePeek);
           button.addEventListener("keydown",e=>{if(e.key === "Escape") hideCuePeek();});
-          button.removeAttribute("title");
+          if (!cue.rangeText) button.removeAttribute("title");
         }
       }
       if (cue.cueType === "music" || (cue.cueType === "light" && !timelineLightEvents.some(e => e.id === cue.id))) {
-        bindBandPeek(button, `${labelPosition(cue.seconds)}  ${cueShownName(cue)}\n${project.audioTracks?.find(t => t.id === window.STAGE_MUSIC_CUES.binding(project,cue.id)?.trackId)?.title || ""}\n${cue.memo || ""}`);
+        bindBandPeek(button, `${labelPosition(cue.originalSeconds ?? cue.seconds)}  ${cueShownName(cue)}\n${project.audioTracks?.find(t => t.id === window.STAGE_MUSIC_CUES.binding(project,cue.id)?.trackId)?.title || ""}\n${cue.memo || ""}`);
       }
       // U-06: セリフキューは、カーソルを当てると上にセリフを出す（その小窓に同じ説明を入れるので、ブラウザの説明は出さない）
       if (cue.cueType === "dialogue") {
@@ -3195,7 +3278,7 @@
       button.addEventListener("pointercancel", endCueDrag);
       button.addEventListener("pointercancel", finishCuePointerInteraction);
       button.addEventListener("click", (event) => {
-        if (suppressCueClickId === cue.id) { event.preventDefault(); return; }
+        if (suppressCueClickId === cue.id || blockTimelineCue(cue)) { event.preventDefault(); return; }
         if (cue.cueType === "music" || cue.cueType === "light") {
           const previous = lastTimelineCueClick;
           lastTimelineCueClick = {id:cue.id,at:performance.now()};
@@ -3535,9 +3618,13 @@
 
   // 転換も再生線と同じ時計で描く。一時停止・途中シーク・再開で別の時計を走らせない。
   function syncTimelinePlaybackScene(seconds, { syncLights = true } = {}) {
-    if (syncLights) syncTimelineLightCue(seconds);
     const phase = timelineTransitionAt(seconds);
     const target = phase ? phase.target : segmentAt(seconds);
+    if (target && blockLightNavigation(target.sceneId)) {
+      pauseManagedPlayback();pauseSilentPlayback();els.audio?.pause();
+      return;
+    }
+    if (syncLights) syncTimelineLightCue(seconds);
     playbackPosition = seconds;
     if (!target || !target.sceneId) return;
     if (phase) {
@@ -3696,7 +3783,7 @@
         relativeSeconds:timeDomain.valid?seekSeconds-timeDomain.origin:null,timecodeSeconds,timecodeText:TD.timecodeText(timecodeSeconds),
         transition:info.phase?{fromSceneId:info.phase.fromSceneId,toSceneId:info.phase.toSceneId,progress:info.phase.progress}:null
       }}));
-      syncCompactTransport();
+      syncPlaybackDock();
       keepPlayheadInView();return;
     }
     const playingThisTimeline = els.audio && audioMatchesTimeline();
@@ -3707,8 +3794,9 @@
     els.surface.style.setProperty("--stage-timeline-playhead-x", `${pxFor(seekSeconds)}px`);
     els.position.textContent = labelPosition(seekSeconds);
     if (timecodeUI && document.activeElement !== timecodeUI.seekInput) timecodeUI.seekInput.value = timeLabel(seekSeconds);
+    const phase = timelineTransitionAt(seekSeconds);
     window.dispatchEvent(new CustomEvent("stage-timeline-position-change", {
-      detail: { playing: timelineIsPlaying(), sceneId: segmentAt(seekSeconds)?.sceneId, sceneSeconds: seekSeconds - (segmentAt(seekSeconds)?.start || 0), seconds: timeline.source === "show" ? seekSeconds - (timeDomain.sections.get(timeDomain.byId.get(segmentAt(seekSeconds)?.sceneId)?.sectionId)?.start || 0) : seekSeconds, sectionId: timeline.sectionId, showSeconds: seekSeconds + (timeline.timeOffset || 0), relativeSeconds: timeDomain?.valid ? seekSeconds + timeline.timeOffset - timeDomain.origin : null, timecodeSeconds: tcSecondsAt(seekSeconds), timecodeText: TD.timecodeText(tcSecondsAt(seekSeconds)), transition: (() => { const p = timelineTransitionAt(seekSeconds); return p ? { fromSceneId: p.source.sceneId, toSceneId: p.target.sceneId, progress: clamp((seekSeconds - p.transition.start) / Math.max(1e-6, p.transition.end - p.transition.start), 0, 1) } : null; })() },
+      detail: { playing: timelineIsPlaying(), sceneId: segmentAt(seekSeconds)?.sceneId, sceneSeconds: seekSeconds - (segmentAt(seekSeconds)?.start || 0), seconds: timeline.source === "show" ? seekSeconds - (timeDomain.sections.get(timeDomain.byId.get(segmentAt(seekSeconds)?.sceneId)?.sectionId)?.start || 0) : seekSeconds, sectionId: timeline.sectionId, showSeconds: seekSeconds + (timeline.timeOffset || 0), relativeSeconds: timeDomain?.valid ? seekSeconds + timeline.timeOffset - timeDomain.origin : null, timecodeSeconds: tcSecondsAt(seekSeconds), timecodeText: TD.timecodeText(tcSecondsAt(seekSeconds)), transition: phase ? { fromSceneId: phase.source.sceneId, toSceneId: phase.target.sceneId, progress: clamp((seekSeconds - phase.transition.start) / Math.max(1e-6, phase.transition.end - phase.transition.start), 0, 1) } : null },
     }));
     const playing = Boolean(managedPlayback || silentPlayback
       || (playingThisTimeline && els.audio && !els.audio.paused && !els.audio.ended));
@@ -3718,7 +3806,7 @@
     const playLabel = tx(playing ? "タイムラインを一時停止" : "タイムラインを再生");
     els.play.setAttribute("aria-label", playLabel);
     els.play.title = playLabel;
-    syncCompactTransport();
+    syncPlaybackDock(phase);
     keepPlayheadInView();
   }
 
@@ -3783,6 +3871,20 @@
     els.loopRange.style.setProperty("--stage-timeline-loop-width", `${Math.max(2, end - start)}px`);
   }
 
+  function renderTimelineCueTimingReview() {
+    if (!timeline || !bridge.renderCueTimingReview) return;
+    let review = document.getElementById("stage-timeline-cue-timing-review");
+    if (!review) {
+      review = document.createElement("div");
+      review.id = "stage-timeline-cue-timing-review";
+      review.style.paddingInline = "var(--gamma-gap)";
+      review.style.flex = "0 0 auto";
+      els.viewport.before(review);
+    }
+    bridge.renderCueTimingReview(review, ui.collapsed || rehearsal() ? [] : timeline.segments.map(segment => segment.sceneId));
+  }
+  window.addEventListener("stage-cue-timing-review-change", renderTimelineCueTimingReview);
+
   function renderTimeline() {
     // A seek can queue this redraw between the next pointerdown and pointerup.
     // WebKit then loses capture/click when clearLane removes the pressed cue.
@@ -3798,6 +3900,7 @@
     }
     timeline = choices.find((choice) => choice.segments.some((segment) => segment.sceneId === project.activeSceneId))
       || choices[0];
+    renderTimelineCueTimingReview();
     publishTimelineLightSchedule(project);
     const identity = `${project.id}:${timeline.source}:${timeline.sectionId}:${timeline.songId}`;
     if (renderedTimelineIdentity !== identity) {
@@ -3881,7 +3984,7 @@
     applyRowLayout();
     renderRuler();
     renderAnchorLane();
-    fieldCuePresentations = timelineCuePresentations(project).filter(cue => Number.isFinite(cue.seconds) && cue.lx?.enabled!==false);
+    fieldCuePresentations = timelineCuePresentations(project).filter(cue => Number.isFinite(cue.seconds) && !cue.sectionEnd && cue.lx?.enabled!==false);
     renderFeasibility(project);
     renderBlocks(project);
     renderManagedAudio();
@@ -3931,9 +4034,10 @@
           seen.add(cue.id);
           return {
             id: cue.id,
-            seconds: cue.seconds,
-            timecodeText: timeDomain.config && timingErrors.length ? "—" : TD.timecodeText(TD.effectiveTimecode(timeDomain, cue.seconds + (TD.timelineOffset(timeDomain, tl).offset ?? (timeDomain.sections.get(tl.sectionId)?.start || 0)))),
+            seconds: cue.originalSeconds ?? cue.seconds,
+            timecodeText: timeDomain.config && timingErrors.length ? "—" : TD.timecodeText(TD.effectiveTimecode(timeDomain, (cue.originalSeconds ?? cue.seconds) + (TD.timelineOffset(timeDomain, tl).offset ?? (timeDomain.sections.get(tl.sectionId)?.start || 0)))),
             displayName: cue.displayName,
+            rangeText: cue.rangeText,
             sceneId: cue.sceneId,
             sceneTitle: cue.sceneTitle,
             memo: typeof cue.memo === "string" ? cue.memo : "",
@@ -4027,7 +4131,7 @@
     const detail = event.detail || {}, project = projectDocument()?.project;
     if (!project || detail.showId !== project.id || !timeline || !detail.lxId) return;
     const target = window.SHOSAI_CUE_SHEET.lightCueSeekTarget(project, detail.lxId, detail.design);
-    if (!target) return;
+    if (!target || blockLightNavigation(target.sceneId,detail.lxId)) return;
     // A section timeline may need to switch first. Its clock is then taken from the new layout.
     if (timeline.source !== "show" && target.sectionId !== timeline.sectionId) openTimelineSceneById(target.sceneId);
     const seconds = target.seconds - (timeline.timeOffset || 0);
@@ -4047,7 +4151,7 @@
 
   window.addEventListener("stage-vox-panel-seek", (event) => {
     const detail = event && event.detail || {};
-    if (!timeline || typeof detail.cueId !== "string") return;
+    if (!timeline || typeof detail.cueId !== "string" || blockLightNavigation(detail.sceneId)) return;
     if ((detail.sectionId || null) === (timeline.sectionId || null)) {
       if (!Number.isFinite(detail.seconds)) return;
       selectedCueId = detail.cueId;
@@ -4069,9 +4173,21 @@
 
   /* T-26（2026-09-18）: 「その秒へ飛ぶ」を1か所にまとめる。
    * 目盛りへの吸着は掛けない（呼ぶ側が既に正確な秒を持っている場合に使う）。 */
+  function blockTimelineSeek(seconds) {
+    const scene = timelineTransitionAt(seconds)?.target || segmentAt(seconds);
+    const index = window.STAGE_LIGHT_SCHEDULE?.eventAt(timelineLightEvents,seconds);
+    const event = timelineLightEvents[index];
+    return scene && blockLightNavigation(scene.sceneId,event?.sceneId===scene.sceneId ? event.lxId : undefined);
+  }
+  function blockTimelineCue(cue) {
+    const lxId = cue.lxId || cue.lx?.id;
+    return lxId ? blockLightNavigation(cue.sceneId,lxId)
+      : Number.isFinite(cue.seconds) && blockTimelineSeek(cue.seconds);
+  }
   function seekToSeconds(seconds) {
     if(rehearsal()){rehearsal().seek(seconds);updatePlayhead();return;}
     if (!timeline) return;
+    if (blockTimelineSeek(seconds)) return;
     seekSeconds = clamp(seconds, 0, timeline.duration);
     if (timeline.managed) {
       if (managedPlayback) { managedPlayback.seconds = seekSeconds; managedPlayback.at = performance.now(); }
@@ -4098,6 +4214,7 @@
       ? [...all].reverse().find((cue) => cue.seconds < seekSeconds - epsilon)
       : all.find((cue) => cue.seconds > seekSeconds + epsilon);
     if (!next) return false;
+    if (blockTimelineCue(next)) return true;
     selectedCueId = next.id;
     selectedCueIds = new Set([next.id]);
     syncCueSelection();
@@ -4226,6 +4343,7 @@
       seekSeconds >= segment.start - 1e-6 && seekSeconds < segment.end - 1e-6);
     const nextIndex = clamp((activeIndex < 0 ? 0 : activeIndex) + direction, 0, timeline.segments.length - 1);
     const target = timeline.segments[nextIndex];
+    if (blockTimelineSeek(target.start)) return;
     if (timeline.managed) { seekToSeconds(target.start); renderTimeline(); return; }
     seekSeconds = target.start;
     if (target.sceneId) openTimelineSceneById(target.sceneId);
@@ -4267,10 +4385,15 @@
     return {sectionId,atSeconds:seconds-(timeline.source==="show" ? timeDomain.sections.get(sectionId)?.start||0 : 0),
       ...(timeline.songId ? {timelineId:timeline.songId}:{} )};
   }
-  async function placeExistingLightCue(lxId,target) {
+  async function placeExistingLightCue(lxId,target,onConfirmation) {
     if(!target)return false;
     try {
       const result=await window.GAMMA_WORKSPACE.placeLightCue({lxId,...target});
+      if (result?.moveConfirmation) {
+        if (onConfirmation) onConfirmation(result.moveConfirmation);
+        else cueAddedNotice(tx("ほかの案では中身が違います"));
+        return false;
+      }
       if(!result?.persisted)throw Error(result?.error || tx("配置できませんでした"));
       window.dispatchEvent(new Event("stage-timeline-cues-change"));
       const mark=projectDocument()?.project?.cues?.find(c=>c.lxId===lxId);
@@ -4310,7 +4433,16 @@
         const button=document.createElement("button");button.type="button";button.className="stage-lx-placement-choice";
         button.dataset.lxId=q.id;button.disabled=Boolean(mark?.locked);
         button.textContent=(labels.get(q.id)||"Q?")+" · "+(q.name||scene.name)+" · "+status+(q.enabled===false?" · "+tx("無効"):"");
-        button.onclick=async()=>{button.disabled=true;if(await placeExistingLightCue(q.id,target))finish();else button.disabled=false;};choices.append(button);
+        const place = async confirmed => {
+          choices.querySelector("[data-cue-move-confirmation]")?.remove();
+          button.disabled = true;
+          if (await placeExistingLightCue(q.id, { ...target, confirmed }, confirmation => {
+            showCueMoveConfirmation(button, confirmation, project, place);
+          })) finish();
+          else button.disabled = false;
+        };
+        button.onclick = () => place();
+        choices.append(button);
       }
       if(!choices.children.length){const hint=document.createElement("p");hint.textContent=tx("照明デザインでLXキューを作ってください");choices.append(hint);}
     };
@@ -4414,8 +4546,36 @@
     return true;
   }
 
-  async function saveCueDetails() {
+  function showCueMoveConfirmation(anchor, confirmation, project, retry) {
+    anchor.parentElement.querySelector(":scope > [data-cue-move-confirmation]")?.remove();
+    const row = document.createElement("div");
+    row.dataset.cueMoveConfirmation = "";
+    const message = document.createElement("p");
+    message.setAttribute("role", "status");
+    message.textContent = tx("ほかの案では中身が違います");
+    const scene = timelineSceneNumberMap(project.scenes).get(confirmation.sceneId);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "stage-minor-action";
+    button.textContent = tx("全案で {scene} へ移す").replace("{scene}", scene);
+    button.onclick = () => retry(confirmation.token);
+    row.append(message, button);
+    anchor.after(row);
+    button.focus({ preventScroll: true });
+  }
+
+  async function saveCueDetails(confirmed) {
     if (!cueDetailId || typeof bridge.updateTimelineCue !== "function") return false;
+    const id = cueDetailId;
+    const input = document.getElementById("stage-timecode-cue-position");
+    const requestedTime = input?.value;
+    els.cueDetailModal.querySelector("[data-cue-move-confirmation]")?.remove();
+    const requestConfirmation = result => {
+      if (!result?.moveConfirmation) return false;
+      if (cueDetailId === id && input?.value === requestedTime)
+        showCueMoveConfirmation(input.closest("dl"), result.moveConfirmation, projectDocument().project, saveCueDetails);
+      return true;
+    };
     const musicSelect = document.getElementById("stage-music-cue-track");
     if (!document.getElementById("stage-music-cue-audio")?.hidden && musicSelect) {
       const project = projectDocument().project, previous = window.STAGE_MUSIC_CUES.binding(project, cueDetailId);
@@ -4426,9 +4586,10 @@
       if (trackId && (!Number.isFinite(mediaInSeconds) || mediaInSeconds < 0 || track?.durationSeconds && mediaInSeconds >= track.durationSeconds)) return false;
       const audio = trackId ? {trackId,mediaInSeconds,gainDb,mediaOutSeconds:previous?.trackId === trackId ? previous.mediaOutSeconds : null} : null;
       const position=document.getElementById("stage-timecode-cue-position");
-      const patch={memo:els.cueDetailNote.value};
+      const patch={memo:els.cueDetailNote.value, confirmed};
       if(position && !position.hidden){const value=TD.parseClock(position.value,{signed:!timeDomain.config});patch.showSeconds=value===null?null:TD.fromEffectiveTimecode(timeDomain,value);}
-      const saved = await bridge.saveMusicCueAudio(cueDetailId, audio, patch);
+      const saved = await bridge.saveMusicCueAudio(id, audio, patch);
+      if (requestConfirmation(saved) || cueDetailId !== id) return false;
       if (!saved) {
         const status = document.getElementById("stage-music-cue-status");
         if (status) { status.hidden = false; status.textContent = tx("音源を保存できませんでした。原本は保持しています。"); }
@@ -4436,12 +4597,12 @@
       }
       closeCueDetails({focus:false}); renderTimeline(); return true;
     }
-    const input = document.getElementById("stage-timecode-cue-position");
     let updated;
     if (input && !input.hidden) {
       const parsed = TD.parseClock(input.value, { signed: !timeDomain.config });
       const seconds = parsed === null ? null : TD.fromEffectiveTimecode(timeDomain, parsed);
-      if (seconds !== null) updated = bridge.updateTimecodeCue(cueDetailId, seconds, els.cueDetailNote.value);
+      if (seconds !== null) updated = bridge.updateTimecodeCue(id, seconds, els.cueDetailNote.value, confirmed);
+      if (requestConfirmation(updated)) return false;
       if (!updated) { input.setCustomValidity(tx("このセクション内の時刻を入力してください。固定キューは動かせません。")); input.reportValidity(); return false; }
     } else updated = bridge.updateTimelineCue(cueDetailId, { memo: els.cueDetailNote.value });
     if (!updated) return false;
@@ -4583,7 +4744,7 @@
     const moved = durationScrub.moved;
     durationScrub = null;
     els.sectionDurationNumber.classList.remove("is-scrubbing");
-    if (moved) finishSectionDurationEdit(els.sectionDurationNumber.value);
+    if (moved) finishSectionDurationEdit(els.sectionDurationNumber.value, event.type === "pointerup");
   }
 
   function beginBlockResize(event, descriptor) {
@@ -4711,6 +4872,8 @@
         + (resizing.preserveTransitionEnd ? 0 : resizing.deltaSeconds)) * 10) / 10),
       {
         finalize: true,
+        review: event.type === "pointerup",
+        preserveCuePositions: resizing.deltaSeconds < 0 || resizing.preserveTransitionEnd,
         rippleFromSeconds: resizing.descriptor.boundarySeconds,
         rippleSeconds: resizing.preserveTransitionEnd ? 0 : resizing.deltaSeconds,
         preserveTransitionEnd: resizing.preserveTransitionEnd,
@@ -5033,7 +5196,10 @@
   }));
   els.cueDetailClose.addEventListener("click", () => closeCueDetails());
   els.cueDetailBackdrop.addEventListener("click", () => closeCueDetails());
-  els.cueDetailSave.addEventListener("click", saveCueDetails);
+  els.cueDetailSave.addEventListener("click", () => saveCueDetails());
+  els.cueDetailModal.addEventListener("input", () => {
+    els.cueDetailModal.querySelector("[data-cue-move-confirmation]")?.remove();
+  });
   els.cueDetailDelete.addEventListener("click", deleteCueFromDetails);
   [els.cueDetailPrev, els.cueDetailNext].forEach((button) => {
     if (button) button.addEventListener("click", () => stepCueDetails(Number(button.dataset.step), button));
@@ -5305,6 +5471,8 @@
     if (timelineInteractionIsBlocked() || isTextEntry(event.target)) return;
     if (!event.metaKey && !event.ctrlKey && !event.altKey
         && (event.code === "Space" || event.key === " ")) {
+      // Let the confirmation buttons receive their native Space activation.
+      if (event.target?.closest?.('[data-assist="opsConfirmation"] button')) return;
       if (!els.settingsPanel.hidden || document.querySelector(".stage-modal:not([hidden])")
           || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       const shortcuts = window.SHOSAI_STAGE_SHORTCUTS;
@@ -5507,6 +5675,8 @@
   window.addEventListener('gamma-workspace-change',()=>{
     const active=document.body.dataset.gammaWorkspace==='rehearsal';
     if(active||rehearsalShown){pauseManagedPlayback();pauseSilentPlayback();renderTimeline();protectRehearsalTimeline();}
+    // H3: 作業面の位置が決まってから、リハーサルの上限を掛ける・外す（保存はしない）。
+    if(active||rehearsalShown)requestAnimationFrame(()=>applyTimelineHeight());
     rehearsalShown=active;
   });
   window.addEventListener('gamma-rehearsal-clock',()=>{if(!rehearsal())return;if(!rehearsalShown){rehearsalShown=true;renderTimeline();}updatePlayhead();protectRehearsalTimeline();});
@@ -5541,24 +5711,27 @@
   syncVolumeUi();
   applyAudioLevels();
   applyRowLayout();
-  // W1-B2: publish only the column's viewport top. CSS combines it with the
+  // Publish only the active list's viewport top. CSS combines it with the
   // existing grip offset, so pointermove does not add synchronous layout reads.
   const leftColumn = document.getElementById("stage-col-left");
-  if (leftColumn) {
+  const scriptWorkspace = document.getElementById("gamma-script-workspace");
+  if (leftColumn || scriptWorkspace) {
     let clearanceFrame = 0;
     const scheduleClearance = () => {
       if (clearanceFrame) return;
       clearanceFrame = requestAnimationFrame(() => {
         clearanceFrame = 0;
-        if (!leftColumn.getClientRects().length) return;
-        const top = `${Math.max(0, leftColumn.getBoundingClientRect().top)}px`;
-        if (leftColumn.style.getPropertyValue("--stage-timeline-left-top") !== top) {
-          leftColumn.style.setProperty("--stage-timeline-left-top", top);
+        const column = document.body.dataset.gammaWorkspace === "script"
+          ? scriptWorkspace?.querySelector(".script-ed-scenes") : leftColumn;
+        if (!column?.getClientRects().length) return;
+        const top = `${Math.max(0, column.getBoundingClientRect().top)}px`;
+        if (column.style.getPropertyValue("--stage-timeline-left-top") !== top) {
+          column.style.setProperty("--stage-timeline-left-top", top);
         }
       });
     };
     const observer = new ResizeObserver(scheduleClearance);
-    for (const selector of [".stage-sketch-head", ".gamma-stage-gate-band", ".stage-sketch-grid"]) {
+    for (const selector of [".stage-sketch-head", ".gamma-stage-gate-band", ".stage-sketch-grid", "#gamma-script-workspace"]) {
       const element = document.querySelector(selector);
       if (element) observer.observe(element);
     }
@@ -5614,10 +5787,9 @@
     });
     dock.append(controls);
     compactTransport = { dock, summary, scene, position, controls, head, play, seen: "" };
-    new MutationObserver(syncCompactTransport).observe(root, { attributes: true, attributeFilter: ["lang"] });
   }
 
-  function syncCompactTransport() {
+  function syncCompactTransport(enabled = true) {
     if (!compactTransport) return;
     const c = compactTransport, record = rehearsal();
     const workspace = document.body.dataset.gammaWorkspace || "normal";
@@ -5626,7 +5798,7 @@
     const seconds = record ? record.info.seconds : seekSeconds;
     if (c.identity !== identity) { c.identity = identity; c.seen = ""; }
     if (timeline && (playing || seconds > 0)) c.seen = identity;
-    const visible = Boolean(timeline && ui.collapsed && c.seen === identity && !panel.hidden
+    const visible = Boolean(enabled && timeline && ui.collapsed && c.seen === identity && !panel.hidden
       && !timelineInteractionIsBlocked() && (workspace === "normal" || workspace === "rehearsal"));
     // Moving focus precedes hiding either surface; opening the drawer never
     // leaves keyboard focus in its now-hidden compact transport.
@@ -5662,6 +5834,128 @@
     }
   }
 
+  function summarizeCollapsedLxCues(cues, limit, disabledLabel) {
+    const cueText = cue => cue.enabled ? cue.label : `${cue.label} (${disabledLabel})`;
+    if (!cues.length) return "LXQ —";
+    const remaining = cues.length - limit;
+    return `LXQ ${cues.slice(0, limit).map(cueText).join(" · ")}${remaining > 0 ? ` +${remaining}` : ""}`;
+  }
+
+  function initializeCollapsedTimelineBar() {
+    if (!compactTransport) return;
+    const { dock } = compactTransport;
+    dock.insertAdjacentHTML("beforeend", `
+    <div class="stage-collapsed-timeline-info" hidden data-no-i18n>
+      <span><span class="visually-hidden" data-timeline-info="scene-label"></span><strong data-timeline-info="number"></strong></span>
+      <span class="stage-collapsed-timeline-title" data-timeline-info="title"></span>
+      <span class="stage-collapsed-timeline-phase" data-timeline-info="phase" hidden></span>
+      <span class="stage-collapsed-timeline-lx">
+        <span class="stage-collapsed-timeline-lx-wide" data-timeline-info="cues-wide"></span>
+        <span class="stage-collapsed-timeline-lx-compact" data-timeline-info="cues-compact"></span>
+      </span>
+      <span class="stage-collapsed-timeline-section" data-timeline-info="section"></span>
+      <span class="stage-collapsed-timeline-clock">
+        <span class="visually-hidden" data-timeline-info="clock-label"></span>
+        <span aria-hidden="true">TC</span> <span role="time" aria-live="off" data-timeline-info="time">—</span>
+      </span>
+      <span class="stage-collapsed-timeline-rate" data-timeline-info="rate"></span>
+    </div>
+    <div class="stage-collapsed-timeline-controls" role="group" hidden data-no-i18n></div>
+    `);
+    const info = dock.querySelector(".stage-collapsed-timeline-info");
+    const controls = dock.querySelector(".stage-collapsed-timeline-controls");
+    const fields = Object.fromEntries([...info.querySelectorAll("[data-timeline-info]")]
+      .map(node => [node.dataset.timelineInfo, node]));
+    const actions = ["head", "prev", "play", "next"].map(action => {
+      const original = els[action];
+      const button = original.cloneNode(true);
+      button.removeAttribute("id");
+      button.dataset.timelineAction = action;
+      button.addEventListener("click", () => {
+        if (dock.classList.contains("is-info") && !panel.inert && !timelineInteractionIsBlocked()) {
+          clickElement(original);
+        }
+      });
+      controls.append(button);
+      return { original, button };
+    });
+    collapsedBar = { dock, info, controls, fields, actions };
+    dock.addEventListener("click", event => {
+      if (dock.classList.contains("is-info")
+          && (event.target === dock || info.contains(event.target)
+            || (event.detail === 0 && els.grip.contains(event.target)))) toggleTimelineFromShortcut();
+    });
+    dock.addEventListener("keydown", event => {
+      // Keep native Space activation on these buttons; the document handles other Space presses.
+      if (dock.classList.contains("is-info") && event.key === " "
+          && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) event.stopPropagation();
+    });
+    let refresh = 0;
+    const invalidate = () => {
+      collapsedBar.sceneId = null;
+      if (!refresh) refresh = requestAnimationFrame(() => {
+        refresh = 0;
+        syncPlaybackDock();
+      });
+    };
+    for (const event of ["stage-run-of-show-change", "stage-timeline-cues-change", "stage-timeline-structure-change"]) {
+      window.addEventListener(event, invalidate);
+    }
+    new MutationObserver(invalidate).observe(root, { attributes: true, attributeFilter: ["lang", "class"] });
+  }
+
+  function syncPlaybackDock(phase) {
+    const bar = collapsedBar;
+    if (!bar) return syncCompactTransport();
+    const { dock, info, controls, fields } = bar;
+    const visible = Boolean(timeline && ui.collapsed && !panel.hidden && !panel.inert
+      && document.body.dataset.gammaWorkspace === "normal" && !timelineInteractionIsBlocked()
+      && !root.matches(".stage-phone-viewer, .stage-pwa-tablet"));
+    if (!visible && controls.contains(document.activeElement)) {
+      (ui.collapsed ? els.grip : els.play).focus({ preventScroll: true });
+    }
+    dock.classList.toggle("is-info", visible);
+    info.hidden = controls.hidden = !visible;
+    syncCompactTransport(!visible);
+    if (!visible) return;
+
+    const paint = (key, text) => {
+      if (fields[key].textContent !== text) fields[key].textContent = text;
+    };
+    const id = activeStageSceneId();
+    if (bar.sceneId !== id || bar.lang !== root.lang) {
+      bar.sceneId = id;
+      bar.lang = root.lang;
+      const overview = bridge.sceneOverviewById(id);
+      const cues = overview?.cues || [];
+      const disabled = tx("無効");
+      paint("scene-label", `${tx("シーン")} `);
+      paint("number", overview?.number || "—");
+      paint("title", overview?.name || "");
+      fields.title.title = fields.title.textContent;
+      paint("cues-wide", summarizeCollapsedLxCues(cues, 3, disabled));
+      paint("cues-compact", summarizeCollapsedLxCues(cues, 1, disabled));
+      fields["cues-wide"].parentElement.title = cues.map(cue =>
+        [cue.label, cue.enabled ? "" : `(${disabled})`, cue.name].filter(Boolean).join(" ")).join("\n");
+      paint("clock-label", `${tx("現在のタイムコード")} `);
+      controls.setAttribute("aria-label", tx("再生とシーン編集"));
+    }
+    const transitioning = Boolean(phase === undefined ? timelineTransitionAt(seekSeconds) : phase);
+    fields.phase.hidden = !transitioning;
+    if (transitioning) paint("phase", tx("転換中"));
+    paint("section", els.section.textContent);
+    paint("time", timeLabel(seekSeconds));
+    paint("rate", rateSelect.selectedOptions[0]?.textContent || "");
+    for (const { original, button } of bar.actions) {
+      if (button.disabled !== original.disabled) button.disabled = original.disabled;
+      for (const attr of ["aria-label", "title", "aria-pressed"]) {
+        const value = original.getAttribute(attr);
+        if (value !== null && button.getAttribute(attr) !== value) button.setAttribute(attr, value);
+      }
+    }
+  }
+
   initializeCompactTransport();
+  initializeCollapsedTimelineBar();
   initializeTimelineDrawer();
 }());

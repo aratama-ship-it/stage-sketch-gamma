@@ -198,7 +198,7 @@
            （Service Worker側はオンライン時に横取りしなくなったので、更新の役はこちらが持つ）。 */
         const alwaysRefresh = url === "./stage.html";
         if (!alwaysRefresh && await cache.match(url)) continue;
-        const response = await fetch(url, { credentials: "same-origin" });
+        const response = await fetch(url, { credentials: "same-origin", cache: "reload" });
         if (!response.ok) continue;
         /* /stage.html は配信層が /stage へ307で送るため、素のまま保存すると
            redirected の印が付く。ブラウザは画面遷移への応答に印付きの保存物を

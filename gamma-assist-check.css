@@ -13,11 +13,20 @@
 .assist-batch :focus-visible {outline:2px solid var(--paper);outline-offset:-2px;}
 .assist-batch p {margin:8px 0;}
 .assist-batch-advice {padding:12px;border:1px solid var(--brass);}
-/* The secondary entry is outside the panel's scoped assist variables. */
-#stage-workspace-tabs .assist-batch-entry {min-height:44px;min-width:44px;max-height:none;font:15px/1.6 var(--sans);padding:0 16px;border-radius:0;}
-#stage-workspace-tabs .assist-batch-entry[hidden],html.stage-phone-viewer .assist-batch-entry {display:none!important;}
-@media (max-width:680px) {.assist-batch-entry {display:none!important;}}
+.assist-batch-actions:not([hidden]) {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--gamma-space-2,8px);padding-inline:var(--gamma-space-2,8px);}
+.assist-batch-actions .assist-batch-entry {min-height:44px;min-width:44px;}
+.assist-batch-actions [role="status"] {color:var(--paper);font-size:var(--gamma-font-body,15px);}
+.assist-batch-actions [role="status"]:empty {position:absolute;}
+html.stage-phone-viewer .assist-batch-actions {display:none!important;}
+@media (max-width:680px), print {.assist-batch-actions {display:none!important;}}
 /* v0.3.97: the side columns narrow on short desktop windows (N4); let long CJK text break instead of widening the panel. */
 .assist-batch { min-width:0; overflow-wrap:anywhere; }
 .assist-batch .assist-status, .assist-batch .assist-batch-advice, .assist-batch summary, .assist-batch label { overflow-wrap:anywhere; white-space:normal; }
 .assist-batch-group-label > * { min-width:0; overflow-wrap:anywhere; }
+
+.assist-operation > .assist-batch:lang(zh) { container-type:inline-size; }
+@container (max-width:260px) {
+  .assist-batch:lang(zh) .assist-batch-bar > label { max-width:100%; }
+  .assist-batch:lang(zh) .assist-batch-bar select { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .assist-batch:lang(zh) :is([data-assist-batch="resultHeading"], summary, .assist-batch-group-label > *) { max-width:100%; line-break:anywhere; }
+}

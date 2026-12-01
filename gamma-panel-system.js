@@ -40,11 +40,15 @@ function createGammaPanels(){
       function finish(cancel){win.removeEventListener('pointermove',move);win.removeEventListener('pointerup',up);win.removeEventListener('pointercancel',cancelled);win.removeEventListener('blur',cancelled);win.removeEventListener('keydown',escape);doc.removeEventListener('visibilitychange',visibility);finishGesture=null;if(frame)win.cancelAnimationFrame(frame);
         if(capture.hasPointerCapture?.(pointer))capture.releasePointerCapture(pointer);if(!active)return;
         const ended=drag,from=el.getBoundingClientRect();if(cancel)origin.insertBefore(el,next?.parentElement===origin?next:null);else ended.hole.parentElement.insertBefore(el,ended.hole);ended.hole.remove();el.classList.remove('is-dragging');
-        for(const k of ['position','left','top','width','zIndex','pointerEvents'])el.style[k]='';doc.body.classList.remove(dragClass);drag=null;onDrag(null);justDragged=true;win.setTimeout(()=>{justDragged=false;},60);
+        el.style.removeProperty('width');
+        for(const k of ['position','left','top','zIndex','pointerEvents'])el.style[k]='';doc.body.classList.remove(dragClass);drag=null;onDrag(null);justDragged=true;win.setTimeout(()=>{justDragged=false;},60);
         if(floating(el)){onFloating(el,cancel?originRect:from,cancel);return;}animate(el,from);if(!cancel)onCommit(id,el);}
       function move(ev){if(ev.pointerId!==pointer)return;if(!active){if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<5)return;active=true;capture.setPointerCapture?.(pointer);
           const rect=el.getBoundingClientRect(),hole=doc.createElement('div');hole.className=holeClass;hole.style.height=rect.height+'px';if(floating(el))hole.style.display='none';origin.insertBefore(hole,el);
-          drag={id,el,hole,dx:sx-rect.left,dy:sy-rect.top};onDrag(drag);for(const a of el.getAnimations())a.cancel();el.classList.add('is-dragging');Object.assign(el.style,{transition:'',transform:'',width:rect.width+'px',position:'fixed',left:rect.left+'px',top:rect.top+'px',zIndex:'600',pointerEvents:'none'});doc.body.classList.add(dragClass);if(scrollHost)frame=win.requestAnimationFrame(scrollEdge);}
+          drag={id,el,hole,dx:sx-rect.left,dy:sy-rect.top};onDrag(drag);for(const a of el.getAnimations())a.cancel();el.classList.add('is-dragging');
+          // The lighting rails set width:100% !important, which would use the viewport once fixed.
+          el.style.setProperty('width',rect.width+'px','important');
+          Object.assign(el.style,{transition:'',transform:'',position:'fixed',left:rect.left+'px',top:rect.top+'px',zIndex:'600',pointerEvents:'none'});doc.body.classList.add(dragClass);if(scrollHost)frame=win.requestAnimationFrame(scrollEdge);}
         ev.preventDefault();point={clientX:ev.clientX,clientY:ev.clientY};moveDrag(ev);}
       const up=ev=>{if(ev.pointerId===pointer)finish(false);},cancelled=()=>finish(true),escape=ev=>{if(ev.key==='Escape'){ev.preventDefault();finish(true);}},visibility=()=>{if(doc.hidden)finish(true);};
       finishGesture=finish;win.addEventListener('pointermove',move,{passive:false});win.addEventListener('pointerup',up);win.addEventListener('pointercancel',cancelled);win.addEventListener('blur',cancelled);win.addEventListener('keydown',escape);doc.addEventListener('visibilitychange',visibility);

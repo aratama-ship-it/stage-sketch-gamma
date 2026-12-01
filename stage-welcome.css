@@ -67,6 +67,14 @@ html[data-stage-skin="paper-light"] .stage-welcome-brand img { filter:brightness
 .stage-welcome-update p { margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #stage-native-update { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:var(--fs-4); color:var(--milk); }
 #stage-native-update p { margin:0; }
+#stage-welcome:has(.stage-welcome-update[data-update-kind="olderCopy"]) {
+  grid-template-rows:64px minmax(0,1fr) minmax(var(--ctrl-lg),auto);
+}
+[data-update-kind="olderCopy"] p {
+  white-space:normal; overflow-wrap:anywhere;
+}
+.stage-welcome-update[data-update-kind="olderCopy"] { padding-block:4px; }
+.stage-welcome-update[data-update-kind="olderCopy"] button { flex:none; }
 @media(max-width:1040px) {
   #stage-welcome { --welcome-edge:24px; --welcome-index:304px; --welcome-row:52px; }
   .stage-welcome-header { gap:12px; }

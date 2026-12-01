@@ -5,7 +5,7 @@
   "samples": [
     {
       "id": "feature-test",
-      "projectId": "gamma-feature-test-v47-retired-pose",
+      "projectId": "gamma-feature-test-v48-standard26",
       "type": "fixture",
       "name": {
         "ja": "テスト: 全機能の試験場",
@@ -21,12 +21,12 @@
         "zh-Hant": "用於檢查功能與儲存的48個場景，含音源B。",
         "ko": "기능과 저장을 확인하는 48개 장면. 음원 B 포함."
       },
-      "bytes": 988250,
+      "bytes": 873288,
       "version": "v2",
       "libraryVersion": "2026-10-14",
       "hasAudio": true,
       "file": "feature-test.stageproj.zip",
-      "sha256": "070d33b51525e1adcd0727ce174dee15101dc6103a88f5ba5d61ecc8d2247f53"
+      "sha256": "2a161968f39bf9052788a1afd26e6459c872b8722dfea36e0083b64b66e9c77a"
     },
     {
       "id": "feature-test-2",
@@ -51,7 +51,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "feature-test-2.stageproj.zip",
-      "sha256": "86fdf6486296deaf168536cb14a519f63d7518d68c9af9bcd909a03a0e312558"
+      "sha256": "3dbc8ab49752b22674d2644ee64bddfcff28edfc87ddd839c6783e67a8cc3207"
     },
     {
       "id": "eight-circus",
@@ -75,7 +75,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "eight-circus.stageproj.zip",
-      "sha256": "65795dbf3070e2cb552be09762b2eab6d5ce6ecbde3b1b777a1c0557762797c8"
+      "sha256": "0f88a913a3cd83d385e8ebaf1187f0103f015665d9a9d1eb85d9e2cfb62e4e43"
     },
     {
       "id": "seam-garden",
@@ -99,7 +99,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "seam-garden.stageproj.zip",
-      "sha256": "4b2a1aabda06119faf9c36b8d46dc63a605b7e0cd9dfde5cd749be6b8e43809d"
+      "sha256": "c2c3cf6f234fcd01dbfbb2583925effd20157dc884c9e3e4eb01e46d244f3994"
     },
     {
       "id": "romeo-juliet-cued",
@@ -118,12 +118,12 @@
         "zh-Hant": "含劇本、燈光與聲音提示的33個場景。",
         "ko": "대본, 조명, 음향 큐가 있는 33개 장면."
       },
-      "bytes": 1005924,
+      "bytes": 1005974,
       "version": "v1",
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "romeo-juliet-cued.stageproj.zip",
-      "sha256": "f659451c19ab2dc1c04491a43011857990659c6097b7fe5e29bd029e3426dc78"
+      "sha256": "3aba3a3d6e787523928cf9b31d4a307fbb32586f7ac1c35c90660f74cf268139"
     },
     {
       "id": "romeo-juliet-second",
@@ -147,7 +147,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "romeo-juliet-second.stageproj.zip",
-      "sha256": "57b9e1335c38f83d1f675b0a62b5e96b2283c06c137b8882363d7b8d5a8ebabc"
+      "sha256": "6991dbb3718ec2fbd76c57094e7e130dfbc49eea25b538911279ab1b25456476"
     },
     {
       "id": "midsummer-rehearsal",
@@ -171,7 +171,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "midsummer-rehearsal.stageproj.zip",
-      "sha256": "85eb263b23dd63fd820123949320eb738f4f2db8b6c5e80184e6afa2374f7d32"
+      "sha256": "b2cb8a48fe4c1d073bf696377ba4503d9ab2bd3edc8d72da9a590aa10bb4e36e"
     }
   ]
 }

@@ -71,6 +71,7 @@ body[data-gamma-workspace="script"] .stage-boundary-note { display: none; }
 .script-ed-btn.primary { border-color: var(--sed-brass); background: rgba(156, 130, 63, 0.18); }
 .script-ed-btn.quiet { color: var(--sed-dim); }
 .script-ed-btn.small { min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
+.script-ed-group-head > .script-ed-btn.small { min-height:var(--stage-target-hit); min-width:var(--stage-target-hit); }
 .script-ed-btn.danger:hover:not(:disabled) { border-color: var(--sed-warn); color: var(--sed-warn); }
 .script-ed-btn:disabled { opacity: 0.35; cursor: default; }
 

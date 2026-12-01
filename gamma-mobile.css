@@ -356,6 +356,10 @@ html.stage-pwa-tablet.gm-tablet .gm-rail-label {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+html.stage-pwa-tablet.gm-tablet [data-gm-group="special-effects"] .gm-rail-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 html.stage-pwa-tablet.gm-tablet .gm-rail-split { height: 1px; margin: 6px 6px; background: var(--line-dark); }
 /* 道具（動かす／矢印）はレールの下段。上部の旧配置（font-size:0＋::before）を戻す */
 html.stage-pwa-tablet.gm-tablet .gm-rail-tools { display: flex; flex-direction: column; gap: 2px; }
@@ -442,6 +446,7 @@ html.stage-pwa-tablet.gm-tablet .gm-drawer-body {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+html.stage-pwa-tablet.gm-tablet .gm-drawer-contract { display: none; }
 html.stage-pwa-tablet.gm-tablet .gm-page-title {
   margin: 14px 0 6px;
   color: var(--brass);
@@ -620,6 +625,20 @@ html.stage-pwa-tablet.gm-tablet .stage-board-frame { width: min(100%, calc((100d
     overflow: auto hidden;
     overscroll-behavior-x: contain;
   }
+  html.stage-pwa-tablet.gm-tablet .gm-top .gamma-icon-button,
+  html.stage-pwa-tablet.gm-tablet [data-gamma-close-square] { --gamma-icon-box: var(--gm-hit); }
+  html.stage-pwa-tablet.gm-tablet [data-gamma-close-square] { --gamma-close-box: var(--gm-hit); }
+  html.stage-pwa-tablet.gm-tablet .gm-top .stage-app-version { font-size: var(--fs-4); }
+  html.stage-pwa-tablet.gm-tablet .gm-drawer-contract:not([hidden]) {
+    display: block;
+    margin: 0 0 var(--gm-gap);
+    padding: var(--gm-gap);
+    color: var(--storage-band-red);
+    background: var(--paper);
+    font-size: var(--fs-4);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
 }
 
 /* 共有入口は既存の外殻トークンを再利用: 操作域44px・記号20px。 */
@@ -635,6 +654,14 @@ html.stage-phone-viewer.gm-phone .gm-phone-bar #stage-share-open {
 /* ========================================================================
    iPhone（確認機）
    ======================================================================== */
+
+html.stage-phone-viewer :is(.stage-phone-title-version, .stage-phone-title-beta, .stage-phone-title-viewonly, .stage-phone-note) {
+  font-size: var(--fs-4);
+}
+html.stage-phone-viewer [data-gamma-close-square] { --gamma-close-box: var(--gm-hit); }
+html.stage-phone-viewer :is(.stage-phone-title-settings, .stage-phone-scene-list-close, [data-gamma-close-square]) {
+  --gamma-icon-box: var(--gm-hit);
+}
 
 /* B185: copied tokens from the performer phone shell; no shared stylesheet import.
  * Numeric source: docs/b185-phone-tokens.md. Only gm-phone receives these values. */
@@ -661,9 +688,12 @@ html.stage-phone-viewer.gm-phone .gm-phone-bar {
   display: flex; align-items: center; gap: 4px; height: 100%; min-width: 0;
   padding: 0 4px 0 12px; background: var(--gm-phone-identity); color: var(--gm-phone-strong);
 }
-html.stage-phone-viewer.gm-phone .gm-phone-bar .stage-phone-title-version { flex: 0 0 auto; color: var(--gm-phone-strong); font-size: 9px; }
+html.stage-phone-viewer.gm-phone .gm-phone-bar :is(.stage-phone-title-version, .stage-phone-title-beta, .stage-phone-title-viewonly) {
+  flex: 0 0 auto;
+  color: var(--gm-phone-strong);
+}
 html.stage-phone-viewer.gm-phone .gm-show-name {
-  flex: 1 1 0; min-width: 0; min-height: var(--gm-hit); display: flex; align-items: center;
+  flex: 1 1 0; min-width: var(--gm-hit); min-height: var(--gm-hit); display: flex; align-items: center;
   padding: 0 6px; border: 0; background: transparent; color: var(--gm-phone-strong);
   font: 500 13px/1.5 var(--serif);
 }
@@ -679,7 +709,7 @@ html.stage-phone-viewer.gm-phone .gm-phone-nav {
 }
 html.stage-phone-viewer.gm-phone .gm-phone-nav button { color: var(--gm-phone-strong); }
 html.stage-phone-viewer.gm-phone .gm-phone-current {
-  min-width: 0; min-height: var(--gm-hit); height: var(--gm-hit); border: 0; padding: 0 8px;
+  min-width: var(--gm-hit); min-height: var(--gm-hit); height: var(--gm-hit); border: 0; padding: 0 8px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: transparent;
   font: 12px/1.5 var(--sans);
 }
@@ -715,6 +745,11 @@ html.stage-phone-viewer.gm-phone .gm-phone-panel-head {
 }
 html.stage-phone-viewer.gm-phone .gm-phone-panel-head .gm-icon-btn { color: inherit; }
 html.stage-phone-viewer.gm-phone .gm-phone-panel .gm-phone-panel-head strong { font: inherit; color: inherit; }
+html.stage-phone-viewer.gm-phone[data-stage-skin="paper-light"] :is(
+  .stage-phone-memo-label, .stage-phone-info > strong, .stage-phone-info > span,
+  .stage-phone-source > strong, .stage-phone-settings > strong,
+  :is(.stage-phone-source, .stage-phone-settings) > .stage-phone-button:not([aria-pressed="true"])
+) { color: var(--gm-phone-strong); }
 html.stage-phone-viewer.gm-phone .gm-phone-audio-notice > span { white-space: pre-wrap; overflow: visible; color: inherit; text-align: left; }
 html.stage-phone-viewer.gm-phone .gm-phone-panel button,
 html.stage-phone-viewer.gm-phone .gm-phone-panel select,
@@ -756,15 +791,15 @@ html.stage-phone-viewer.gm-phone .gm-seats .stage-seat-list[hidden] { display: n
 html.stage-phone-viewer.gm-phone .gm-seats .stage-seat { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 8px; background: var(--gm-phone-identity); color: var(--gm-phone-strong); font-size: 10px; }
 @keyframes gm-phone-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { html.stage-phone-viewer.gm-phone .gm-phone-panel { animation: none; } }
-/* Landscape retains full-height diagrams and moves the four tools to a 64px rail. */
+/* Landscape keeps the scene bar above the diagrams, beside the tools rail. */
 @media (orientation: landscape) {
-  html.stage-phone-viewer.gm-phone .stage-board-column { grid-template-columns: minmax(0, 1fr) var(--gm-phone-rail); grid-template-rows: minmax(0, 1fr); }
-  html.stage-phone-viewer.gm-phone .stage-phone-title,
-  html.stage-phone-viewer.gm-phone .gm-phone-nav { display: none !important; }
-  html.stage-phone-viewer.gm-phone .stage-canvas-stack { grid-row: 1; grid-column: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+  html.stage-phone-viewer.gm-phone .stage-board-column { grid-template-columns: minmax(0, 1fr) var(--gm-phone-rail); grid-template-rows: var(--gm-phone-scenes) minmax(0, 1fr); }
+  html.stage-phone-viewer.gm-phone .stage-phone-title { display: none !important; }
+  html.stage-phone-viewer.gm-phone .gm-phone-nav { grid-row: 1; }
+  html.stage-phone-viewer.gm-phone .stage-canvas-stack { grid-row: 2; grid-column: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
   html.stage-phone-viewer.gm-phone .stage-canvas-stack.is-single-view { grid-template-columns: minmax(0, 1fr); }
   html.stage-phone-viewer.gm-phone .stage-board-frame { aspect-ratio: 16 / 9; }
-  html.stage-phone-viewer.gm-phone .gm-phone-tools { grid-row: 1; grid-column: 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(44px, 1fr)); overflow: auto; }
+  html.stage-phone-viewer.gm-phone .gm-phone-tools { grid-row: 1 / -1; grid-column: 2; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(44px, 1fr)); overflow: auto; }
   html.stage-phone-viewer.gm-phone .gm-phone-panel { right: var(--gm-phone-rail); bottom: 0; max-height: 100%; width: min(var(--gm-phone-panel), calc(100% - var(--gm-phone-rail))); }
   /* Header is absent in landscape, so keep the existing settings entry in the show panel. */
   html.stage-phone-viewer.gm-phone .gm-seats .stage-seat-list { padding-left: 0; }
@@ -794,15 +829,15 @@ html.stage-pwa-tablet.gm-tablet:has(#stage-backup-notice:not([hidden])):has(#sta
 }
 html.stage-pwa-tablet.gm-tablet:has(#stage-storage-band.is-folded:not([hidden])) { --backup-notice-storage-row:var(--storage-band-folded); }
 
-/* Both notices: header, payment, optional storage band, drawing, backup.
+/* Both notices: header, contract, optional storage band, drawing, backup.
    The combined selectors outrank either notice's standalone grid rules. */
-html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-backup-notice:not([hidden])):has(> #stage-payment-notice:not([hidden])):has(> #stage-storage-band:not([hidden])) {
+html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-backup-notice:not([hidden])):has(> #stage-contract-status:not([hidden])):has(> #stage-storage-band:not([hidden])) {
   grid-template-rows:auto auto auto minmax(0,1fr) auto;
 }
-html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-backup-notice:not([hidden])):has(> #stage-payment-notice:not([hidden])):has(> #stage-storage-band[hidden]),
-html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-backup-notice:not([hidden])):has(> #stage-payment-notice:not([hidden])):not(:has(> #stage-storage-band)) {
+html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-backup-notice:not([hidden])):has(> #stage-contract-status:not([hidden])):has(> #stage-storage-band[hidden]),
+html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-backup-notice:not([hidden])):has(> #stage-contract-status:not([hidden])):not(:has(> #stage-storage-band)) {
   grid-template-rows:auto auto minmax(0,1fr) auto;
 }
-html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-backup-notice:not([hidden])):has(> #stage-payment-notice:not([hidden])):has(> #stage-storage-band.is-folded:not([hidden])) {
+html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-backup-notice:not([hidden])):has(> #stage-contract-status:not([hidden])):has(> #stage-storage-band.is-folded:not([hidden])) {
   grid-template-rows:auto auto auto minmax(0,1fr) auto;
 }

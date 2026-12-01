@@ -33,6 +33,7 @@
     "history.redo": "Mod+Shift+Z",
     "audio.mute": "M",
     "view.reset": "0",
+    "view.audience": "Shift+B",
   });
   const LABELS = Object.freeze({
     "workspace.normal": "舞台タブ",
@@ -59,6 +60,7 @@
     "history.redo": "やり直す",
     "audio.mute": "ミュート・解除",
     "view.reset": "表示中の図をリセット",
+    "view.audience": "全画面で発表用に切り替える",
   });
   // ブラウザやOSの操作を奪う組み合わせは、押しても確実に置き換えられない。
   // ここで拒否し、設定済みなのに効かない状態を作らない。
@@ -151,8 +153,8 @@
   }
 
   function get(id) {
-    // A newly introduced default must not steal a personal M/0 binding.
-    if ((["audio.mute", "view.reset"].includes(id) || id.startsWith("workspace.")) && !custom[id]
+    // A new default must not steal a personal binding.
+    if ((["audio.mute", "view.reset", "view.audience"].includes(id) || id.startsWith("workspace.")) && !custom[id]
         && Object.entries(custom).some(([other, value]) => other !== id && value === DEFAULTS[id])) return "";
     return custom[id] || DEFAULTS[id] || "";
   }

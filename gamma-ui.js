@@ -41,11 +41,15 @@ function createGammaPanels(){
       function finish(cancel){win.removeEventListener('pointermove',move);win.removeEventListener('pointerup',up);win.removeEventListener('pointercancel',cancelled);win.removeEventListener('blur',cancelled);win.removeEventListener('keydown',escape);doc.removeEventListener('visibilitychange',visibility);finishGesture=null;if(frame)win.cancelAnimationFrame(frame);
         if(capture.hasPointerCapture?.(pointer))capture.releasePointerCapture(pointer);if(!active)return;
         const ended=drag,from=el.getBoundingClientRect();if(cancel)origin.insertBefore(el,next?.parentElement===origin?next:null);else ended.hole.parentElement.insertBefore(el,ended.hole);ended.hole.remove();el.classList.remove('is-dragging');
-        for(const k of ['position','left','top','width','zIndex','pointerEvents'])el.style[k]='';doc.body.classList.remove(dragClass);drag=null;onDrag(null);justDragged=true;win.setTimeout(()=>{justDragged=false;},60);
+        el.style.removeProperty('width');
+        for(const k of ['position','left','top','zIndex','pointerEvents'])el.style[k]='';doc.body.classList.remove(dragClass);drag=null;onDrag(null);justDragged=true;win.setTimeout(()=>{justDragged=false;},60);
         if(floating(el)){onFloating(el,cancel?originRect:from,cancel);return;}animate(el,from);if(!cancel)onCommit(id,el);}
       function move(ev){if(ev.pointerId!==pointer)return;if(!active){if(Math.hypot(ev.clientX-sx,ev.clientY-sy)<5)return;active=true;capture.setPointerCapture?.(pointer);
           const rect=el.getBoundingClientRect(),hole=doc.createElement('div');hole.className=holeClass;hole.style.height=rect.height+'px';if(floating(el))hole.style.display='none';origin.insertBefore(hole,el);
-          drag={id,el,hole,dx:sx-rect.left,dy:sy-rect.top};onDrag(drag);for(const a of el.getAnimations())a.cancel();el.classList.add('is-dragging');Object.assign(el.style,{transition:'',transform:'',width:rect.width+'px',position:'fixed',left:rect.left+'px',top:rect.top+'px',zIndex:'600',pointerEvents:'none'});doc.body.classList.add(dragClass);if(scrollHost)frame=win.requestAnimationFrame(scrollEdge);}
+          drag={id,el,hole,dx:sx-rect.left,dy:sy-rect.top};onDrag(drag);for(const a of el.getAnimations())a.cancel();el.classList.add('is-dragging');
+          // The lighting rails set width:100% !important, which would use the viewport once fixed.
+          el.style.setProperty('width',rect.width+'px','important');
+          Object.assign(el.style,{transition:'',transform:'',position:'fixed',left:rect.left+'px',top:rect.top+'px',zIndex:'600',pointerEvents:'none'});doc.body.classList.add(dragClass);if(scrollHost)frame=win.requestAnimationFrame(scrollEdge);}
         ev.preventDefault();point={clientX:ev.clientX,clientY:ev.clientY};moveDrag(ev);}
       const up=ev=>{if(ev.pointerId===pointer)finish(false);},cancelled=()=>finish(true),escape=ev=>{if(ev.key==='Escape'){ev.preventDefault();finish(true);}},visibility=()=>{if(doc.hidden)finish(true);};
       finishGesture=finish;win.addEventListener('pointermove',move,{passive:false});win.addEventListener('pointerup',up);win.addEventListener('pointercancel',cancelled);win.addEventListener('blur',cancelled);win.addEventListener('keydown',escape);doc.addEventListener('visibilitychange',visibility);
@@ -542,6 +546,8 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
       if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
       // A select's own popup gets the first Escape, before its containing window.
       if (event.target.closest?.('.gamma-short-select')?.querySelector('[aria-expanded="true"]')) return;
+      // A shortcut row that is waiting for a key gets the first Escape too (stage-sketch.js cancels the capture); the window stays open.
+      if (event.target.closest?.('.stage-pref-keyrow.is-capturing')) return;
       if (closeLayerTop()) { event.preventDefault(); event.stopImmediatePropagation(); }
     };
     const onLayerClick = event => {
@@ -643,8 +649,35 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
     element.removeAttribute('title');
   }
 
+  const tipControlSelector = 'button,a[href],summary,label,[role="button"]';
+  const nonCaptionSelector = 'svg,select,[hidden],[aria-hidden="true"],.visually-hidden';
+  const normalizeTip = value => value.normalize('NFKC').replace(/\s+/g, ' ').trim();
+
+  function isRedundantTip(control, description) {
+    if (!description || !control.matches(tipControlSelector)
+        || control.matches('.is-icon,.gamma-icon-button,[data-stage-tool],[data-tool-tip]')) return false;
+    const walker = control.ownerDocument.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+    let caption = '';
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const ignored = node.parentElement.closest(nonCaptionSelector);
+      if (ignored && ignored !== control && control.contains(ignored)) continue;
+      caption += node.nodeValue;
+    }
+    const label = normalizeTip(caption);
+    if (!/[\p{L}\p{N}]/u.test(label) || label !== normalizeTip(description)) return false;
+    // A hidden child can make title the sole accessible name of a control.
+    const rendered = control.innerText;
+    return typeof rendered === 'string' && normalizeTip(rendered) === label;
+  }
+
+  function suppressRedundantTitle(control) {
+    if (isRedundantTip(control, control.getAttribute('title'))) control.removeAttribute('title');
+  }
+
   function enhanceControls(root) {
     root.querySelectorAll('button,a,[role="button"]').forEach(suppressCloseTip);
+    root.querySelectorAll('[title]').forEach(suppressRedundantTitle);
     const shortSelects = '#stage-view-select,#stage-lang,#stage-cue-naming,#stage-size-select,.stage-pref-layout-select,#seat,#paper-item-picker';
     root.querySelectorAll('.stage-toggle input[type="checkbox"]').forEach(input => {
       if (input.closest('.stage-pref-switch-hit,.stage-name-toggle,.is-icon')) return;
@@ -818,18 +851,28 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
 
   const refreshSelect = select => { for (const record of shortControlRecords) if (record.select === select) record.refresh(); };
 
-  window.GAMMA_UI = Object.freeze({ layers, containDialog, bindHeight, bindWorkspaceKeys, watchDialogs, translateDOM, sourceText, sourceAttribute, enhanceControls, refreshSelect, bindPanelViewport, isCloseControl });
+  window.GAMMA_UI = Object.freeze({ layers, containDialog, bindHeight, bindWorkspaceKeys, watchDialogs, translateDOM, sourceText, sourceAttribute, enhanceControls, refreshSelect, bindPanelViewport, isCloseControl, isRedundantTip });
   const startControls = () => {
     enhanceControls(document.body);
     bindPanelViewport(document.body);
     let queued = false;
-    document.addEventListener('pointerover', event => suppressCloseTip(event.target.closest?.('button,a,[role="button"]')), true);
+    document.addEventListener('pointerover', event => {
+      suppressCloseTip(event.target.closest?.('button,a,[role="button"]'));
+      const control = event.target.closest?.(tipControlSelector);
+      if (control) suppressRedundantTitle(control);
+    }, true);
     new MutationObserver(records => {
-      records.filter(record => record.type === 'attributes').forEach(record => suppressCloseTip(record.target));
+      const controls = new Set();
+      for (const {type, target} of records) {
+        if (type === 'attributes') suppressCloseTip(target);
+        const control = (type === 'characterData' ? target.parentElement : target)?.closest(tipControlSelector);
+        if (control?.hasAttribute('title')) controls.add(control);
+      }
+      controls.forEach(suppressRedundantTitle);
       for (const record of shortControlRecords) if (!record.select.isConnected) record.dispose();
       if (queued || !records.some(record => [...record.addedNodes].some(node => node.nodeType === 1))) return;
       queued = true; requestAnimationFrame(() => { queued = false; enhanceControls(document.body); });
-    }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['title','aria-label']});
+    }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['title','aria-label']});
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',startControls,{once:true});
   else startControls();
@@ -873,18 +916,21 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
     return referenced || node.getAttribute('aria-label') || node.dataset.tipTitle || node.title
       || (label ? label.textContent : node.textContent)?.replace(/\s+/g, ' ').trim() || '';
   }
-  function describe(node) {
+  function describe(node, pointer = false) {
     if (!available(node) || window.GAMMA_UI.isCloseControl(node)) return null;
     const native = node.ownerDocument.defaultView.GAMMA_ICON_TIPS?.describe?.(node);
-    if (native?.name) return native;
-    const name = nameOf(node);
+    const name = native?.name || text(nameOf(node));
     if (!name) return null;
-    const description = node.dataset.unavailableReason || node.dataset.tipDescription
+    const description = node.dataset.unavailableReason || native?.description || node.dataset.tipDescription
       || node.dataset.tipTitle || node.title || '';
-    return {name:text(name),key:node.dataset.toolKey || node.dataset.tipKey || node.getAttribute('aria-keyshortcuts') || '',description:text(description === name ? '' : description)};
+    const key = native?.key || node.dataset.toolKey || node.dataset.tipKey || node.getAttribute('aria-keyshortcuts') || '';
+    const hint = text(description);
+    const duplicate = !node.dataset.unavailableReason && (hint === name || window.GAMMA_UI.isRedundantTip(node, hint));
+    if (pointer && !key && (!hint || duplicate) && window.GAMMA_UI.isRedundantTip(node, name)) return null;
+    return {name,key,description:duplicate ? '' : hint};
   }
   function renderContext() {
-    const item = describe(hovered) || describe(focused);
+    const item = describe(hovered, true) || describe(focused);
     context.dataset.hasFunction = String(Boolean(item));
     setText(contextName, item?.name || text('操作の説明'));
     setText(contextKey, item?.key || ''); contextKey.hidden = !item?.key;
@@ -929,7 +975,8 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
         item.append(action);
       }
       const itemText=item.textContent.trim();
-      if (itemText) item.title=itemText;
+      const action=item.querySelector('a,button');
+      if (itemText && (!action || !window.GAMMA_UI.isRedundantTip(action,itemText))) item.title=itemText;
       rest.append(item);
     }
     // No cloned IDs, live regions, editable fields or source nodes.

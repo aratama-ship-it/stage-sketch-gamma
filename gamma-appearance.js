@@ -29,6 +29,7 @@
       if(sans&&root.style.getPropertyValue('--sans')!==sans)root.style.setProperty('--sans',sans);
       root.dataset.shortcutMarks=host.dataset.shortcutMarks||'true';
       if(!root.hasAttribute('data-gamma-preserve-skin')&&['warm-black','blue-black','paper-light'].includes(host.dataset.stageSkin))root.dataset.stageSkin=host.dataset.stageSkin;
+      root.toggleAttribute('data-stage-desktop-host', !host.matches('.stage-pwa-tablet,.stage-phone-viewer,.stage-fullscreen-root'));
     } } catch(_) {}
   }
   function visible(e){const b=e.getBoundingClientRect();if(b.width<=0||b.height<=0||b.top>=innerHeight||b.bottom<=0||b.left>=innerWidth||b.right<=0)return false;const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'&&s.clipPath==='none'&&s.opacity!=='0';}
@@ -130,6 +131,6 @@
   document.addEventListener('keydown',event=>{if(!event.target.closest('input,textarea,[contenteditable]'))schedule();},true);
   window.addEventListener('resize',schedule);
   document.fonts?.ready.then(schedule);
-  try {if(parent!==window)new MutationObserver(schedule).observe(parent.document.documentElement,{attributes:true,attributeFilter:['data-shortcut-marks','data-stage-skin','lang']});}catch(_){}
+  try {if(parent!==window)new MutationObserver(schedule).observe(parent.document.documentElement,{attributes:true,attributeFilter:['data-shortcut-marks','data-stage-skin','lang','class']});}catch(_){}
   schedule();
 })();

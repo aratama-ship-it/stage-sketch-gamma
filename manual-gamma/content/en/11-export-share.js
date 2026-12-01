@@ -50,13 +50,14 @@ ${table(["Table", "Setting", "Contents"], [
         id: "export-json", title: "Exporting and importing a project (passing files around)", status: "sourced",
         keywords: ["export", "import", "file", "json", "send", "pass on", "another device", "email", "airdrop", "theatre data", "include", "compare", "replace", "separate show", "open file"],
         html: `
-<p>To export, choose ${ui("Export, save and print")} → ${ui("Save project")} → ${ui("Export project (with audio)")}. The zip contains the show and connected audio files, without Backups. Import the zip with ${ui("Import project")} or drop it onto the window. For an extracted .stageproj folder, use ${ui("Import project folder")} or drag it onto the window; use the zip if the file picker cannot select the folder. Different existing audio is preserved. Missing or mismatched audio stays offline. Check the list and use Reconnect when needed. Existing .stagesketch and legacy JSON imports remain available.</p>
-<p>On desktop Chrome, open ${ui("Work folder")} in the save panel. Select a folder and save the current show as a new audio-inclusive project, or open an existing project in that folder. Edits save directly to the file, with a show copy in the browser. Audio lives in the folder project file and working memory; new audio is not duplicated into browser audio storage. After restarting, reconnect and open the disk file before writing again. Import legacy JSON through the existing preview, then save it in the folder. Safari, Firefox, iPad and the Mac app retain their existing save flows.</p>
+<p>To export, choose ${ui("Export, save and print")} → ${ui("Save project")} → ${ui("Export project (with audio)")}. The zip contains the show and connected audio files, without Backups. Import the zip with ${ui("Import from file")} or drop it onto the window. For an extracted .stageproj folder, use ${ui("Import project folder")} or drag it onto the window; use the zip if the file picker cannot select the folder. Different existing audio is preserved. Missing or mismatched audio stays offline. Check the list and use Reconnect when needed. Existing .stagesketch and legacy JSON imports remain available.</p>
+<p>Project ZIP imports have a known limit on total uncompressed size of 1 GiB in the web edition and 2 GiB in the Mac edition.</p>
+<p>On desktop Chrome, open ${ui("Work folder")} in the save panel. Select a folder and save the current show as a new audio-inclusive project, or open an existing project in that folder. Edits save directly to the file, with a show copy in the browser. Audio lives in the folder project file and working memory; new audio is not duplicated into browser audio storage. After restarting, reconnect and open the disk file before writing again. Import legacy JSON through the existing preview, then save it in the folder. Safari and Firefox on computers and the Mac app retain their existing save flows. Editing on iPad and other tablets is planned. Please use a computer to edit.</p>
 <p>${ui("Back up to a folder (Google Drive, Dropbox, etc.)")} keeps versioned copies without changing the primary file. Check cloud arrival in the sync app. Permission loss, conflicts and storage failures stop work-folder writes and retain the previous complete file. Keep the tab open to reconnect or export your edits to another file. Large audio files may take time to save.</p>
-<p>On Mac, use Open project in the Show panel, Finder, or drag and drop to open an older .stagesketch or beta .json export. The duplicate Import show entry is hidden on Mac; the web edition keeps both Shows and Import show. Choose Open in the confirmation dialog to create an untitled project. The first Command-S asks for a destination and suggests the show title for the new .stageproj. The original file is never changed or used as an autosave destination. Old JSON exports do not contain audio files; reconnect them when needed. A damaged file or unsupported version does not replace the current show.</p>
+<p>On Mac, use Import from file in the Show panel, Finder, or drag and drop to open older .stagesketch and beta .json files. The Shows… dialog provides the sample library. Choose Open in the confirmation dialog to create an untitled project. The first Command-S asks for a destination and suggests the show title for the new .stageproj. The original file is never changed or used as an autosave destination. Old JSON exports do not contain audio files; reconnect them when needed. A damaged file or unsupported version does not replace the current show.</p>
 <p>In the Mac project edition, use File → Previous shows → Save as project to turn old browser-saved shows into project files with their available audio. The original shows and audio stay on this device. A cancelled or failed save does not count as completed.</p>
-<p>${ui("Export project (with audio)")} in the ${ui("Show")} panel saves the show and connected audio as one .stageproj.zip file. Give it a ${ui("File name")} and choose ${ui("Include theatre data")} or ${ui("Export without the theatre")} (leave out a theatre whose source may not be shared).</p>
-<p>The receiver uses ${ui("Import project")} and picks the file. The ${ui("Compare before importing")} window shows what it contains (scenes, performers, version); choose ${ui("Open as a separate show")} or ${ui("Replace the current show")}.</p>
+<p>${ui("Export")} in the ${ui("Show")} panel saves the show and connected audio as one .stageproj.zip file. Give it a ${ui("File name")} and choose ${ui("Include theatre data")} or ${ui("Export without the theatre")} (leave out a theatre whose source may not be shared).</p>
+<p>The receiver uses ${ui("Import from file")} and picks the file. The ${ui("Compare before importing")} window shows what it contains (scenes, performers, version); choose ${ui("Open as a separate show")} or ${ui("Replace the current show")}.</p>
 <ul>
 <li>Unconnected audio files are not included; their settings and reference IDs are preserved. On the receiving device use ${ui("Reconnect")} on the timeline's audio block to choose the original file again.</li>
 <li>Shows with Gamma lighting (equipment placement and LX cues) cannot be read by the beta. Open them in Gamma.</li>
@@ -83,7 +84,7 @@ ${note("Use the Gamma sharing host", "GitHub Pages serves static files and canno
 <h4>Meetings, guest Q sheets and note submission discontinued</h4>
 <p>Real-time meeting sharing and guest Q-sheet viewing have been discontinued. Starting, resuming and inviting people to meetings are unavailable. Normal Q-sheet creation, viewing, CSV export and printing remain available.</p>
 <p>Sending notes to the owner has also stopped. Performer-link viewing and personal notes remain available. Older Mac versions may show connection errors.</p>
-<p>To show scenes during a meeting, use ${ref("fullscreen", "Presentation view")} with screen sharing in Zoom, Meet or a similar tool. Gamma does not transmit video, audio or pointer positions.</p>
+<p>To show scenes during a meeting, use ${ref("fullscreen", "presentation in full screen")} with screen sharing in Zoom, Meet or a similar tool. Gamma does not transmit video, audio or pointer positions.</p>
 <h4>Export received notes and images as a ZIP</h4>
 <p>Sign in to the sharing host with the editor account, open ${ui("Share")} → ${ui("Received replies")} → ${ui("Go to earlier note exports")} and press ${ui("Export received notes")}. This exports received notes from all saved links, including revoked and expired viewing links. Extract the ZIP and open index.html to read the show, scene, name, date, text and images. notes.json keeps the original information and the images folder contains JPEG files.</p>
 <p>If any image cannot be retrieved, no ZIP is downloaded and the missing images are listed. The screen shows the deadline in Japan time. The export period lasts 30 days from the day the button is made available and users are notified. An unset deadline is shown explicitly. Stored data is not deleted after the period ends.</p>
@@ -97,17 +98,17 @@ ${steps([
 <p>If the viewer asks you to sign in, use the Google sign-in shown on screen. Performer accounts are separate from editor sign-in; no editing licence is required. Hosts that allow viewing without sign-in let you open the show directly from the link. If Google sign-in is awaiting configuration, contact the person who issued the link.</p>
 <h4>What performers can view and annotate</h4>
 <ul>
-<li>Choose scenes from the list or with Previous / Next. Review the Front / Plan / Both stage views, scene descriptions and transition replay. Unlike a live meeting, you do not need to wait for the host to change scenes.</li>
+<li>Choose scenes from the list or with Previous / Next. Review the Front / Plan / Both stage views, scene descriptions and transition replay.</li>
 <li>The phone viewer offers ${ui("Line rehearsal")} and ${ui("Script (all lines)")}. For shows with lines, step through them and see who is speaking. Shows with lighting also let you switch the work light on or off.</li>
 <li>Write ${ui("My notes")} for each scene, draw strokes and pin notes on the diagrams. Notes made without sign-in are saved on that device; notes made while signed in to a performer account sync to the account.</li>
 <li>Sending notes to the owner is discontinued. Personal notes stay private.</li>
 </ul>
 <p>Save current notes and diagrams as a reply file and hand it over yourself via LINE or email. Load published updates with a button. See ${ref("study-reply", "Reply files and manual loading")}.</p>
-<h4>Annotation pages on iPad</h4>
-<p>Open a performer link on iPad to draw or type over the diagrams. Pinch with two fingers to zoom in or out while annotating.</p>
+<h4>Annotation pages in performer links</h4>
+<p>We will list the devices that support viewing and annotating performer links after verification. On supported devices, you can draw or type over the diagrams.</p>
 <p>Open ${ui("Notes / share")} to duplicate the current page, add a blank page or rename it. Pages belong to individual scenes; use the page selector at the top to switch between them. Duplication includes annotations from the Front, Plan and Both views. Each copy can then be edited independently.</p>
-<p>iPad overlay annotations are stored in this device's browser. They are not synced to other devices or sent to the issuer. An annotation backup contains every page in the current scene.</p>
-${fig("release044-ipad-pages", "iPad annotation pages: duplicate, name and switch pages for different purposes.", "Page selection, renaming, duplication and adding a blank page")}
+<p>Page annotations are stored in the browser where you made them. They are not synced to other devices or sent to the issuer. An annotation backup contains every page in the current scene.</p>
+${fig("release044-ipad-pages", "Example of annotation pages. Duplicate and name pages to switch between them for different purposes.", "Page selection, renaming, duplication and adding a blank page")}
 <h4>What is excluded, and how to manage links</h4>
 <p>Before issuing a link, choose ${ui("No expiry")} (the default) or ${ui("Specify date and time")}. Enter local time and check the time zone and UTC preview before issuing. A blank or past date cannot be used. Servers without expiry support disable the dated option. Existing links remain unlimited; updating published content does not change the expiry. Expiry cannot be edited or extended.</p>
 <p>At expiry, viewing, posting and sync stop, and the viewer says ${ui("This link has expired. Please contact the issuer.")}. The owner can retrieve received notes and images until the note-export deadline. Links with received notes cannot be reissued.</p>
@@ -116,15 +117,9 @@ ${fig("release044-ipad-pages", "iPad annotation pages: duplicate, name and switc
       },
       {
         id: "vision-pro", editions: ["studio", "company"], title: "Vision Pro rehearsal JSON", status: "sourced",
-        keywords: ["vision pro", "rehearsal", "json", "export", "check", "audio", "demo soundtrack", "proscenium", "not converted"],
+        keywords: ["vision pro", "rehearsal", "json", "export"],
         html: `
-<p>${ui("Vision Pro rehearsal JSON")} in the ${ui("Sharing")} window exports JSON for the rehearsal app. Before exporting it checks scenes, performers, times and the venue type.</p>
-<ul>
-<li>Scenes missing times can get shared defaults (${ui("Time on this scene")}, ${ui("Time moving to the next scene")}) with ${ui("Apply to scenes with missing times")}.</li>
-<li>${ui("Soundtrack")}: ${ui("No music")} or ${ui("Use the built-in Vision Pro demo soundtrack")}. Audio files are never embedded in the JSON. This choice is saved in the show itself.</li>
-<li>${ui("Preview as a temporary proscenium")} — for venues of other types.</li>
-<li><strong>Not converted</strong>: set pieces, lighting, poses, curved routes, notes, backdrops and so on.</li>
-</ul>`
+<p>Vision Pro rehearsal JSON export is currently unavailable in the app.</p>`
       },
       {
         id: "ai-showwright", title: "AI showwright — having an AI write a show as JSON", status: "sourced",
@@ -134,13 +129,13 @@ ${fig("release044-ipad-pages", "iPad annotation pages: duplicate, name and switc
 ${steps([
   "Give the AI the guide from the page, describe the show you want, and have it write the JSON.",
   "Paste the JSON into the page's checker and make sure it breaks no rules (fields not allowed, zero-second transitions, missing times and so on).",
-  "Open the JSON in Stage Sketch with " + ui("Import project") + "."
+  "Open the JSON in Stage Sketch with " + ui("Import from file") + "."
 ])}
 <p>Each scene must have its times (time on scene and time to the next scene; the v0.2.8 contract). Gamma's new lighting (equipment placement and light design), custom theatres from Theatre settings and 3D viewpoints are outside this JSON; add them inside Stage Sketch after importing.</p>`
       },
       {
         id: "fullscreen", title: "Full screen (F) — for showing", status: "sourced",
-        keywords: ["Presentation view", "Zoom", "Meet", "screen sharing", "fixture number", "pointer", "full screen", "presentation", "show", "present", "f", "esc", "caption", "text size", "swap", "x", "thumbnail", "projector"],
+        keywords: ["Switch to presentation", "Return to normal", "Shift+B", "Zoom", "Meet", "screen sharing", "fixture number", "pointer", "full screen", "presentation", "show", "present", "f", "esc", "caption", "text size", "swap", "x", "thumbnail", "projector"],
         html: `
 <p>Turn on ${ui("Call grid")} in the plan-view display controls to divide the main stage into 6×6 cells and refer to a position aloud, such as “number 12 in C3”. It is off by default and remembered only on this device. Names stay attached to the stage when zooming, panning or showing it full screen. The axes stay fixed for circular stages and surrounding seating, with lines clipped to the floor. Wings and stage extensions, front and 3D views, show files, images, ZIPs and printouts do not include it. Use it while sharing your screen through your own meeting tool; Stage Sketch does not send video, audio or pointers.</p>
 ${table(["Name", "Direction (as seen by the audience)"], [
@@ -150,9 +145,9 @@ ${table(["Name", "Direction (as seen by the audience)"], [
 ])}
 
 <p>${ui("Full screen")} (${kbd("F")}) fills the screen with the drawing — for a monitor or projector in the rehearsal room.</p>
-<p>${ui("Presentation view")} beside ${ui("Full screen")} enlarges scene descriptions and fixture numbers and adds a bold pointer on this device. Share the screen using your meeting tool; Gamma sends nothing. The guide can be closed.</p>
-<p>${ui("Presentation view")} is the icon beside Full screen. When the header is too narrow (for example the Lighting design view at about 1440px wide) it is hidden; widen the window a little or zoom the browser out and it returns beside Full screen.</p>
-<p>Use the existing arrows or arrow keys to step scenes. ${kbd("Esc")}, ${ui("Exit full screen")} or leaving browser full screen restores the original view, zoom and panels. Lighting colours, levels and show data stay unchanged. Presentation view is unavailable in Field mode, the phone viewer and read-only study views. Ordinary full screen remains available.</p>
+<p>Choose ${ui("Switch to presentation")} beside ${ui("Exit full screen")} at the top right to enlarge scene descriptions and fixture numbers and show a bold pointer on this device. Choose ${ui("Return to normal")} or use ${kbd("Shift+B")} to toggle. Full screen always opens in the normal view. To show the drawing in a meeting, share your screen in Zoom, Meet or your meeting tool. You can dismiss the on-screen guide.</p>
+<p>Normal full screen shows the adopted plan. If you were viewing an alternative before opening full screen, switching to presentation before stepping scenes shows that alternative again.</p>
+<p>Use the arrow buttons or arrow keys to step through scenes. Press ${kbd("Esc")}, choose ${ui("Exit full screen")} or leave browser full screen to restore the original layout and panels. Returning to normal or exiting full screen restores zoom changes made during presentation. Switching views leaves the saved show and lighting data intact. The presentation toggle is unavailable in Field mode, the phone viewer, read-only viewers and guest sessions.</p>
 ${fig("20-fullscreen", "Full screen. Arrow keys step through scenes; the small window at the bottom right swaps front and plan.", "Full-screen view")}
 <ul>
 <li>${kbd("↑")}${kbd("↓")} step scenes. ${kbd("X")}, the swap icon at the top right, or the small window at the bottom right swaps front and plan. ${kbd("F")} or ${kbd("Esc")} returns.</li>
@@ -167,7 +162,7 @@ ${fig("20-fullscreen", "Full screen. Arrow keys step through scenes; the small w
 <h4>Save and hand over a reply file</h4>
 <p>In My notes, choose ${ui("Save reply file")}, enter a display name (up to 100 characters) and select scenes. On a phone, open ${ui("Save reply file")} inside Notes. Scenes with current text, strokes or pinned notes are selected initially. No sign-in is required.</p>
 <p>Choose ${ui("Check file size")} to prepare the diagrams, then ${ui("Save file")} to download the JSON. The limit is 8 MiB. If it is too large, review the suggested scenes and make your own selection. Strokes and notes are never silently removed. Check the saved file, then hand it to the organiser yourself via LINE or email. Gamma sends neither the reply nor a notification. If you cancel saving, save again.</p>
-<p>The file contains only current notes for the selected scenes and front/plan images from the publication you are viewing. Earlier notes and other people's notes are excluded. To return an earlier note, use ${ui("Earlier scene notes and copying")} to copy it to a current scene, check its position, then save. The iPad's separate drawing pages are not part of this reply.</p>
+<p>The file contains only current notes for the selected scenes and front/plan images from the publication you are viewing. Earlier notes and other people's notes are excluded. To return an earlier note, use ${ui("Earlier scene notes and copying")} to copy it to a current scene, check its position, then save. Separate annotation pages are not part of this reply.</p>
 <h4>Load latest</h4>
 <p>On desktop, ${ui("Load latest")} is in My notes. On a phone, it is in the scene navigation band at the top, visible in portrait and landscape without opening a collapsed panel. The hint and loading status appear in the same band.</p>
 <p>Published content is checked when you open the link or press ${ui("Load latest")}. There is no five-second check, automatic reload on return, or automatic new-version notification. The same revision shows ${ui("You are up to date.")}; a newer revision is loaded. Notes on changed diagrams move to Earlier notes and can be copied forward. Notes on identical diagrams stay current.</p>

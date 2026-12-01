@@ -24,7 +24,8 @@
   const THEATRE_VENUE_TYPES=Object.freeze(['proscenium','hall-shoebox','hall-fan','end-stage','blackbox',
     'gym-stage','noh-stage','outdoor','festival-field',
     'arena-concert','indoor-event-space']);
-  const UNSUPPORTED_VENUE='この劇場の種類は、まだかんたん照明に対応していません（三方・全周の客席は別に準備中）';
+  const UNSUPPORTED_VENUE='この劇場の種類は、まだかんたん照明に対応していません。';
+  const ROUND_REFERENCE_STOP='消える灯体を使う明かりがあるため、劇場の変更を止めました。元の劇場とQを保持しています。';
   const REFERENCE_STOP='袖の灯体を使う明かりがあるため、劇場の変更を止めました。元の劇場とQを保持しています。';
   const NO_SIDE_WINGS='舞台袖が無い劇場では使えません';
   // Missing geometry keeps legacy wings.
@@ -64,7 +65,24 @@
   function presetReason(rig,id) {
     return get(id).kind==='side'&&!rig.fixtures.some(f=>f.mount.type==='side'&&f.simpleRole==='side')?NO_SIDE_WINGS:'';
   }
-  function validateStage(dims, venueType) {
+  const ROUND_VENUE_TYPES=Object.freeze(['arena','in-the-round','dome-show']);
+  function isRoundVenue(venueType) { return ROUND_VENUE_TYPES.includes(venueType); }
+  // All round venues, including custom venues without seats, share the rig.
+  // The dome runway remains outside the supported centre layout.
+  function roundVenueInfo(dims,venueType,context) {
+    if(!isRoundVenue(venueType))throw Error(UNSUPPORTED_VENUE);
+    const sizes=root.SHOSAI_VENUES?.byId(venueType)?.sizes||[];
+    const sizeId=context?.sizeId||sizes.find(s=>s.width===dims.W&&s.depth===dims.D&&s.height===dims.H)?.id;
+    if(venueType==='dome-show'&&sizeId!=='dome-centre')throw Error(UNSUPPORTED_VENUE);
+    return sizeId ? {sizeId} : {};
+  }
+  function validateStage(dims, venueType, context) {
+    if(isRoundVenue(venueType)) {
+      for(const [k,[lo,hi]] of Object.entries({W:[4,24],D:[4,24],H:[3,25]}))
+        if(!Number.isFinite(dims[k])||dims[k]<lo||dims[k]>hi)throw Error('360度の作図対応寸法は間口・奥行4〜24m、高さ3〜25mです');
+      roundVenueInfo(dims,venueType,context);
+      return dims;
+    }
     if(!THEATRE_VENUE_TYPES.includes(venueType))throw Error(UNSUPPORTED_VENUE);
     const limits={W:[4,24],D:[3,16],H:[3,14]};
     for(const [k,[lo,hi]] of Object.entries(limits)) if(!Number.isFinite(dims[k])||dims[k]<lo||dims[k]>hi)
@@ -73,6 +91,7 @@
   }
   function createRig(dims, venueType, wings) {
     validateStage(dims,venueType);
+    if(isRoundVenue(venueType))throw Error(UNSUPPORTED_VENUE);
     const rig={trusses:[{id:'simple-truss-back',v:.25,h:.8*dims.H},{id:'simple-truss-front',v:.7,h:.8*dims.H}],fixtures:[],
       simpleLighting:{version:1,stage:clone(dims),venueType}};
     const add=(id,mount,type,role,name)=>rig.fixtures.push({id:'simple-'+id,no:rig.fixtures.length+1,name,kind:'moving',
@@ -176,5 +195,5 @@
     if(!Number.isFinite(seconds)||seconds<0||seconds>600)throw Error('Invalid cue fade');
     return {...(timing||{curve:'linear'}),fadeInSec:seconds};
   }
-  root.GAMMA_SIMPLE_LIGHT_MODEL=Object.freeze({REFERENCE_STOP,THEATRE_VENUE_TYPES,UNSUPPORTED_VENUE,NO_SIDE_WINGS,wingSides,forWings,forVenue,presetReason,presets,colors,get,defaults,validateStage,createRig,isCommon,withCommonRig,makeCue,targetStatus,clone,newCueTiming,withCueFade});
+  root.GAMMA_SIMPLE_LIGHT_MODEL=Object.freeze({ROUND_REFERENCE_STOP,ROUND_VENUE_TYPES,isRoundVenue,roundVenueInfo,REFERENCE_STOP,THEATRE_VENUE_TYPES,UNSUPPORTED_VENUE,NO_SIDE_WINGS,wingSides,forWings,forVenue,presetReason,presets,colors,get,defaults,validateStage,createRig,isCommon,withCommonRig,makeCue,targetStatus,clone,newCueTiming,withCueFade});
 })(typeof window==='undefined'?globalThis:window);

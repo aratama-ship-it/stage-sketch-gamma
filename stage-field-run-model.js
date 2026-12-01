@@ -48,27 +48,65 @@
  // Persist elapsed values only. A fresh controller never counts the time spent away.
  // The injected monotonic clock also makes the real controller testable without sleeps.
  function durationClock(r,domain,now=()=>performance.now()){
-  let stamp=null;
-  const last=()=>r.durations?.visits.at(-1);
-  function checkpoint(){if(stamp===null||r.status==='closed')return;if(r.status!=='active'||r.phase==='review'){stamp=null;return;}const at=now(),v=last();if(v&&at>stamp){touch(r);v.actualSeconds+=(at-stamp)/1000;}stamp=at;}
-  function pause(){checkpoint();stamp=null;}
-  function enter(sceneId,start=false){
-   if(r.status==='closed')fail('closed-run');
-   const scene=domain.byId.get(sceneId);if(!scene)return;
-   if(stamp===null&&!start)return;
-   const number=r.attempts?.length||1,v=last();
-   if(stamp!==null&&v&&v.sceneId===sceneId&&v.attemptNumber===number&&!v.finished)return;
-   checkpoint();
-   if(!v||v.sceneId!==sceneId||v.attemptNumber!==number||v.finished){
-    if((r.durations?.visits.length||0)>=10000)fail('record-too-large');
-    touch(r);if(v)v.finished=true;
-    r.durations||={basis:'timeline-hold-transition',visits:[]};
-    r.durations.visits.push({sceneId,attemptNumber:number,plannedSeconds:scene.end-scene.start,actualSeconds:0,finished:false});
+  let cursor=null;
+  const active=()=>r.status==='active'&&r.phase!=='review';
+  const attemptNumber=()=>r.attempts?.length||1;
+  const visit=scene=>({sceneId:scene.sceneId,attemptNumber:attemptNumber(),plannedSeconds:scene.end-scene.start,actualSeconds:0,finished:false});
+  function advance(at,visits){
+   let {index,seconds}=cursor;
+   const elapsed=(at-cursor.at)/1000;
+   if(seconds===null){
+    visits.at(-1).actualSeconds+=elapsed;
+    return {...cursor,at};
    }
-   stamp=now();
+   const end=Math.min(domain.duration,seconds+elapsed);
+   // A scene owns its hold and the whole transition to the next scene.
+   for(;index<domain.scenes.length;index++){
+    const scene=domain.scenes[index],current=visits.at(-1);
+    const boundary=Math.min(scene.end,end);
+    current.actualSeconds+=boundary-seconds;
+    if(end<scene.end)return {index,seconds:end,at};
+    current.finished=true;
+    const next=domain.scenes[index+1];
+    if(next)visits.push(visit(next));
+    seconds=boundary;
+   }
+   return null;
   }
-  function rows(){const rows=clone(r.durations?.visits||[]);if(stamp!==null&&rows.length&&r.status!=='closed')rows.at(-1).actualSeconds+=Math.max(0,(now()-stamp)/1000);return rows;}
-  return {enter,pause,checkpoint,rows,running:()=>stamp!==null};
+  function checkpoint(at=now()){
+   if(!active()){cursor=null;return;}
+   if(!cursor||at<=cursor.at)return;
+   const visits=r.durations.visits,tail=[{...visits.at(-1)}];
+   const next=advance(at,tail);
+   if(visits.length-1+tail.length>10000)fail('record-too-large');
+   touch(r);
+   visits.splice(-1,1,...tail);
+   cursor=next;
+  }
+  function pause(){checkpoint();cursor=null;}
+  function start(index,seconds){
+   if(r.status==='closed')fail('closed-run');
+   const at=now();
+   checkpoint(at);
+   if(!active()||index<0){cursor=null;return;}
+   const scene=domain.scenes[index],previous=r.durations?.visits.at(-1);
+   if(!previous||previous.sceneId!==scene.sceneId||previous.attemptNumber!==attemptNumber()||previous.finished){
+    if((r.durations?.visits.length||0)>=10000)fail('record-too-large');
+    touch(r);
+    if(previous)previous.finished=true;
+    r.durations||={basis:'timeline-hold-transition',visits:[]};
+    r.durations.visits.push(visit(scene));
+   }
+   cursor={index,seconds,at};
+  }
+  function play(seconds){start(domain.scenes.findIndex(scene=>seconds>=scene.start&&seconds<scene.end),seconds);}
+  function hold(sceneId){start(domain.scenes.findIndex(scene=>scene.sceneId===sceneId),null);}
+  function rows(){
+   const visits=clone(r.durations?.visits||[]),at=now();
+   if(active()&&cursor&&at>cursor.at)advance(at,visits);
+   return visits;
+  }
+  return {play,hold,pause,checkpoint,rows,running:()=>cursor!==null};
  }
  const api={PACKAGE_README,packageSize,assertPackageSize,durationClock,attempt,validateAddendum,LIMIT,clone,source,hash,create,validate,text,touch,close,fail};root.GAMMA_FIELD_RUN_MODEL=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

@@ -96,14 +96,14 @@ ${fig("55-prop-add", "Adding a prop (hand-held items): box, umbrella, ball, staf
 <p>Aerial apparatus (pole, trapeze, silks and so on) are placed as set pieces or props. To put a performer on one, select the performer and choose the apparatus as a held item, or select the apparatus piece and choose ${ui("Sit")}, ${ui("Hang")} and so on.</p>
 <p>Five poses ride on another performer: <strong>handstand on hands, stand on soles, stand on shoulders, top of shoulder ride and being carried</strong>. Place the rider over the supporting performer; the rider uses the hands, soles or shoulders as its height reference. A two-person embrace is a separate pose without stacking the performers.</p>
 ${fig("71-partner-rides", "Apparatus and partner poses in C-4. C-5 also demonstrates riding on another performer.", "Partner riding poses")}
-<p>The aerial rigging point (rigpoint) currently supports reading and rendering compatible data. There is no interface for adding one yet.</p>
+<p>On the Stage tab, open ${ui("Add set piece")} and choose ${ui("Rigging point (wire)")}.</p>
 ${table(["Apparatus", "What you can set"], [
   ["Pole", ui("Grip on the pole") + ", " + ui("Grip height") + " (for example 2.5 m)"],
   ["Trapeze", ui("On the trapeze") + " (sit / hang), " + ui("Grip height on the silks") + " (for example 4.0 m), " + ui("Trim height") + " (for example 250 cm)"],
   ["Silks and rope", "Grip height"],
   ["Unicycle and Cyr wheel", "Held as an item, they unlock riding poses"]
 ])}
-<p>The front view draws the performer at height; the plan draws the position directly below. With ${ui("Under-rigging caution")} on in Settings (off by default), the plan marks anyone standing directly under a pole or trapeze.</p>
+<p>The front view draws the performer at height; the plan draws the position directly below.</p>
 <p>Try it in: C-4 (aerial and apparatus).</p>`
       },
       {
@@ -120,11 +120,10 @@ ${table(["Item", "Meaning"], [
 <p>Give a flown piece a different height in each scene and it flies in and out during transitions. Try it in: C-5 (flown, riding, backstage) and C-7 (wall angles).</p>`
       },
       {
-        id: "set-builder", title: "Build a set / saved sets (keep an arrangement and recall it)", status: "sourced",
-        keywords: ["build a set", "saved sets", "combine", "save", "recall", "arrangement", "split", "rig", "3d model", "scenery"],
+        id: "set-builder", title: "Build a set", status: "sourced",
+        keywords: ["build a set", "combine", "split", "rig", "3d model", "scenery"],
         html: `
-<p>${ui("Build a set")} combines boxes and boards into your own scenery. A combination moves as one; ${ui("Split the rig")} returns it to its parts.</p>
-<p>To keep a whole arrangement, show the ${ui("Saved sets")} panel from ${ui("Panels")} and use ${ui("Save")} with a name. Recalled in another scene, the same arrangement appears on stage. The testing ground holds 44 saved sets (C-6).</p>`
+<p>${ui("Build a set")} combines boxes and boards into your own scenery. A combination moves as one; ${ui("Split the rig")} returns it to its parts.</p>`
       },
       {
         id: "lock", title: "Locks, and “when an item will not move”", status: "sourced",

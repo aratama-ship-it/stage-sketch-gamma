@@ -77,6 +77,7 @@
           id: cue.id,
           seconds: cue.seconds,
           timecodeText: cue.timecodeText,
+          ...(cue.rangeText ? { rangeText: cue.rangeText } : {}),
           displayName: cue.displayName || "",
           sceneId,
           sceneTitle: cue.sceneTitle || "",
@@ -291,7 +292,7 @@
         ? tx("このセクションのこの位置より前にセリフキューはありません。")
         : "";
     } else {
-      els.nowCue.textContent = `${tx("いまのセリフ")} · ${entry.displayName}`;
+      els.nowCue.textContent = [tx("いまのセリフ"), entry.displayName, entry.rangeText].filter(Boolean).join(" · ");
       renderSpeaker(els.nowSpeaker, entry.speaker, entry.color);
       renderLine(els.nowLine, entry);
     }
@@ -435,6 +436,12 @@
       time.className = "stage-vox-row-time";
       time.textContent = entry.timecodeText || formatSeconds(entry.seconds);
       meta.append(name, time);
+      if (entry.rangeText) {
+        const range = document.createElement("span");
+        range.className = "stage-vox-row-cue";
+        range.textContent = entry.rangeText;
+        meta.append(range);
+      }
       if (entry.speaker) {
         const speaker = document.createElement("span");
         speaker.className = "stage-vox-row-speaker";
@@ -579,6 +586,7 @@
       && state.entries.every((entry, index) => entry.id === entries[index].id
         && entry.timecodeText === entries[index].timecodeText && entry.seconds === entries[index].seconds && entry.line === entries[index].line
         && entry.speaker === entries[index].speaker && entry.displayName === entries[index].displayName
+        && entry.rangeText === entries[index].rangeText
         && entry.sectionIndex === entries[index].sectionIndex && entry.sectionTitle === entries[index].sectionTitle
         && entry.color === entries[index].color && entry.castId === entries[index].castId);
     const sectionChanged = state.currentSectionId !== (detail.currentSectionId || null);

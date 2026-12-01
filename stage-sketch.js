@@ -84,7 +84,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 (async function () {
   "use strict";
 
-  const GAMMA_APP_VERSION = "v0.4.20";
+  const GAMMA_APP_VERSION = "v0.4.21";
   const GAMMA_EDITION = window.GAMMA_EDITION || "studio";
   const editionAllows = (key) => GAMMA_EDITION === "lite"
     ? window.GAMMA_EDITION_FEATURES?.[key] === true
@@ -583,6 +583,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const CONTRACT_EXPIRED = "契約期限が切れました。閲覧と書き出しは使えます。編集・共有・演者用リンクの発行は停止中です。期限前の変更と受信済みメモは保持しています。";
   const CONTRACT_PLAN_REQUIRED = "この契約では共有と演者用リンクの発行を使えません。StudioまたはCompanyの契約が必要です。保存済みリンクの一覧・メモ・回収・無効化は使えます。";
   let contractUiReady = false, contractTimer = null;
+  let phoneViewLock = false;
   const contractDocuments = new Set(), contractControlState = new Map();
   const contractAccess = window.GAMMA_EDITIONS?.createContractAccess?.({
     changed: () => {
@@ -606,7 +607,11 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     return contractAccess.remaining();
   }
   function licenseEnforced() { return !browserPreview && window.GAMMA_LICENSE && window.GAMMA_LICENSE.read().state !== "legacy"; }
-  function contractReadOnly() { if (browserPreview) return false; return licenseEnforced() ? !window.GAMMA_LICENSE.decision().allowed : contractAccess?.decision().allowed === false; }
+  function contractReadOnly(includePhone = true) {
+    if (includePhone && typeof phoneViewLock !== "undefined" && phoneViewLock) return true;
+    if (browserPreview) return false;
+    return licenseEnforced() ? !window.GAMMA_LICENSE.decision().allowed : contractAccess?.decision().allowed === false;
+  }
   function readContract() {
     if (browserPreview) return {source:'browser-preview',state:'active',plan:null,until:null};
     if (!licenseEnforced()) return contractAccess?.read() || {state:"unknown", plan:null};
@@ -621,9 +626,12 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     window.dispatchEvent(new Event("gamma-contract-change"));
   });
   function requireContractEdit() { if (contractReadOnly()) throw new Error(contractMessage()); }
-  function contractMessage(feature = "edit") {
+  function contractMessage(feature = "edit", includePhone = true) {
+    if (includePhone && typeof phoneViewLock !== "undefined" && phoneViewLock) {
+      return tx("スマホは閲覧専用です。見る・シーン送り・書き出しだけできます。編集はPC・Macで行ってください。");
+    }
     if (browserPreview) return tx(browserPreview.message);
-    if (licenseEnforced() && contractReadOnly()) return window.GAMMA_LICENSE.message();
+    if (licenseEnforced() && contractReadOnly(false)) return window.GAMMA_LICENSE.message();
     return tx(contractAccess?.decision(feature).reason === "plan-required" ? CONTRACT_PLAN_REQUIRED : CONTRACT_EXPIRED);
   }
   window.GAMMA_CONTRACT = Object.freeze({
@@ -632,6 +640,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     expire: () => contractAccess?.expire(),
     restrictSharing: () => contractAccess?.restrictSharing(),
     decision: feature => {
+      if (phoneViewLock) return {allowed:false,reason:"phone-view-only"};
       if (browserPreview) return browserPreview.decision(feature);
       if (contractReadOnly()) return {allowed:false,reason:"plan-expired"};
       if (licenseEnforced()) return !feature || feature === "edit" ? {allowed:true} : window.GAMMA_EDITIONS.featureDecision({plan:window.GAMMA_LICENSE.read().plan}, feature, 0);
@@ -646,41 +655,77 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     return Object.freeze(Object.fromEntries(Object.entries(api).map(([key, value]) => [key,
       typeof value !== "function" || safe.has(key) ? value : function (...args) { requireContractEdit(); return value.apply(this, args); }])));
   }
-  function refreshContractUi() {
-    if (!contractUiReady) return;
+  let contractNotice, paymentNoticeDismissed = false;
+  function refreshContractNotice(value, expired) {
+    if (!stageSketchRoot || value.source === "browser-preview") return;
+    if (!contractNotice) {
+      const box = document.createElement("aside"); box.id = "stage-contract-status";
+      box.setAttribute("data-no-i18n", "");
+      const copy = document.createElement("div"); copy.className = "stage-contract-copy";
+      const message = document.createElement("span"); message.setAttribute("data-contract-message", "");
+      message.setAttribute("role", "status");
+      const date = document.createElement("span"); date.id = "stage-payment-date";
+      copy.append(message, date);
+      const actions = document.createElement("div"); actions.className = "stage-contract-actions";
+      const recovery = document.createElement("button"); recovery.type = "button"; recovery.id = "stage-contract-recovery";
+      recovery.setAttribute("data-contract-recovery", "");
+      recovery.addEventListener("click", openLicenseSettings);
+      const card = document.createElement("a"); card.id = "stage-payment-card";
+      card.target = "_blank"; card.rel = "noopener noreferrer"; card.setAttribute("data-contract-recovery", "");
+      const close = document.createElement("button"); close.type = "button"; close.id = "stage-payment-close";
+      close.textContent = "×"; close.setAttribute("data-contract-recovery", "");
+      close.addEventListener("click", () => {
+        paymentNoticeDismissed = true;
+        refreshContractNotice(window.GAMMA_CONTRACT.read(), contractReadOnly(false));
+      });
+      actions.append(recovery, card, close); box.append(copy, actions);
+      const header = stageSketchRoot.querySelector(".stage-sketch-head");
+      if (header) header.after(box); else stageSketchRoot.prepend(box);
+      contractNotice = {box, message, date, recovery, card, close};
+    }
+    const {box, message, date, recovery, card, close} = contractNotice;
+    const payment = window.GAMMA_LICENSE?.paymentRecovery?.(value);
+    const dismissible = Boolean(payment && value.paymentIssue && !expired);
+    if (!dismissible) paymentNoticeDismissed = false;
+    box.hidden = !expired && (!dismissible || paymentNoticeDismissed);
+    const copy = expired ? contractMessage("edit", false) : dismissible ? window.GAMMA_LICENSE.message() : "";
+    if (message.textContent !== copy) message.textContent = copy;
+    date.textContent = payment?.date || ""; date.hidden = !payment?.date;
+    recovery.textContent = tx("ライセンスを確認"); recovery.hidden = !expired || payment?.stopped === true;
+    card.textContent = tx(payment?.label || "カードを更新"); card.hidden = !payment?.href;
+    if (payment?.href) card.href = payment.href;
+    close.setAttribute("aria-label", tx("この知らせを閉じる")); close.hidden = !dismissible;
+  }
+  function refreshContractUi({ initial = false } = {}) {
+    if (!contractUiReady && !initial) return;
     const value = window.GAMMA_CONTRACT.read(), expired = contractReadOnly();
-    if (value.licenseState === "licensed" && value.user && signedInUser !== value.user) {
-      signedInUser = value.user; updateWhoamiBadge();
+    const account = value.licenseState && window.GAMMA_LICENSE?.signedInAccount?.(signedInUser);
+    const badge = document.getElementById("stage-session-whoami");
+    if (typeof account === "string" && signedInUser !== account) {
+      signedInUser = account; updateWhoamiBadge();
+      // Visible license settings already announce account changes.
+      if (!initial && badge && !document.getElementById("stage-license-status")?.getClientRects().length) {
+        announce(account ? badge.title : tx("ログインしていません"), { warning: false });
+      }
     }
     const preview = value.source === "browser-preview";
     const label = (window.GAMMA_EDITION || "studio").replace(/^./, c => c.toUpperCase());
-    const text = label + (value.plan ? " · " + tx("契約: {plan}").replace("{plan}", value.plan.replace(/^./, c => c.toUpperCase())) : "")
-      + (preview ? " · " + tx(browserPreview.label) : expired ? " · " + tx("契約期限切れ") : "");
+    const planLabel = value.plan ? tx("契約: {plan}").replace("{plan}", value.plan.replace(/^./, c => c.toUpperCase())) : "";
+    const text = label + (planLabel ? " · " + planLabel : "") + (preview ? " · " + tx(browserPreview.label) : "");
     let edition = document.getElementById("stage-contract-edition");
-    const badge = document.getElementById("stage-session-whoami");
     if (!edition && badge?.parentElement) {
       edition = document.createElement("span"); edition.id = "stage-contract-edition";
       edition.className = "stage-session-whoami"; edition.setAttribute("data-no-i18n", ""); badge.before(edition);
     }
     if (edition) {
-      edition.textContent = preview ? "" : value.plan ? tx("契約: {plan}").replace("{plan}", value.plan.replace(/^./, c => c.toUpperCase())) + (expired ? " · " + tx("契約期限切れ") : "") : expired ? tx("契約期限切れ") : "";
-      edition.title = text; edition.hidden = !edition.textContent;
+      edition.textContent = preview ? "" : planLabel;
+      edition.title = edition.textContent; edition.hidden = !edition.textContent;
+      syncLicenseBadge(edition);
     }
-    let notice = document.getElementById("stage-contract-status");
-    if (!notice && stageSketchRoot) {
-      notice = document.createElement("p"); notice.id = "stage-contract-status";
-      notice.className = "stage-session-status is-error"; notice.setAttribute("role", "status"); notice.setAttribute("data-no-i18n", "");
-      const header = stageSketchRoot.querySelector(".stage-sketch-head");
-      if (header) header.after(notice); else stageSketchRoot.prepend(notice);
-    }
-    if (notice) {
-      let message = notice.querySelector("[data-contract-message]");
-      if (!message) { message = document.createElement("span"); message.setAttribute("data-contract-message", ""); notice.replaceChildren(message); }
-      notice.hidden = !expired;
-      message.textContent = expired ? contractMessage() : "";
-
-    }
+    refreshContractNotice(value, contractReadOnly(false));
     document.documentElement.dataset.gammaContractState = value.state;
+    document.documentElement.toggleAttribute("data-contract-cue-view",
+      Boolean(window.SHOSAI_STAGE_CUE_SHEET_HOST?.contractViewing?.()));
     if (expired) {
       // Do not blur, close editors, reload a document, clear Undo or cancel a
       // pending durable save. Text/drafts made before this boundary remain here.
@@ -688,6 +733,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     }
     decorateContractControls(expired);
     updateHistoryButtons();
+    nativeProject?.updateContractStatus?.(expired);
     window.stageSketchBridge?.contractStatus?.({label:text, readOnly:expired});
   }
   // Fail closed for editing UI, with explicit viewing/export/recovery paths.
@@ -698,23 +744,37 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     // field. Rich editors (including empty/plaintext-only and inherited ones)
     // always remain read-only; leave their current text and editable flag intact.
     if (target?.isContentEditable) return false;
-    // The narrow shell's Show drawer is an export-only entry after expiry.
-    // Keep desktop's detached backup viewing routes intact, but do not expose
-    // import/open or any editing operation through this newly reachable panel.
+    // The narrow Show drawer allows opening the shelf and exporting. Its
+    // import and editing controls stay locked after expiry.
     if (target?.closest?.('html.gm-tablet .stage-project-panel')
-      && !target.closest('#stage-export-json')) return false;
+      && !target.closest('#stage-shows-open, #stage-export-json')) return false;
+    const canViewQ = window.SHOSAI_STAGE_CUE_SHEET_HOST?.contractViewing?.();
     const field = target?.closest?.('input, textarea, select');
     if (field) return Boolean(field.closest('#stage-prefs-modal, #stage-export-modal, #stage-project-export-modal, #stage-venue-export-modal, [data-contract-recovery]')
+      || (canViewQ && field.matches('select#cue-performer, select#stage-cue-sheet-handover-view'))
+      || (typeof phoneViewLock !== "undefined" && phoneViewLock && field.matches('.stage-phone-file-input'))
       || field.matches('#stage-import-json, #stage-import-project-folder, #stage-view-select, #stage-show-names, #stage-show-set-names, #stage-show-light-names, #stage-front2-seat, #stage-front-lights, #stage-show-front-border, #stage-front-floor-grid, #stage-timeline-audio-volume, #stage-timeline-volume'));
+    if (target?.closest?.([
+      '#stage-cue-sheet-open', '#stage-export-tab-cuesheet', '#stage-export-open-cuesheet',
+      '#band-cues button#band-heading-cues', '#band-cues button#cue-master',
+      '#cue-performer-list button[data-cue-kind="performer"]', '#cue-department-list button[data-cue-kind="department"]',
+      '#stage-cue-sheet-list .stage-cue-sheet-row button', '#stage-cue-sheet-back',
+      '#stage-cue-sheet-view-a4', '#stage-cue-sheet-view-one-page', '#stage-cue-sheet-view-orient',
+      '#stage-cue-sheet-view-print', '#stage-cue-sheet-view-csv'
+    ].join(','))) return Boolean(canViewQ && !target.closest('.ros-panel-grip'));
     // Other .stage-import-label elements select music or editor assets.
     // Only the show backup label belongs to the viewing side of this guard.
     if (target?.closest?.("label.stage-import-label")?.querySelector?.("#stage-import-json")) return true;
+    if (typeof phoneViewLock !== "undefined" && phoneViewLock && target?.closest?.([
+      'button.stage-phone-button', '[data-gm-phone-tool="info"]', '.stage-phone-info .gm-phone-panel-head button',
+      '#stage-storage-band-more', '#stage-storage-band-export', '#stage-storage-return-export', '#stage-storage-return-later'
+    ].join(','))) return true;
     return Boolean(target?.closest?.([
       'button[data-contract-view], a[data-contract-view]', '[data-contract-recovery]', 'button[data-stage-workspace-mode]', 'a[download]',
       '.stage-modal-close', '.stage-modal-backdrop', '[data-stage-zoom]',
       '.stage-scene-title', '.stage-scene-toggle', '.stage-scene-grid-card', '.stage-phone-scene-list-row',
       '#stage-export-modal', '#stage-project-export-modal', '#stage-venue-export-modal',
-      '#stage-export', '#stage-export-json', '#stage-shows-open', '#stage-import-json', '#stage-import-project-folder-open',
+      '#stage-export', '#stage-export-json', '#stage-shows-open', '#stage-import-json-open', '#stage-import-json', '#stage-import-project-folder-open',
       '#stage-prefs-modal', '#stage-prefs-btn', '#stage-launch-backup-warning',
       '#stage-share-open', '#stage-share-close', '#stage-share-backdrop',
       '#stage-scene-grid-open', '#stage-scene-grid-close', '#stage-scene-prev', '#stage-scene-next',
@@ -726,6 +786,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       '#paper-export', '#export-document', '#print-sample', '#scene-prev', '#scene-next', '#t-play',
       '#stage-play', '#stage-stop', '#gamma-information-toggle', '#stage-manual-open',
       '#stage-show-save-export', '#stage-export-close', '#stage-export-backdrop',
+      '#stage-backup-notice button[data-backup-close]', '#stage-storage-band-fold',
+      '#gamma-preview-notice button',
       // The export/import notice (importFailureNotice) must stay dismissable after the
       // paid period ends; otherwise it covers the settings it points to (V0417 bin5).
       '#stage-import-notice'
@@ -758,15 +820,26 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (!contractReadOnly()) return;
     const originalTarget = event.composedPath?.()[0] || event.target;
     const target = originalTarget?.nodeType === 3 ? originalTarget.parentElement : originalTarget;
+    // The phone shell uses touch start/end on the diagrams to turn scenes.
+    // Phone mode already prevents the editor from starting a diagram edit.
+    if (typeof phoneViewLock !== "undefined" && phoneViewLock && event.pointerType === "touch"
+      && (event.type === "pointerdown" || event.type === "pointerup")
+      && target?.matches?.("#stage-canvas, #stage-plan-canvas")) return;
     const safe = contractViewingTarget(target);
     // The export filename is local dialog state, never the show title. Keep
     // native text editing there while the underlying document stays locked.
     const exportName = safe && target?.matches?.("#stage-project-export-name");
     if (exportName && ["cut", "paste"].includes(event.type)) return;
+    // Sign-in and account inputs must stay fully editable (paste, context menu,
+    // drop, undo) while the show itself is view-only: a paid user has to be able
+    // to paste their password. Only <input> inside the licence panel qualifies.
+    const licenseField = safe && target?.matches?.("input") && target.closest?.("#stage-license-settings");
+    if (licenseField && ["cut", "paste", "contextmenu", "drop"].includes(event.type)) return;
     if (event.type === "keydown" || event.type === "keyup") {
       const key = event.key.toLowerCase();
       if (["tab", "escape", "shift", "control", "meta", "alt"].includes(key)) return;
       if ((event.ctrlKey || event.metaKey) && ["c", "a", "f", "p"].includes(key)) return;
+      if (licenseField && (event.ctrlKey || event.metaKey) && !event.altKey && ["v", "x", "z", "y"].includes(key)) return;
       // Enter/Space on a known read control still uses its existing click route.
       if (safe && !event.altKey && (!(event.ctrlKey || event.metaKey)
         || (exportName && ["v", "x", "z", "y"].includes(key)))) return;
@@ -775,9 +848,10 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     // Non-interactive text remains selectable/copyable. Unknown controls and
     // all drawing surfaces stay closed rather than guessing by their label.
     else if (["pointerdown", "mousedown", "mouseup", "pointerup", "click"].includes(event.type)
-      && !target?.closest?.('button, input, select, textarea, [contenteditable], canvas, [role="button"], a, label')) return;
+      && !target?.closest?.('button, input, select, textarea, [contenteditable], canvas, [role="button"], a, label, #q-owner summary')) return;
     event.preventDefault(); event.stopImmediatePropagation();
     if (["click", "keydown", "beforeinput", "drop"].includes(event.type)) {
+      if (typeof phoneViewLock !== "undefined" && phoneViewLock) { announce(contractMessage()); return; }
       const notice = document.getElementById("stage-contract-status");
       if (notice) { notice.hidden = false; (notice.querySelector("[data-contract-message]") || notice).textContent = contractMessage(); }
     }
@@ -1962,31 +2036,49 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   /* 転換・待機の途中の位置など、駒の「anim…」は描くための一時的な値で、保存する位置（u/v）ではない。
      書き出し・リアルタイム共有の送信・読み込みのどこでも外す（2026-10-07 本人決定 P1。演者用リンクの snapshot は以前から外していた）。 */
   const TRANSIENT_PIECE_KEY = /^anim[A-Z]/;
-  const stripTransientPieceFields = (project) => {
-    for (const scene of (project && project.scenes) || []) {
-      for (const piece of (scene && scene.pieces) || []) {
+  const stripTransientPieceFields = (project, { includeAlternatives = false } = {}) => {
+    const stripPieces = (pieces = []) => {
+      for (const piece of pieces) {
         if (!piece || typeof piece !== "object") continue;
         for (const key of Object.keys(piece)) {
           if (TRANSIENT_PIECE_KEY.test(key) || key === "_effectivePlacement" || key === "_formationPlayback") delete piece[key];
         }
       }
+    };
+    for (const scene of (project && project.scenes) || []) {
+      stripPieces(scene?.pieces || []);
+      if (!includeAlternatives) continue;
+      for (const item of scene?.sceneAlternatives?.items || []) stripPieces(item?.content?.pieces || []);
     }
     return project;
   };
   const makeProjectExportDocument = (project, includeVenue = true, fileEnvelope = {}) => {
     const venueData = includeVenue ? bundledVenueForProject(project) : null;
+    // Capture the viewed plan on a copy. The flat fields and their projection
+    // signature must both come from positions with playback fields removed.
+    const clean = stripTransientPieceFields(projectIoClone({project}).project, {includeAlternatives:true});
     return {
       ...projectIoClone(fileEnvelope || {}),
       kind: "shosai-stage-sketch",
       version: 4,
-      project: stripTransientPieceFields(stripRemovedSceneFields(sceneAlternatives ? sceneAlternatives.projectCopy(project) : projectIoClone(project))),
+      project: stripRemovedSceneFields(sceneAlternatives ? sceneAlternatives.projectCopy(clean) : clean),
       venues: venueData ? [venueData] : [],
     };
   };
+  const loadedDuplicateCueIds = new WeakMap();
+  function duplicateCueIdsOnLoad(project) {
+    return new Set([...(loadedDuplicateCueIds.get(project) || []), ...(sceneAlternatives?.duplicateCueIds(project) || [])]);
+  }
+  function announceLoadedCueIdWarning(project) {
+    const count = loadedDuplicateCueIds.get(project)?.size;
+    if (count) importFailureNotice(tx("キュー ID の重複 {count} 件").replace("{count}", count));
+  }
   const prepareProjectImportDocument = (document) => {
     window.STAGE_DATA_SAFETY.assertSafeJson(document);
     const project = stripTransientPieceFields(backfillMissingSceneRehearsal(stripRemovedSceneFields(projectIoClone(document.project))));
+    const duplicateIds = duplicateCueIdsOnLoad(project);
     sceneAlternatives?.restore(project);
+    loadedDuplicateCueIds.set(project, new Set([...duplicateIds, ...duplicateCueIdsOnLoad(project)]));
     refreshRjSecondSetPalette(project);
     // Import is observational: fixed-fixture setup and unknown fields belong
     // to the saved document. Only an explicit edit may reconcile them.
@@ -2639,6 +2731,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const phonePreview = bootPhonePreview;
   const phoneLike = bootPhoneLike;
   const phoneViewerActive = standaloneStagePage && !tabletPwaActive && (phonePreview || phoneLike) && !STUDY_READ_ONLY;
+  phoneViewLock = phoneViewerActive;
   // Display policy only. Keep the show's saved preference intact on phones.
   function sceneAnimationEnabled() {
     return state.animateScenes && !phoneViewerActive;
@@ -2646,6 +2739,14 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const phoneOrientation = window.matchMedia("(orientation: portrait)");
   const tabletOrientation = window.matchMedia("(orientation: portrait)");
   document.documentElement.classList.toggle("stage-phone-viewer", phoneViewerActive);
+  if (phoneViewerActive) {
+    window.GAMMA_BROWSER_PREVIEW_MODEL?.mountNotice?.(window, {
+      id: "gamma-phone-notice",
+      messageKey: "舞台スケッチはパソコンのブラウザ向けです。スマートフォンでは編集画面が正しく表示されません。",
+      parent: document.querySelector(".stage-sketch"),
+      dismissIcon: true,
+    });
+  }
   let phoneUi = null;
 
   /* 機能一覧「端末による違い」（旧称「どこで何ができるか」）の見せ方を、
@@ -2827,14 +2928,14 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const PREFS_KEY = "gamma:shosai-stage-prefs-v1";
   const TOUR_KEY = "gamma:shosai-stage-tour-v1";
   const RELEASE_HISTORY_SEEN_KEY = "gamma:shosai-stage-release-history-seen-v1";
-  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-11-15`;
+  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-11-16`;
   const LAST_USER_KEY = "gamma:shosai-stage-last-user-v1";
   /* ★利用者が替わったときに消すのは、端末の見た目に関するこの2つだけ。
      ショー・棚・モデル・言語の鍵はここへ足さない。 */
   const USER_SWITCH_RESET_KEYS = [PREFS_KEY, TOUR_KEY];
   const HISTORY_LIMIT = 36;
 
-  async function fetchWhoamiIdentity() {
+  async function fetchWhoamiIdentity({recheck = true} = {}) {
     if (!canFetchWhoami) return null;
     const controller = typeof window.AbortController === "function"
       ? new window.AbortController() : null;
@@ -2853,8 +2954,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       const result = await response.json();
       const user = result && typeof result.user === "string" ? result.user.trim() : "";
       if (!user) return null;
-      window.GAMMA_LICENSE?.observeIdentity(result);
-      if (result.license?.mode === "required" && !window.GAMMA_LICENSE?.decision().allowed) await window.GAMMA_LICENSE?.renew();
+      window.GAMMA_LICENSE?.observeIdentity(result, {recheck});
+      if (recheck && result.license?.mode === "required" && !window.GAMMA_LICENSE?.decision().allowed) await window.GAMMA_LICENSE?.renew();
       window.GAMMA_CONTRACT.update(result);
 
       let previousUser;
@@ -2883,12 +2984,13 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       window.GAMMA_CONTRACT.update({user:value.user,plan:value.plan,until:value.until});
       return {user:value.user,switched:false};
     }
-    return canFetchWhoami ? fetchWhoamiIdentity() : null;
+    return canFetchWhoami ? fetchWhoamiIdentity({recheck: false}) : null;
   }) : canFetchWhoami ? fetchWhoamiIdentity() : null;
   let contractRefreshPending = false;
   async function refreshContractIdentity() {
     contractAccess?.read();
     if (licenseEnforced()) {
+      if (!contractUiReady) return;
       window.GAMMA_LICENSE.read();
       if (window.GAMMA_LICENSE.needsCheck()) await window.GAMMA_LICENSE.renew();
       return;
@@ -4731,12 +4833,34 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     }
   });
 
+  function syncLicenseBadge(badge) {
+    const active = !badge.hidden && Boolean(signedInUser);
+    if (active || badge.id === "stage-session-whoami") badge.setAttribute("role", active ? "button" : "status");
+    else badge.removeAttribute("role");
+    badge.toggleAttribute("data-contract-recovery", active);
+    badge.onclick = active ? () => { if (signedInUser && !badge.hidden) openLicenseSettings(); } : null;
+    badge.onkeydown = active ? event => {
+      if (badge.hidden || event.altKey || event.ctrlKey || event.metaKey || !["Enter", " "].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) badge.click();
+    } : null;
+    if (active) {
+      badge.setAttribute("tabindex", "0");
+      badge.setAttribute("aria-label", `${badge.title} — ${tx("アカウントとライセンス")}`);
+    } else {
+      badge.removeAttribute("tabindex");
+      badge.removeAttribute("aria-label");
+    }
+  }
+
   function updateWhoamiBadge() {
     const badge = document.getElementById("stage-session-whoami");
     if (!badge) return;
     if (!signedInUser) {
       badge.textContent = "";
       badge.hidden = true;
+      syncLicenseBadge(badge);
       return;
     }
     const template = tx("{{user}} でログイン中");
@@ -4759,6 +4883,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     }
     badge.title = label;
     badge.hidden = false;
+    syncLicenseBadge(badge);
   }
 
   /* ★開く言語はここで決める。loadState() より前であること——
@@ -5075,8 +5200,11 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const FEATURES_PLANNED = [
     "転換アニメの動画書き出し", "見えない席の検査（遮蔽）", "資料棚からのシーン引用",
   ];
+  const SPECIAL_EFFECTS_PANEL_TITLE = "特殊舞台機構";
+  // Generated edition pages may still carry the retired panel until rebuilt.
+  document.querySelector('.stage-panel[data-panel="rigs"]')?.remove();
   /* ---------- パネルのオン/オフ（PC版だけ） ----------
-     初めて開いた人の机に、道具を全部並べない。音楽・舞台機構・セット登録・照明・背景は
+     初めて開いた人の机に、道具を全部並べない。音楽・舞台機構・照明・背景は
      「要ると分かってから出す」もので、最初の一枚を描くのには要らない。
      ★畳む（layout.collapsed）とは別の仕組みにしてある。畳みはショーごとの持ち物で
        書き出しにも乗るが、こちらは端末の設定であり、ショーのデータには入らない。
@@ -5096,10 +5224,10 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     /* V-07（2026-09-24 本人指示）: 一覧の名前をパネルの見出し「舞台機構」にそろえた。キー名 panelStageSet・data-panel="stage-set" は変えない。 */
     { key: "panelStageSet", panel: "stage-set", label: "舞台機構", def: true,
       hint: "紗幕とせりはここから置けます。盆・デッキ・水面は見本の複製で。" },
-    { key: "panelRigs", panel: "rigs", label: "大道具の並びを保存", def: false,
-      hint: "いまの舞台装置の並びに名前をつけて残し、別のシーンで呼び出す欄を出す" },
     { key: "panelBackground", panel: "background", label: "背景", def: false,
       hint: "背景の地の色・塗る色・筆の太さなど、背景を描く欄を出す" },
+    { key: "panelSpecialEffects", panel: "special-effects", label: SPECIAL_EFFECTS_PANEL_TITLE, def: false,
+      hint: "床を這う霧や雨などの効果をシーンごとに調整する" },
     { key: "panelScenes", panel: "scenes", label: "シーン", def: true,
       hint: "シーンを足す・並べ替える" },
     /* G-J（2026-09-20・本人指示でパネル化）: 別の客席から見た小さな絵。読むだけで操作はできない。
@@ -5377,7 +5505,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const PANEL_BOTTOM_COLUMNS = ["bottom1", "bottom2", "bottom3", "bottom4"];
   const PANEL_BOTTOM_DEFAULT = [
     ["scenes", "alternatives", "vox", "study"],
-    ["cast", "sets", "props", "background", "rigs", "light", "machinery", "stage-set"],
+    ["cast", "sets", "props", "background", "light", "machinery", "stage-set", "special-effects"],
     ["inspector", "seat2", "ask"],
     ["project", "music", "save", "session", "venue"],
   ];
@@ -5529,6 +5657,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
      （「56.7」と打つと 5 → 56 → 56.7 の3回配り直される）。
      編集を始めた時点の秒数を覚えておき、いつもそこから一度で配る。 */
   let sectionDurationEdit = null;
+  let scenePartDurationEdit = null;
 
   /* 保存済みのセクション時間と、シーンの秒数の合計を突き合わせる。
      食い違っていたら**セクション時間の側を正**としてシーンへ配り直す
@@ -5580,8 +5709,6 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     screenTextsPerScene: 12,
     cast: 60,
     sets: 60,
-    rigs: 40,
-    piecesPerRig: 120,
     photos: 12,
   });
 
@@ -5603,8 +5730,6 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         "付箋": "Notes",
         "矢印": "Arrows",
         "背景の描画": "Background drawings",
-        "大道具の並びを保存": "Saved rigs",
-        "保存した大道具の駒": "Pieces in a saved rig",
         "背景写真": "Background photos",
       };
       return `${names[label] || label} can contain up to ${limit} items. Remove one before adding another.`;
@@ -5842,18 +5967,18 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
      使わないものは畳めるようにする。中央は絵だけで、上下の入れ替えのみ。 */
   /* 名簿は演者・大道具・小道具・舞台セットに分ける。登録の保存先は従来どおり
    * project.cast / project.sets のままなので、既存ショーの内容は変えない。 */
-  const PANELS = ["project", "venue", "music", "cast", "sets", "props", "stage-set", "machinery", "rigs", "light", "background", "study", "scenes", "seat2", "alternatives", "vox", "inspector", "save", "session", "ask"];
+  const PANELS = ["project", "venue", "music", "cast", "sets", "props", "stage-set", "machinery", "light", "background", "special-effects", "study", "scenes", "seat2", "alternatives", "vox", "inspector", "save", "session", "ask"];
 
   function defaultLayout() {
     return {
       // シーンは絵のすぐ右に置く（順番を見ながら描くため）
       cols: {
-        project: "left", venue: "left", music: "left", cast: "left", sets: "left", props: "left", "stage-set": "left", machinery: "left", rigs: "left", light: "left", background: "left",
-        study: "right", scenes: "left", seat2: "right", alternatives: "right", vox: "right", inspector: "left", save: "right",
+        project: "left", venue: "left", music: "left", cast: "left", sets: "left", props: "left", "stage-set": "left", machinery: "left", light: "left", background: "left",
+        "special-effects": "left", study: "right", scenes: "left", seat2: "right", alternatives: "right", vox: "right", inspector: "left", save: "right",
         session: "right", ask: "right",
       },
       order: {
-        project: 0, venue: 1, music: 2, cast: 3, sets: 4, props: 5, "stage-set": 6, machinery: 7, rigs: 8, light: 9, background: 10,
+        project: 0, venue: 1, music: 2, cast: 3, sets: 4, props: 5, "stage-set": 6, machinery: 7, light: 9, background: 10, "special-effects": 11,
         // 情報は右列の最後。既存のショーは保存済みの順序をそのまま使う。
         study: -1, scenes: 0.5, seat2: 1, alternatives: 2, vox: 2.5, inspector: 8, save: 999, session: 3, ask: 4,
       },
@@ -6559,6 +6684,13 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     };
   }
 
+  function normalizeAlternativeScene(scene, content, index) {
+    const raw = { ...scene, ...content, sceneAlternatives: undefined };
+    // An alternative's null marks a cleared effect. The flat scene omits it.
+    if (content.lowFog === null) delete raw.lowFog;
+    return normalizeScene(raw, index);
+  }
+
   function isHandClub(piece, project) {
     if (!piece || piece.type !== "prop" || piece.holdMode === "face") return false;
     const source = project || state.project;
@@ -6807,6 +6939,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 
   function normalizeState(raw) {
     window.STAGE_DATA_SAFETY.assertSafeJson(raw);
+    const duplicateIds = duplicateCueIdsOnLoad(raw?.project);
     if (raw?.project && sceneAlternatives) raw = projectIoClone(raw);
     if (!raw || typeof raw !== "object") return markVenueSetupPending(baseState(true));
     // Check the exact persisted project before normalizers restore views or migrate it.
@@ -7015,7 +7148,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     normalized.project.scenes.forEach((scene, index) => {
       const data = sceneAlternatives?.validate(scene);
       if (data) for (const item of data.items) {
-        const row = normalizeScene({ ...scene, ...item.content, sceneAlternatives: undefined }, index);
+        const row = normalizeAlternativeScene(scene, item.content, index);
         normalizeHolds(row.pieces, normalized.project);
         item.content = { ...item.content, ...sceneAlternatives.content(row) };
       }
@@ -7025,6 +7158,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     // Mount fields participate in the legacy-edit signature. Finalize it AFTER
     // this known migration, or the next open would invent another adopted plan.
     sceneAlternatives?.restore(normalized.project, { reconcile: false });
+    loadedDuplicateCueIds.set(normalized.project, new Set([...duplicateIds, ...duplicateCueIdsOnLoad(normalized.project)]));
     if (discardedCarry) discardedPackageCarryStates.add(normalized);
     else if (normalized.projectPackageCarry) {
       // Legitimate normalization/migration belongs to this verified show.
@@ -7441,7 +7575,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       await flushAutosave();
       const before = snapshot(), origin = state.project;
       const next = projectIoClone(state);
-      next.project = window.STAGE_MUSIC_CUES.migrate(next.project, window.STAGE_TIME_DOMAIN);
+      const migrated = window.STAGE_MUSIC_CUES.migrate(next.project, window.STAGE_TIME_DOMAIN);
+      window.STAGE_SCENE_ALTERNATIVES?.transferViews(next.project, migrated);
+      next.project = migrated;
       if (makeCandidate && makeCandidate(next.project) === false) return false;
       if (JSON.stringify(next.project) === JSON.stringify(origin)) return true;
       // An independent, write-once pre-migration original. Failure to keep it
@@ -7986,11 +8122,28 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const invalid = validAudioFile(file);
     if (invalid) { setAudioStatus(invalid, invalid, "error"); return false; }
     if (!STAGE_AUDIO_ID_RE.test(String(trackId || "")) || !audioStore) return false;
+    const protectOfflineTrack = !nativeProject && !activeWorkFolder()
+      && packageOfflineTracks.get(originProject.id)?.has(trackId);
     const existingTrack = audioTrackById(trackId);
     if (!existingTrack && audioTracks().length >= STAGE_AUDIO_TRACK_LIMIT) {
       setAudioStatus(`楽曲は${STAGE_AUDIO_TRACK_LIMIT}曲までです。`,
         `A show can hold up to ${STAGE_AUDIO_TRACK_LIMIT} tracks.`, "error");
       return false;
+    }
+    const rejectOccupiedTrack = () => {
+      setAudioStatus(tx("この音源は別の作品で使われています。新しく取り込んでください"), null, "error");
+      return false;
+    };
+    if (protectOfflineTrack) {
+      try {
+        const existingBlob = await audioStore.get(trackId);
+        if (state.project !== originProject) return false;
+        if (existingBlob) return rejectOccupiedTrack();
+      } catch (_) {
+        setAudioStatus("この端末では音源を読み出せませんでした。元ファイルを選び直してください。",
+          "The audio could not be read on this device. Reconnect the original file.", "error");
+        return false;
+      }
     }
     if (!(await audioStorageHasRoom(file))) {
       setAudioStatus("この端末の保存容量が足りません。", "This device does not have enough storage.", "error");
@@ -8016,10 +8169,16 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         return false;
       }
     }
-    if (nativeProject && state.project !== originProject) return false;
+    if ((nativeProject || protectOfflineTrack) && state.project !== originProject) return false;
     try {
-      await audioStore.put(trackId, file, {durationSeconds:duration});
-      if (nativeProject && state.project !== originProject) return false;
+      if (protectOfflineTrack) {
+        // Another tab may have filled the slot after the lookup or while confirmation was open.
+        if (!await audioStore.putIfAbsent(trackId, file)) return rejectOccupiedTrack();
+        window.dispatchEvent(new Event("stage-audio-changed"));
+      } else {
+        await audioStore.put(trackId, file, {durationSeconds:duration});
+      }
+      if ((nativeProject || protectOfflineTrack) && state.project !== originProject) return false;
       packageOfflineTracks.reconnect(state.project.id, trackId);
       storagePressure?.saved("audio");
       let track = existingTrack;
@@ -8516,7 +8675,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     formationModalSectionId = section.id;
     els.formationBackdrop.hidden = false; els.formationModal.hidden = false;
     setFormationStatus("セクションの演者・舞台・セットを読み込んでいます。", "Loading the section cast, stage and sets.");
-    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261115-v0420&embed=1&cast=locked";
+    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261128-int43&embed=1&cast=locked";
     document.body.classList.add("stage-modal-open");
   }
 
@@ -8534,7 +8693,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     return songCount > 1 ? `${songName} — ${base}` : base;
   }
 
-  function cloneFormationSets(scene) {
+  function cloneSceneSetPieces(scene) {
     return (scene && scene.pieces || []).filter((piece) => piece.type !== "performer").map(copyPiece);
   }
 
@@ -8629,7 +8788,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       if (isNew) {
         scene = newScene("", false, "scene", Math.min(MAX_DEPTH, section.depth + 1));
         scene.background = baseScene.background;
-        scene.pieces = cloneFormationSets(baseScene);
+        scene.pieces = cloneSceneSetPieces(baseScene);
         created.push(scene);
       }
       const nextGroup = groups[groupIndex + 1] || null;
@@ -8790,7 +8949,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const target = currentGroup && state.project.scenes.find((row) => row.formationLink
       && row.formationLink.documentId === link.documentId && row.formationLink.songId === link.songId
       && row.formationLink.sourceSegmentId === currentGroup.id);
-    if (target && target.id !== state.project.activeSceneId) {
+    if (target && target.id !== state.project.activeSceneId && !window.GAMMA_WORKSPACE?.blockLightNavigation(target.id)) {
       clearFormationPlayback();
       state.project.activeSceneId = target.id; state.cursorRowId = target.id;
       selectedId = null; renderScenes(); renderCast(); renderSets(); updateInspector(); persistSoon();
@@ -9400,7 +9559,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       announce("同梱の見本を読み込めませんでした。ページを再読み込みしてください。");
       return;
     }
-    applyLoadedState(drawSampleRoutes(built),
+    const next = drawSampleRoutes(built);
+    if (typeof phoneViewLock !== "undefined" && phoneViewLock) contractViewStates.add(next);
+    applyLoadedState(next,
       "見本のショーを開きました。元のショーはショー一覧に残っています。");
   }
 
@@ -9428,7 +9589,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   function openSeamGardenSampleShow() {
     const built = buildSeamGardenSampleShow();
     if (!built) return;
-    applyLoadedState(drawSampleRoutes(built),
+    const next = drawSampleRoutes(built);
+    if (typeof phoneViewLock !== "undefined" && phoneViewLock) contractViewStates.add(next);
+    applyLoadedState(next,
       "『継ぎ目の庭』を開きました。元のショーはショー一覧に残っています。");
   }
 
@@ -9588,6 +9751,13 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (changed) refreshSectionDurationCache(savedProject);
     return changed;
   }
+  function hasAlternativeDialogueCue(scene, cueId, excludedPlanId) {
+    const data = scene?.sceneAlternatives;
+    return typeof cueId === "string" && data?.items?.some((item) =>
+      item.id !== excludedPlanId
+      && item.cues.some((cue) => cue?.cueType === "dialogue" && cue.id === cueId));
+  }
+
   /* 見本の複製へ届ける補正をまとめて呼ぶ（セリフキューの時刻・転換の秒数）。 */
   /* ★2026-09-24 本人指示: 見本に台本（project.script・47行）を同梱した。棚の複製・開いたままの作業中データで
    * まだ台本データが無いものにだけ足す（取り込んだ・自分で作った台本があれば触らない）。
@@ -9599,8 +9769,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (!source || !Array.isArray(source.lines) || !source.lines.length) return false;
     const cueIds = new Set((Array.isArray(savedProject.cues) ? savedProject.cues : [])
       .filter((cue) => cue && cue.cueType === "dialogue").map((cue) => cue.id));
-    const sceneIds = new Set((Array.isArray(savedProject.scenes) ? savedProject.scenes : [])
-      .filter((row) => row && row.kind === "scene").map((row) => row.id));
+    const scenesById = new Map((Array.isArray(savedProject.scenes) ? savedProject.scenes : [])
+      .filter((row) => row && row.kind === "scene").map((row) => [row.id, row]));
     const castIds = new Set((Array.isArray(savedProject.cast) ? savedProject.cast : []).map((member) => member && member.id));
     const bundledCast = new Map((Array.isArray(bundledProject.cast) ? bundledProject.cast : []).map((member) => [member.id, member]));
     const script = projectIoClone(source);
@@ -9609,8 +9779,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       const fallbackName = line.castId && bundledCast.get(line.castId) ? bundledCast.get(line.castId).name : "";
       return {
         ...line,
-        sceneId: sceneIds.has(line.sceneId) ? line.sceneId : null,
-        cueId: cueIds.has(line.cueId) ? line.cueId : null,
+        sceneId: scenesById.has(line.sceneId) ? line.sceneId : null,
+        cueId: cueIds.has(line.cueId) || hasAlternativeDialogueCue(scenesById.get(line.sceneId), line.cueId) ? line.cueId : null,
         castId: castKnown ? line.castId : null,
         speaker: castKnown ? line.speaker : (line.speaker || fallbackName),
       };
@@ -10980,6 +11150,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     stopSceneAnim();
     const previousProject = state.project;
     state = normalizeState(JSON.parse(value));
+    restoreViewedTimingAlternatives(previousProject, state.project);
     historyPerformance("normalize");
     // Only history restoration inherits search drafts; imports keep their own object boundary.
     transferRenameSearchDrafts(previousProject, state.project);
@@ -10994,7 +11165,6 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     // Hidden picker previews are rebuilt by openKindModal. They do not display
     // history state and must not draw hundreds of canvases on every undo.
     if (els.kindModal && !els.kindModal.hidden) renderRosterKindLayer();
@@ -11047,7 +11217,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   function historyEditBlocked() {
     // Match the history router: a nonmodal guide must not reject an authorized
     // stage Undo/Redo. Keep fullscreenModalOpen's other callers unchanged.
-    return contractReadOnly() || STUDY_READ_ONLY || nativeProject?.readOnly || guestSessionActive()
+    return window.GAMMA_WORKSPACE?.editLighting?.() === false
+      || contractReadOnly() || STUDY_READ_ONLY || nativeProject?.readOnly || guestSessionActive()
       || !!document.querySelector('dialog:modal')
       || [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')]
         .some(dialog => dialog.getAttribute('aria-modal') !== 'false' && dialog.getClientRects().length > 0);
@@ -11202,7 +11373,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const message = tx(nativeSaveWarningKey);
     const band = document.getElementById("stage-storage-band");
     if (band) {
-      band.classList.remove("is-folded", "is-protected");
+      band.classList.remove("is-protected");
       for (const child of band.children) child.hidden = child.id !== "stage-storage-band-message";
       const lead = document.getElementById("stage-storage-band-lead");
       const backup = document.getElementById("stage-storage-band-backup");
@@ -11339,8 +11510,13 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     return largeProjectStorage?.status().blocked
       || (alternativesStorageBlocked ? "WRITE_FAILED" : shelfCorrupt ? "CORRUPT_COLLECTION" : null);
   }
-  async function saveCurrentShow() {
+  async function saveCurrentShow({confirmNative = false} = {}) {
     if (browserPreview) { browserPreview.showGuide(); return {ok:false,error:{code:'PREVIEW_NO_SAVE'}}; }
+    const owner = confirmNative && nativeProject ? nativeProject.identity() : null;
+    const unconfirmed = {ok:false, error:{code:"NATIVE_SAVE_UNCONFIRMED"}};
+    const stale = {ok:false, error:{code:"NATIVE_SAVE_STALE"}};
+    const isCurrent = () => nativeProject.matches(owner) && !nativeProject.transitioning;
+    if (owner && (contractReadOnly() || nativeProject.readOnly)) return unconfirmed;
     if (contractReadOnly()) { await flushAutosave(); return {ok:!autosaveFailed}; }
     const failed = code => {
       const result = {ok:false, error:{code}};
@@ -11354,11 +11530,19 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       catch (error) { return failed(error.code || "WRITE_FAILED"); }
     }
     if (saveProtectionCode()) return failed(saveProtectionCode());
+    if (owner && !isCurrent()) return stale;
     persistSoon();
-    await flushAutosave();
+    const sent = await flushAutosave(owner);
     await ProjectStore.whenIdle();
+    if (owner && !isCurrent()) return stale;
     if (saveProtectionCode()) return failed(saveProtectionCode());
     if (autosaveFailed) return {ok:false, error:{code:"WRITE_FAILED"}};
+    if (owner) {
+      if (sent !== true) return unconfirmed;
+      const code = await nativeProject.saveFile(owner);
+      if (code) return {ok:false,error:{code}};
+      return isCurrent() ? {ok:true,isCurrent} : stale;
+    }
     if (!nativeProject) {
       try {
         await largeProjectStorage?.flush();
@@ -11395,7 +11579,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (result.ok) contractViewStates.delete(savingState);
     return finish(result);
   }
-  async function flushAutosave() {
+  async function flushAutosave(expectedOwner = null) {
     if (browserPreview) { clearTimeout(saveTimer); clearTimeout(saveMaxTimer); saveTimer = null; saveMaxTimer = null; autosaveRequested = false; return; }
     if (typeof nativeProject !== "undefined" && nativeProject) {
       if (contractReadOnly() && !autosaveRequested) return;
@@ -11403,9 +11587,13 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       autosaveRequested = false;
       try {
         await nativeAudioRestore;
-        nativeProject.changed();
-      } catch (_) { nativeProjectSaveState({state:"failed", at:nowIso(), detail:tx("プロジェクトへ変更を送れませんでした。もう一度保存してください。")}); }
-      return;
+        if (expectedOwner && (!nativeProject.matches(expectedOwner) || nativeProject.transitioning)) return false;
+        return nativeProject.changed();
+      } catch (_) {
+        if (!expectedOwner || nativeProject.matches(expectedOwner))
+          nativeProjectSaveState({state:"failed", at:nowIso(), detail:tx("プロジェクトへ変更を送れませんでした。もう一度保存してください。")});
+        return false;
+      }
     }
     if (autosaveInFlight) return autosaveInFlight;
     autosaveInFlight = (async () => {
@@ -11496,7 +11684,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (alternativesStorageBlocked) {
       setSaveStatus("保存データを読み取れないため自動保存を停止しています。元のデータは保持しています。", "warn"); return;
     }
-    if (!options.deferTimecodeAnchors) window.STAGE_TIME_DOMAIN?.refreshCueAnchors(state.project);
+    if (!options.deferTimecodeAnchors) window.STAGE_TIME_DOMAIN?.refreshCueAnchors(state.project, {
+      preservePositions: options.preserveTimecodeCuePositions,
+    });
     if (typeof nativeProject !== "undefined" && nativeProject) {
       nativeAudioRestore = nativeProject.store.restore(audioTracks().map(track => track.id)).then(count => {
         if (count) {
@@ -15269,9 +15459,10 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   }
 
   /* 光の実際の終点。灯体(高さh)→当たる点(高さtoH)の線を実寸のまま延長し、
-     床（高さ0）に着く所を終点にする。床より先に袖の幕・奥や手前・天井に
-     着くならそこで止める（hh>0＝幕などへの丸い当たり）。
+     床（高さ0）に着く所を終点にする。幕の外へ出る光も床まで延ばす（天井に先に
+     着く向きだけ天井で止まる。BEAM_FAR_LIMIT より先へは延ばさない）。
      ★正面と平面の両方がこれを使う。片方だけだと二つの図で終点が食い違う。 */
+  const BEAM_FAR_LIMIT = { min: -2, max: 3 };   // 舞台を 0〜1 とした横・奥行きの座標
   function beamLanding(piece, size, targetOverride = null) {
     const b = piece.beam || normalizeBeam(null, piece);
     const su = piece.animBeamU === undefined ? b.u : piece.animBeamU;
@@ -15281,9 +15472,10 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     let tEnd = Infinity;
     if (b.h > b.toH + 0.01) tEnd = b.h / (b.h - b.toH);                          // 床に着く倍率
     else if (b.toH > b.h + 0.01) tEnd = ((size.height || 8) - b.h) / (b.toH - b.h);  // 下から上は天井まで
-    // 幕より外へは延ばさない。横（袖幕）と奥・手前で手前に丸める
+    // 幕の外（袖・奥・手前）に当たる光も宙で止めず、床まで延ばす（本人決定 2026-11-15 案B）。
+    // 床に着かない向きの光が際限なく伸びないよう、舞台の幅・奥行きの数倍で打ち切る（BEAM_FAR_LIMIT）
     const cutAt = (from, to, limit) => (Math.abs(to - from) < 1e-6 ? Infinity : (limit - from) / (to - from));
-    [cutAt(su, au, au > su ? 1.12 : -0.12), cutAt(sv, av, av > sv ? 1.12 : -0.02)]
+    [cutAt(su, au, au > su ? BEAM_FAR_LIMIT.max : BEAM_FAR_LIMIT.min), cutAt(sv, av, av > sv ? BEAM_FAR_LIMIT.max : BEAM_FAR_LIMIT.min)]
       .forEach((t) => { if (t > 0 && t < tEnd) tEnd = t; });
     if (!isFinite(tEnd)) tEnd = 1;
     tEnd = Math.max(1, tEnd);   // 少なくとも当たる点までは届く（終点を袖の外へ引いた明かりなど）
@@ -19403,8 +19595,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     target.strokeStyle = stageSurfaceColor("#8c7a55");
     target.setLineDash([5, 4]);
     model.trusses.forEach((truss) => {
-      const start = place(truss.u0, truss.v, L);
-      const end = place(truss.u1, truss.v, L);
+      const start = place(truss.u0, truss.v0 ?? truss.v, L);
+      const end = place(truss.u1, truss.v1 ?? truss.v, L);
       target.beginPath();
       target.moveTo(start.x, start.y);
       target.lineTo(end.x, end.y);
@@ -19498,8 +19690,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     target.strokeStyle = stageSurfaceColor("#8c7a55");
     target.setLineDash([5, 4]);
     model.trusses.forEach((truss) => {
-      const start = raise(truss.u0, truss.v, truss.h);
-      const end = raise(truss.u1, truss.v, truss.h);
+      const start = raise(truss.u0, truss.v0 ?? truss.v, truss.h);
+      const end = raise(truss.u1, truss.v1 ?? truss.v, truss.h);
       target.beginPath();
       target.moveTo(start.x, start.y);
       target.lineTo(end.x, end.y);
@@ -19729,8 +19921,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     target.strokeStyle = stageSurfaceColor("#c8a963");
     target.setLineDash([4, 3]);
     overlay.trusses.forEach((truss) => {
-      const start = place(truss.u0, truss.v, L);
-      const end = place(truss.u1, truss.v, L);
+      const start = place(truss.u0, truss.v0 ?? truss.v, L);
+      const end = place(truss.u1, truss.v1 ?? truss.v, L);
       target.beginPath();
       target.moveTo(start.x, start.y);
       target.lineTo(end.x, end.y);
@@ -19953,8 +20145,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const draw = (piece) => drawStagePiece(target, piece, L, leanAt);
     // 照明の出し入れは図ごと。消している図では描かず、掴めもしない
     // Gammaの見本／通常舞台図では照明を表示・操作対象にしない。照明デザインは埋め込み画面で扱う。
-    const lightsOn = false;
-    const lightPieces = lightsOn ? sc().pieces.filter((p) => p.type === "light") : [];
+    const lightPieces = LIGHT_PIECES_SHOWN ? sc().pieces.filter((p) => p.type === "light") : [];
     // 平面では、落ちる円は床の印なので駒の下に敷く
     if (L.plan) lightPieces.forEach(draw);
     /* 平面図は「床に何がどう置いてあるか」の図なので、宙に吊ってあるものは
@@ -20477,6 +20668,26 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     }).filter(Boolean);
   }
 
+  function propPerformerRows(previousScene, scene) {
+    const summaries = propSceneSummary(scene);
+    const changes = propMovesBetweenScenes(previousScene, scene);
+    const props = [], moves = [];
+    const holders = (...entries) => entries.filter(entry => entry.kind === "held")
+      .map(({ holderKey, holder }) => ({ holderKey, castId: holder.castId, name: holder.name }));
+    // The existing text projections iterate the same registered props in order.
+    // Apply their row filters to attach holder IDs without parsing display text.
+    for (const prop of registeredProps()) {
+      const after = propPlotState(scene, prop);
+      if (after.kind !== "absent") props.push({ text: summaries[props.length], holders: holders(after) });
+      if (!previousScene) continue;
+      const before = propPlotState(previousScene, prop);
+      if (propPlotStateChanged(before, after)) {
+        moves.push({ text: changes[moves.length], holders: holders(before, after) });
+      }
+    }
+    return { props, moves };
+  }
+
   function syncPropMoves() {
     if (!els.propMoves) return;
     const scenes = (state.project.scenes || []).filter((row) => row.kind === "scene");
@@ -20818,6 +21029,17 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       const info = scene && sceneOverviewById(scene.id);
       els.sceneNow.textContent = info ? `${tx("シーン")} ${info.number} ${sceneNavigationTitle(scene)}${info.cues.length ? " ｜ " + info.cues.map(q => q.label).join(" · ") : ""}` : "";
       els.sceneNow.title = els.sceneNow.textContent;
+      const badge = els.sceneCurrentPlan;
+      if (badge) {
+        const active = scene?.id === state.project.activeSceneId;
+        const plan = active && !guestSessionActive() && editionAllows("sceneAlternatives")
+          && scene.sceneAlternatives?.items.length > 1 ? sceneAlternatives?.current(scene) : null;
+        const name = plan ? sceneAlternatives.displayLabel(plan.label, lang, tx) : "";
+        const spoken = name ? tx("表示中の案：{name}").replace("{name}", () => name) : "";
+        badge.hidden = !name;
+        if (badge.firstElementChild.textContent !== name) badge.firstElementChild.textContent = name;
+        if (badge.lastElementChild.textContent !== spoken) badge.lastElementChild.textContent = spoken;
+      }
     }
   }
 
@@ -21285,6 +21507,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       if (handle.parentElement === ui.grid) {
         const host = colEls[key];
         const bounds = host.getBoundingClientRect();
+        if (key === "left") host.toggleAttribute("data-stage-narrow", bounds.width > 0 && bounds.width <= 320);
         const gridBounds = ui.grid.getBoundingClientRect();
         const hitWidth = parseFloat(getComputedStyle(handle).width) || 18;
         handle.hidden = panelBottomActive() || max <= 0 || host.hidden || !bounds.width;
@@ -21294,7 +21517,6 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         write(handle, "right", "auto");
       }
     });
-    syncToolbarWrap();
   }
 
   function initPanelWidths() {
@@ -21600,10 +21822,16 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     setPhoneButtonLang(phoneUi.sceneNext, "›", "次のシーンへ");
     phoneUi.sceneCurrent.setAttribute("aria-label", tx("全画面のシーン一覧を開く"));
     phoneUi.infoPanel.setAttribute("aria-label", tx("読み込んだシーンの情報"));
-    phoneUi.sceneNote.placeholder = tx("このシーンのメモ");
+    const viewOnlyNote = tx("スマホは閲覧専用です。見る・シーン送り・書き出しだけできます。編集はPC・Macで行ってください。");
+    const noNote = sx("メモはありません（表示のみ）", "No note (view only)");
+    phoneUi.titleViewOnly.textContent = sx("閲覧専用", "VIEW ONLY");
+    phoneUi.memoNote.textContent = viewOnlyNote;
+    phoneUi.sourceNote.textContent = viewOnlyNote + " " + sx("開いたファイルはこの端末に保存されません。次に開くときは、もう一度ファイルを選んでください。",
+      "Opened files are not saved on this device. Select the file again next time.");
+    phoneUi.sceneNote.placeholder = noNote;
     phoneUi.memoBar.setAttribute("aria-label", tx("シーンのメモ"));
     phoneUi.memoLabel.textContent = tx("メモ");
-    phoneUi.memoInput.placeholder = tx("このシーンのメモ");
+    phoneUi.memoInput.placeholder = noNote;
     phoneUi.memoInput.setAttribute("aria-label", tx("シーンのメモ"));
     phoneUi.sceneNote.setAttribute("aria-label", tx("シーンのメモ"));
     phoneUi.sourcePanel.setAttribute("aria-label", tx("開くショーを選ぶ"));
@@ -21723,8 +21951,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     phoneUi.projectName.textContent = state.project.title || tx("舞台スケッチ");
     phoneUi.infoProject.textContent = `${state.project.title || tx("舞台スケッチ")}  ${state.project.versionLabel || ""}`.trim();
     phoneUi.infoScene.textContent = sceneCurrentLabel(scene, index);
-    if (document.activeElement !== phoneUi.sceneNote) phoneUi.sceneNote.value = scene.note || "";
-    if (document.activeElement !== phoneUi.memoInput) phoneUi.memoInput.value = scene.note || "";
+    phoneUi.sceneNote.value = scene.note || "";
+    phoneUi.memoInput.value = scene.note || "";
     phoneUi.infoToggle.setAttribute("aria-pressed", String(phoneUi.infoOpen));
     phoneUi.load.setAttribute("aria-pressed", String(phoneUi.sourceOpen));
     phoneUi.settingsToggle.setAttribute("aria-pressed", String(phoneUi.settingsOpen));
@@ -21756,6 +21984,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
        読み込み専用の名前だと、書き出しに辿り着けない（2026-08-26 本人が実機で見つけた）。 */
     const load = makePhoneButton(tx("ショー"), tx("ショーを開く・書き出す"), "stage-phone-load");
     load.setAttribute("aria-pressed", "false");
+    load.setAttribute("data-contract-view", "");
     const projectName = document.createElement("strong");
     projectName.className = "stage-phone-project";
     const infoToggle = makePhoneButton(tx("情報"), tx("シーン情報を表示する"), "stage-phone-info-toggle");
@@ -21766,14 +21995,18 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const sceneBar = document.createElement("div");
     sceneBar.className = "stage-phone-scene-bar";
     const scenePrev = makePhoneButton("‹", tx("前のシーンへ"), "stage-phone-scene-prev");
+    scenePrev.setAttribute("data-contract-view", "");
     const sceneCurrent = document.createElement("button");
     sceneCurrent.type = "button";
     sceneCurrent.className = "stage-phone-scene-current";
+    sceneCurrent.setAttribute("data-contract-view", "");
     sceneCurrent.setAttribute("aria-live", "polite");
     sceneCurrent.setAttribute("aria-label", tx("全画面のシーン一覧を開く"));
     sceneCurrent.setAttribute("aria-haspopup", "dialog");
+    sceneCurrent.setAttribute("aria-controls", "stage-phone-scene-list");
     sceneCurrent.setAttribute("aria-expanded", "false");
     const sceneNext = makePhoneButton("›", tx("次のシーンへ"), "stage-phone-scene-next");
+    sceneNext.setAttribute("data-contract-view", "");
     sceneBar.append(scenePrev, sceneCurrent, sceneNext);
     toolbar.append(actions, sceneBar);
 
@@ -21788,8 +22021,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const infoScene = document.createElement("span");
     const sceneNote = document.createElement("textarea");
     sceneNote.rows = 2;
-    sceneNote.maxLength = 2000;
-    sceneNote.placeholder = tx("このシーンのメモ");
+    sceneNote.readOnly = true;
     sceneNote.setAttribute("aria-label", tx("シーンのメモ"));
     infoPanel.append(infoProject, infoScene, sceneNote);
 
@@ -21802,12 +22034,19 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const fileButton = makePhoneButton(tx("ショーのファイル"), tx("ショーのファイル（.stagesketch／.json）を開く"));
     const seamSampleButton = makePhoneButton(tx("継ぎ目の庭"), tx("継ぎ目の庭のサンプルを開く"));
     const sampleButton = makePhoneButton(tx("サンプルショー"), tx("サンプルショーを開く"));
-    /* 書き出しは読み込みの対。同じパネルに置く。
-       これが無いと、書いたメモを端末から取り出す手段が無くなる（P1-7）。 */
+    /* 書き出しは読み込みの対。同じパネルに置く。 */
     const exportButton = makePhoneButton(tx("プロジェクトを書き出す（音源入り）"), tx("プロジェクトを書き出す（音源入り）"));
+    exportButton.setAttribute("data-contract-view", "");
     const sourceClose = makePhoneButton(tx("閉じる"), tx("ショー選択を閉じる"));
-    sourcePanel.append(sourceTitle, fileButton, seamSampleButton, sampleButton,
-      exportButton, sourceClose);
+    sourceClose.setAttribute("data-contract-view", "");
+    const sourceNote = document.createElement("p");
+    sourceNote.className = "stage-phone-note";
+    sourcePanel.append(sourceTitle, sourceNote);
+    if (els.showsOpen && !browserPreview) {
+      els.showsOpen.classList.add("stage-phone-button");
+      sourcePanel.append(els.showsOpen);
+    }
+    sourcePanel.append(fileButton, seamSampleButton, sampleButton, exportButton, sourceClose);
 
     const settingsPanel = document.createElement("section");
     settingsPanel.className = "stage-phone-settings";
@@ -21916,6 +22155,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       titleBeta.textContent = tx(titleBetaJa);
       titleBar.append(titleBeta);
     }
+    const titleViewOnly = document.createElement("span");
+    titleViewOnly.className = "stage-phone-title-viewonly";
+    titleBar.append(titleViewOnly);
     /* ゲストとログイン者の目印もここへ移す。要素ごと動かすので id は変わらず、
        stage-session.js と whoami の hidden 切り替えはそのまま効く。 */
     const guestBadge = document.getElementById("stage-session-guest-badge");
@@ -21927,12 +22169,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     titleBar.append(settingsToggle);
     sceneCurrent.setAttribute("aria-controls", sceneList.id);
 
-    /* canvas-stack の3段目に置く、図の下のメモ欄（縦向きのみ）。本人指示 2026-08-26。
-       2026-08-28: 縦長画面で図の下に残る余白をメモ欄へ渡すため、図と同じ箱の内側へ移した。
-       ★中身は情報パネルと同じ sc().note（シーンのメモ）。別の入れ物を作らないこと——
-         スマホの中だけに残る書き置きにすると、書き出しても持ち帰れない（P1-7で問題にした形）。
-       ★情報パネルの欄と二枚あるので、片方を打っている間はもう片方を書き換えない
-         （打っている途中でカーソルが飛ぶ）。 */
+    /* 縦向きでは図の下にも、情報パネルと同じシーンのメモを表示する。 */
     const memoBar = document.createElement("section");
     memoBar.className = "stage-phone-memo";
     memoBar.setAttribute("aria-label", tx("シーンのメモ"));
@@ -21941,11 +22178,12 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     memoLabel.textContent = tx("メモ");
     const memoInput = document.createElement("textarea");
     memoInput.rows = 2;
-    memoInput.maxLength = 2000;
+    memoInput.readOnly = true;
     memoInput.className = "stage-phone-memo-input";
-    memoInput.placeholder = tx("このシーンのメモ");
     memoInput.setAttribute("aria-label", tx("シーンのメモ"));
-    memoBar.append(memoLabel, memoInput);
+    const memoNote = document.createElement("p");
+    memoNote.className = "stage-phone-note stage-phone-memo-note";
+    memoBar.append(memoLabel, memoInput, memoNote);
     els.canvasStack.append(memoBar);
 
     board.prepend(toolbar);
@@ -21956,7 +22194,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       board, toolbar, titleBar, titleName, titleBeta, titleBetaJa, settingsToggle,
       actions, load, projectName, infoToggle, viewToggle,
       scenePrev, sceneCurrent, sceneNext, infoPanel, infoProject, infoScene,
-      sceneNote, memoBar, memoLabel, memoInput,
+      sceneNote, memoBar, memoLabel, memoInput, memoNote, sourceNote, titleViewOnly,
       sourcePanel, sourceTitle, fileButton, seamSampleButton, sampleButton, sourceClose, fileInput,
       exportButton, settingsPanel, settingsTitle, langButtons, reachButton, settingsClose,
       sceneList, sceneListTitle, sceneListClose, sceneListScroll, sceneListRows,
@@ -22041,20 +22279,6 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       render();
       persistSoon();
     });
-    trackSceneNoteUndo(sceneNote, sc);
-    sceneNote.addEventListener("input", () => {
-      sc().note = sceneNote.value;
-      syncSceneDesc();
-      persistSoon();
-    });
-
-    trackSceneNoteUndo(memoInput, sc);
-    memoInput.addEventListener("input", () => {
-      sc().note = memoInput.value;
-      syncSceneDesc();
-      persistSoon();
-    });
-
     const orient = () => {
       applyCanvasSize();
       closeNoteEditor();
@@ -22086,8 +22310,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     { id: "show", icon: "▣", label: "ショー", panels: ["project", "venue", "study"] },
     /* 音楽はPC専用と決めたので、ここには載せない（2026-08-24 本人判断）。
        ★"music" を足し戻さないこと。足すなら方針の再判断から。 */
-    { id: "cast", icon: "●", label: "出演・装置", panels: ["cast", "sets", "props", "stage-set", "rigs"] },
+    { id: "cast", icon: "●", label: "出演・装置", panels: ["cast", "sets", "props", "stage-set"] },
     { id: "look", icon: "☀", label: "照明・背景", panels: ["light", "background"] },
+    { id: "special-effects", icon: "✧", label: SPECIAL_EFFECTS_PANEL_TITLE, panels: ["special-effects"] },
     { id: "scenes", icon: "◫", label: "シーン", panels: ["scenes"] },
     { id: "inspect", icon: "◎", label: "選んだもの", panels: ["inspector"] },
     /* 保存パネルはPC・iPadとも非表示。共有は机では独立したパネルだが、
@@ -22229,6 +22454,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     tabletUi.viewToggle.querySelector(".stage-tablet-rail-label").textContent = nextLabel;
     tabletUi.viewToggle.setAttribute("aria-label", `${nextLabel}切り替える`);
     tabletUi.groupButtons.forEach((button) => {
+      if (button.dataset.tabletGroup === "inspect") button.hidden = !selectedPiece();
       button.setAttribute("aria-pressed", String(
         !tabletUi.drawer.hidden && button.dataset.tabletGroup === tabletUi.groupId
       ));
@@ -22242,6 +22468,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (!group || !group.pages.length) return;
     tabletUi.pageIndex = clamp(tabletUi.pageIndex, 0, group.pages.length - 1);
     const page = group.pages[tabletUi.pageIndex];
+    if (group.id === "inspect" && !selectedPiece()) { closeTabletDrawer(); return; }
     tabletUi.drawerBody.replaceChildren(page.host);
     page.host.hidden = false;
     const body = page.host.querySelector(":scope > .stage-panel-body");
@@ -22249,7 +22476,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     page.host.querySelectorAll(".stage-tablet-panel-page").forEach((candidate) => {
       candidate.hidden = candidate !== page.content;
     });
-    tabletUi.drawerTitle.textContent = page.title;
+    tabletUi.drawerTitle.textContent = group.id === "special-effects" ? tx(page.title) : page.title;
     tabletUi.pageCount.textContent = `${tabletUi.pageIndex + 1} / ${group.pages.length}`;
     tabletUi.pagePrev.disabled = tabletUi.pageIndex <= 0;
     tabletUi.pageNext.disabled = tabletUi.pageIndex >= group.pages.length - 1;
@@ -22379,6 +22606,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 
     const groups = TABLET_MENU_GROUPS.map((definition) => {
       const pages = (definition.panels || []).flatMap((id) => prepareTabletPanelPages(id, store));
+      if (definition.id === "special-effects" && !pages.length) return null;
       if (definition.special === "display" && nameToggles.length) {
         pages.push(...prepareTabletSpecialPage("display", "表示", displayMenu, store));
       }
@@ -22388,7 +22616,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       button.addEventListener("click", () => openTabletGroup(definition.id));
       rail.append(button);
       return { ...definition, pages, button };
-    });
+    }).filter(Boolean);
 
     tabletUi = {
       grid, rail, drawer, drawerTitle, drawerBody, store,
@@ -22437,6 +22665,10 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     PANELS.forEach((id) => {
       const el = panelEl(id);
       if (!el || el.querySelector(".stage-panel-head")) return;
+      if (id === "special-effects") {
+        el.dataset.title = SPECIAL_EFFECTS_PANEL_TITLE;
+        el.setAttribute("aria-label", SPECIAL_EFFECTS_PANEL_TITLE);
+      }
       const { button: head, grip } = window.GAMMA_PANELS.head(document, {
         title: el.dataset.title || id,
         onToggle: (e) => {
@@ -22478,9 +22710,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     onDrag: value => { drag = value; },
     onFloating: (el, from, cancelled) => {
       const { left, top } = clampGammaFloatingPanelPosition(from.left, from.top, from.width, from.height);
-      el.style.position = "absolute";
       setGammaFloatingPanelViewportPosition(el, left, top);
-      el.style.width = `${from.width}px`;
       el.style.zIndex = "20";
       el.style.pointerEvents = "auto";
       if (!cancelled) el.dataset.gammaUserMoved = "true";
@@ -22597,7 +22827,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   }
 
   function syncToolbarWrap() {
-    const bar = document.querySelector(".stage-center-bar");
+    const bar = document.querySelector("#stage-control-row > .stage-center-bar");
     const tools = bar?.querySelector(".stage-center-group.is-tools");
     const display = bar?.querySelector(".stage-center-group.is-display");
     if (!tools || !display || tabletUi || phoneViewerActive) return;
@@ -22636,8 +22866,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const controlHost = colEls[effectivePanelLayoutMode() === "single" && panelSingleSide() === "right" ? "right" : "left"];
     if (controlBar && controlHost && controlHost.firstElementChild !== controlBar) {
       controlHost.prepend(controlBar);
+      controlBar.classList.remove("is-wrapped");
     }
-    syncToolbarWrap();
   }
 
   window.addEventListener("resize", () => {
@@ -22823,7 +23053,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       /* 2026-10-09（本人決定「前紗幕は舞台機構にする。出したり消したりしたい」）: 舞台機構パネル（panelStageSet）は
          引退の特別扱い（常に隠す）をやめ、他のパネルと同じく機能のON/OFFに従う（既定ON）。
          前紗幕を置いたあと、この一覧の ON/OFF でシーンごとに出し入れする入口になる。 */
-      el.hidden = f.retired || editionHidesPanel(f.panel) || (deskUi ? !featureOn(f.key) && !(f.panel === "inspector" && (selectedPiece() || pieceClipboard?.showId === state.project.id)) : false);
+      const hidden = f.retired || editionHidesPanel(f.panel) || (f.panel === "special-effects" && phoneViewerActive)
+        || (f.panel === "inspector" ? !selectedPiece() : deskUi && !featureOn(f.key));
+      if (el.hidden !== hidden) el.hidden = hidden;
     });
     scheduleFirstVisiblePanels();
   }
@@ -23134,6 +23366,18 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     glyph.innerHTML = KIND_ICONS[kind] || KIND_ICONS.object;
     button.append(glyph);
     button.addEventListener("click", onSelect);
+    button.addEventListener("keydown", event => {
+      if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+      const list = button.closest(".stage-cast-list");
+      if (!list) return;
+      const swatches = [...list.querySelectorAll("button.stage-kind-swatch:not(:disabled)")]
+        .filter(swatch => swatch.getClientRects().length);
+      const next = swatches[swatches.indexOf(button) + (event.key === "ArrowDown" ? 1 : -1)];
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+      next.click();
+    });
     return button;
   }
 
@@ -23381,7 +23625,6 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     /* ★絵とシーンの欄も描き直す。ここを忘れると、データには入っているのに
      * 舞台に出てこない（札は「舞台上」なのに姿がない、という食い違いになる）。 */
     renderScenes();
@@ -23396,7 +23639,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   function placeCastPiece(member, poseId = "stand") {
     const scene = sc();
     if (!canAddScenePieces(scene)) return null;
-    const count = scene.pieces.filter((p) => p.type === "performer").length;
+    const performers = scene.pieces.filter((p) => p.type === "performer");
+    const count = performers.length;
     // 正規化を通す。手で作ると、あとから足した持ち物（明かりの当て方など）が抜ける
     const piece = normalizePiece({
       id: nextId(), type: "performer", castId: member.id,
@@ -23405,6 +23649,44 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       size: 100, color: member.color || state.pieceColor, name: "",
       pose: poseById(poseId).id,
     }, 0);
+    const { width, depth } = venueSize();
+    const clearanceAt = (u, v) => {
+      let clearance = Infinity;
+      for (const other of performers) {
+        const dx = (u - other.u) * width, dz = (other.v - v) * depth;
+        const distance = Math.hypot(dx, dz);
+        const nx = distance ? dx / distance : 1, nz = distance ? dz / distance : 0;
+        const contact = performerBodyRadiusAlong(piece, nx, nz) + performerBodyRadiusAlong(other, nx, nz);
+        clearance = Math.min(clearance, distance - contact);
+      }
+      return clearance;
+    };
+    const originU = piece.u, originV = piece.v;
+    let bestClearance = clearanceAt(originU, originV);
+    if (bestClearance < 0) {
+      // Expand around the usual spawn point on a bounded, stage-sized grid.
+      const stepU = Math.max(0.2 / width, 0.01), stepV = Math.max(0.2 / depth, 0.01);
+      const limit = Math.ceil(Math.max(0.88 / stepU, 0.9 / stepV));
+      for (let ring = 1; ring <= limit && bestClearance < 0; ring++) {
+        let nearest = Infinity;
+        for (let y = -ring; y <= ring; y++) {
+          for (let x = -ring; x <= ring; x++) {
+            if (Math.max(Math.abs(x), Math.abs(y)) !== ring) continue;
+            const u = clamp(originU + x * stepU, 0.06, 0.94);
+            const v = clamp(originV + y * stepV, 0.05, 0.95);
+            const clearance = clearanceAt(u, v);
+            const distance = Math.hypot((u - originU) * width, (v - originV) * depth);
+            // If the stage is full, keep the point with the most room.
+            if (clearance >= 0 ? distance < nearest : clearance > bestClearance) {
+              piece.u = u;
+              piece.v = v;
+              bestClearance = clearance;
+              if (clearance >= 0) nearest = distance;
+            }
+          }
+        }
+      }
+    }
     scene.pieces.push(piece);
     selectedId = piece.id;
     return piece;
@@ -23441,7 +23723,6 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     renderLights();
     renderScenes();
     updateInspector();
@@ -23471,7 +23752,6 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     renderLights();
     renderScenes();
     updateInspector();
@@ -25106,7 +25386,12 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       // native request, reimport or new persisted licence/storage format.
       contractViewedRuntimes.set(state.project.id, captureNativeDocumentRuntime());
       const retained = contractViewedRuntimes.get(next.project.id);
-      if (retained) { restoreNativeDocumentRuntime(retained); announce(message); return true; }
+      if (retained) {
+        restoreNativeDocumentRuntime(retained);
+        announce(message);
+        announceLoadedCueIdWarning(state.project);
+        return true;
+      }
     }
     if (!contractView && !await prepareLoadedState(next, guard)) {
       if (!guard()) return stopped();
@@ -25132,7 +25417,6 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     syncInputs();
     applyLayout();
     updateInspector();
@@ -25145,6 +25429,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     window.GAMMA_WORKSPACE?.syncGate?.();
     persistSoon();
     announce(message);
+    announceLoadedCueIdWarning(state.project);
     await upgradeOpenedStandardRig();
     return true;
   }
@@ -25550,9 +25835,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const firefox = /Firefox|FxiOS/.test(navigator.userAgent);
     const installed = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
     const visitKey = "gamma:storage-band-last-open-v1:";
-    const foldKey = "gamma:storage-band-folded-v1";
     const seen = new Set();
     let persisted = false, requested = false, lastSavedAt = state.lastSavedAt;
+    let dismissedState = null;
     let modalDays = null, modalProject = null, returnFocus = null;
     const byId = suffix => document.getElementById("stage-storage-" + suffix);
     const modal = byId("return-modal"), backdrop = byId("return-backdrop");
@@ -25562,8 +25847,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       const ms = stamp ? Date.parse(stamp) : NaN;
       return Number.isFinite(ms) ? Math.max(0, Math.floor((Date.now() - ms) / DAY)) : null;
     };
-    // A reload starts a new visible reminder even though sessionStorage survives it.
-    try { sessionStorage.removeItem(foldKey); } catch (_) { /* optional UI memory */ }
+    try { sessionStorage.removeItem("gamma:storage-band-folded-v1"); } catch (_) { /* legacy UI key */ }
     function close() {
       if (modal.hidden) return;
       modal.hidden = backdrop.hidden = true;
@@ -25615,34 +25899,33 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       const days = age(state.lastExportAt);
       const stale = days === null || Date.now() - Date.parse(state.lastExportAt) > 7 * DAY;
       const protectedStorage = installed() && persisted;
-      band.hidden = false;
       band.classList.toggle("is-protected", protectedStorage);
       band.classList.toggle("is-stale", stale);
       band.dataset.persistence = String(persisted);
       band.dataset.state = protectedStorage ? "protected" : safari && !installed() ? "safari" : days === null ? "unexported" : stale ? "stale" : "normal";
+      if (dismissedState !== band.dataset.state || layoutLaneSaveUnconfirmed) dismissedState = null;
+      band.hidden = dismissedState !== null;
       const detailText = protectedStorage
         ? "この端末の保存は保護されています（インストール済み）。それでも控えは取ってください。"
         : safari && !installed()
-        ? "Safari は 7 日間このサイトを操作しないと保存データをすべて削除します。ホーム画面に追加するか、控えを書き出してください。普段は Mac 版をお使いください。"
+        ? "このサイトを操作しないまま Safari を使った日が7日分に達すると、Safari の中に保存したショーが消える場合があります。iPhoneのホーム画面に追加した Web アプリの保存には、この7日の制限はかかりません。控えを書き出してください。普段は Mac 版をお使いください。"
         : "ブラウザ版のショーはこの端末のブラウザの中だけに保存されます。ブラウザの設定や長い未使用で消えることがあります。普段は Mac 版をお使いください。";
       // D1（本人決定 2026-11-13）: 帯の 1 行目は主文（日本語 40 字以内）。長い説明は「詳しく」の小窓へ。
       const lead = protectedStorage
         ? "この端末の保存は保護されています。控えも取ってください"
         : safari && !installed()
-        ? "Safari は 7 日間使わないと、保存したショーを消します"
+        ? "Safariを使った7日間、このサイトを操作しないと保存が消える場合があります"
         : "このショーはこのブラウザの中だけに保存されています";
       byId("band-detail-text").textContent = tx(detailText);
       more.textContent = tx("詳しく");
       byId("band-lead").textContent = tx(lead);
       byId("band-backup").textContent = days === null ? tx("控え: まだ一度も書き出していません") : tx("控え: 最終 ○日前").replace("○", String(days));
-      // 2026-11-14 本人決定: 注意の表示にはすべて閉じる×。閉じても赤い細線（印）は残り、押すと開き直す。
       fold.textContent = "×";
       fold.setAttribute("aria-label", tx("この知らせを閉じる"));
-      if (band.classList.contains("is-folded")) markFolded();
       exportButton.textContent = tx("いま書き出す");
       const install = byId("band-install"), download = byId("band-download");
       install.hidden = !safari || installed();
-      install.textContent = install.title = tx("ホーム画面に追加の手順");
+      install.textContent = install.title = tx("iPhone・Macでアプリとして開く手順");
       download.textContent = download.title = tx("Mac 版を入手");
       // The authenticated Worker does not serve /download/. Keep its existing boundary.
       download.href = ["localhost", "127.0.0.1"].includes(location.hostname) || location.hostname.endsWith("github.io")
@@ -25651,8 +25934,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       const installHref = "./manual-gamma/?lang=" + manualLang + "#browser-storage";
       install.href = window.GAMMA_MANUAL_SCOPE?.withEdition?.(installHref) ?? installHref;
       if (layoutLaneSaveUnconfirmed) {
-        band.classList.remove("is-folded", "is-protected");
-        band.removeAttribute("aria-label"); band.removeAttribute("tabindex"); band.setAttribute("role", "status");
+        band.classList.remove("is-protected");
         byId("band-lead").textContent = tx("この端末へ保存できませんでした。ファイルへ書き出して残してください。");
         byId("band-backup").textContent = "";
         byId("band-detail-text").textContent = tx("この端末へ保存できませんでした。ファイルへ書き出して残してください。");
@@ -25661,28 +25943,13 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         byId("return-lead").textContent = tx("このショーは ○日間開かれていません。ブラウザ内の保存は消えることがあります。いま控えを書き出しておくと安全です。").replace("○", String(modalDays));
       }
     }
-    // 閉じた後の印: 畳んだ赤い細線そのものを押せるようにする（畳む＝表示だけ。保存・作品データには触れない）。
-    function markFolded() {
-      band.setAttribute("role", "button"); band.tabIndex = 0;
-      band.setAttribute("aria-label", tx("保存の注意をもう一度開く"));
-    }
-    function unfold() {
-      band.classList.remove("is-folded");
-      band.removeAttribute("aria-label"); band.removeAttribute("tabindex"); band.setAttribute("role", "status");
-      try { sessionStorage.removeItem(foldKey); } catch (_) { /* optional */ }
-      window.dispatchEvent(new Event("resize"));
-    }
+    // 2026-11-24 本人決定: ×で細線も消す。種類が変わったときや次の起動で再表示する。
     fold.addEventListener("click", () => {
-      band.classList.add("is-folded");
-      markFolded();
-      try { sessionStorage.setItem(foldKey, "1"); } catch (_) { /* optional */ }
+      dismissedState = band.dataset.state;
+      setDetail(false);
+      band.hidden = true;
       document.querySelector(".stage-sketch-head button")?.focus({ preventScroll:true });
       window.dispatchEvent(new Event("resize"));
-    });
-    band.addEventListener("click", event => { if (band.classList.contains("is-folded") && event.target === band) unfold(); });
-    band.addEventListener("keydown", event => {
-      if (!band.classList.contains("is-folded") || event.target !== band || !["Enter", " "].includes(event.key)) return;
-      event.preventDefault(); unfold();
     });
     exportButton.addEventListener("click", () => els.exportJson?.click());
     // 「詳しく」の小窓: 押す・Esc・外側を押すで閉じ、Esc のときはフォーカスを「詳しく」へ戻す。
@@ -25717,7 +25984,12 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     update();
     void refreshPersistence(!firefox);
     // C（悪化したら出し直す）: 新しく保存に失敗したときは、閉じてあっても帯を開き直す。
-    return { update, reopen: () => { if (!band.hidden && band.classList.contains("is-folded")) unfold(); } };
+    return { update, reopen() {
+      if (dismissedState === null) return;
+      dismissedState = null;
+      update();
+      if (!band.hidden) window.dispatchEvent(new Event("resize"));
+    } };
   }
 
   function createBackupNotice() {
@@ -25797,11 +26069,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (els.live.firstChild) els.live.replaceChildren();
   }
 
-  function syncShowTimecode(detail) {
-    if (els.showElapsed) els.showElapsed.textContent = typeof detail?.timecodeText === "string" ? detail.timecodeText : "—";
-  }
   window.addEventListener("stage-timeline-position-change", (event) => {
-    syncShowTimecode(event && event.detail);
     const next = event?.detail?.transition || null;
     const changed = Boolean(next) !== Boolean(timelineTransitionPhase);
     timelineTransitionPhase = next;
@@ -25809,6 +26077,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   });
 
   let projectSettingsReturnFocus = null;
+  let updateProjectTitleLimit = () => {};
 
   function openBackgroundPanel() {
     const panel = panelEl("background");
@@ -25832,7 +26101,10 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (window.GAMMA_UI.layers.isOpen(els.projectSettingsModal)) return;
     if (!els.projectSettingsModal) return;
     projectSettingsReturnFocus = document.activeElement;
-    if (els.projectTitle) els.projectTitle.value = state.project.title;
+    if (els.projectTitle) {
+      els.projectTitle.value = state.project.title;
+      updateProjectTitleLimit();
+    }
     if (els.versionLabel) els.versionLabel.value = state.project.versionLabel;
     els.projectSettingsModal.hidden = false;
     if (els.projectSettingsBackdrop) els.projectSettingsBackdrop.hidden = false;
@@ -25849,8 +26121,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     }
   }
 
-  function openShows() {
-    if (typeof nativeProject !== "undefined" && nativeProject) { nativeProject.request("requestOpen"); return; }
+  function openShows(useWebList = false) {
+    if (typeof nativeProject !== "undefined" && nativeProject && useWebList !== true) { nativeProject.request("requestOpen"); return; }
     if (!els.showsModal) return;
     renderShows();
     const saveError = document.getElementById("stage-show-save-error");
@@ -25863,7 +26135,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     importPackage: read => importProjectPackage(read, {librarySample:true}), closeShows,
     isNative: () => Boolean(nativeProject), version:GAMMA_APP_VERSION.replace(/^v/, ""),
   });
-  document.getElementById("stage-shows-samples-open")?.addEventListener("click", () => window.STAGE_PROJECT_LIBRARY?.open("samples"));
+  document.getElementById("stage-shows-samples-open")?.addEventListener("click", () => {
+    window.STAGE_PROJECT_LIBRARY?.open("samples", { returnFocus: els.showsOpen });
+  });
   document.getElementById("stage-project-samples-open")?.addEventListener("click", (event) => {
     // Safariのタップでも既存ライブラリが戻す焦点をこの入口にそろえる。
     event.currentTarget.focus({ preventScroll: true });
@@ -26337,9 +26611,6 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
    * 劇場に組み込まれているもの。だから足す場所も劇場設定モードの舞台機構パネル
    * （`[data-panel="machinery"]`）ひとつに寄せる。
    * R-2（同）: 「組んだセット」(model) も、ここから新規に足せないようにする。
-   *   本人が求めているのは「組んだ配置に名前をつけて登録し、あとで呼び出す」仕組みで、
-   *   それは別パネル（`[data-panel="rigs"]`＝セット登録）に既にある。
-   *   一覧に「組んだセット」という種類が並んでいるのが紛らわしい、というのが元の指摘。
    * ★どちらも **kind の定義自体は消さない**。消すと既存ショーの駒が未知の型として
    *   演者に落ちる（`PIECE_TYPES` 付近の警告コメント参照）。閉じるのは追加の入口だけ。 */
   const ROSTER_MACHINERY_KINDS = new Set(["seri", "revolve", "deck", "curtain", "pool"]);
@@ -27013,14 +27284,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     button.addEventListener("click", () => addFrontScrim());
   });
 
-  /* ---------- セット登録（画面の名前。コード上は rig） ----------
-     舞台装置の並びに名前をつけて残し、別のシーンで呼び出す。
-     残すのは演者以外。演者はシーンごとに出入りするものなので、装置と一緒に
-     持ち回すと「前のシーンの人がそのまま立っている」ことになる。 */
-
-  const isRigPiece = (piece) => piece.type !== "performer";
-
-  // 型に入れる／型から出すときの写し。id は必ず作り直す（同じシーンに二重で置けるように）
+  // 新しい駒として複製し、元の駒との支持・保持関係は引き継がない。
   function copyPiece(piece) {
     const clone = JSON.parse(JSON.stringify(piece));
     clone.id = nextId();
@@ -27029,152 +27293,6 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     clone.heldBy = null;
     if (clone.type === "performer") { clone.mountOn = null; delete clone.mountWith; }
     return clone;
-  }
-
-  function renderRigs() { return preserveStagePanelScroll(renderRigsContent); }
-  function renderRigsContent() {
-    if (!els.rigList) return;
-    const rigs = state.project.rigs || [];
-    els.rigList.innerHTML = "";
-    if (!rigs.length) {
-      const empty = document.createElement("p");
-      empty.className = "stage-cast-empty";
-      /* 小道具を登録しに来て、この欄で迷った実例がある（2026-08-20）。
-         ここは「組んだ立体」を残す欄で、一つずつの登録は「演者・舞台セット」の仕事。
-         その分かれ道を、空のときだけ一行で示す。 */
-      empty.textContent = tx("まだ残していません。並べ終えたら名前をつけて残してください。小道具や家具を一つずつ登録するのは、大道具・小道具の欄からです。");
-      els.rigList.append(empty);
-      return;
-    }
-    rigs.forEach((rig) => {
-      const row = document.createElement("div");
-      row.className = "stage-set-row";
-
-      const head = document.createElement("div");
-      head.className = "stage-set-head stage-rig-head";
-      const name = document.createElement("input");
-      name.type = "text";
-      name.className = "stage-cast-name-input";
-      name.value = rig.name;
-      name.maxLength = 24;
-      name.autocomplete = "off";
-      name.setAttribute("data-1p-ignore", "true");
-      name.setAttribute("aria-label", tx("大道具の並びの名前"));
-      name.addEventListener("input", () => {
-        rig.name = name.value.slice(0, 24);
-        persistSoon();
-      });
-      head.append(name);
-
-      const foot = document.createElement("div");
-      foot.className = "stage-set-foot stage-rig-foot";
-      const count = document.createElement("span");
-      count.className = "stage-set-dims";
-      count.textContent = `${rig.pieces.length}点`;
-
-      const swap = document.createElement("button");
-      swap.type = "button";
-      swap.className = "stage-cast-status is-off";
-      swap.textContent = "置き換え";
-      swap.title = tx("いまのシーンの装置を、この型にそっくり入れ替えます");
-      swap.addEventListener("click", () => applyRig(rig.id, "replace"));
-
-      const plus = document.createElement("button");
-      plus.type = "button";
-      plus.className = "stage-cast-status is-off";
-      plus.textContent = "足す";
-      plus.title = tx("いまのシーンへ、この型の装置を足します");
-      plus.addEventListener("click", () => applyRig(rig.id, "add"));
-
-      const update = document.createElement("button");
-      update.type = "button";
-      update.className = "stage-cast-profile";
-      update.textContent = "↺";
-      update.title = tx("いまの並びで、この型を上書きします");
-      update.setAttribute("aria-label", tx("{name}をいまの並びで上書き").replace("{name}", () => rig.name));
-      update.addEventListener("click", () => overwriteRig(rig.id));
-
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "stage-cast-remove";
-      remove.innerHTML = squareGlyphSvg("close");
-      remove.setAttribute("aria-label", tx("{name}を消す").replace("{name}", () => rig.name));
-      remove.addEventListener("click", () => removeRig(rig.id));
-
-      foot.append(count, swap, plus, update, remove);
-      row.append(head, foot);
-      els.rigList.append(row);
-    });
-  }
-
-  function currentRigPieces() {
-    return sc().pieces.filter(isRigPiece);
-  }
-
-  function saveRig() {
-    if (!editionAllows("formations")) return;
-    const raw = (els.rigName && els.rigName.value || "").trim();
-    if (!raw) {
-      announce("名前を入れてから残してください。");
-      if (els.rigName) els.rigName.focus();
-      return;
-    }
-    const pieces = currentRigPieces();
-    if (!pieces.length) {
-      announce("舞台に装置がありません。");
-      return;
-    }
-    if (!hasCapacity(state.project.rigs, "rigs", 1, "大道具の並びを保存")
-      || !hasCapacity(pieces, "piecesPerRig", 0, "保存した大道具の駒")) return;
-    checkpoint();
-    state.project.rigs.push({ id: rid("rig"), name: raw.slice(0, 24), pieces: pieces.map(copyPiece) });
-    if (els.rigName) els.rigName.value = "";
-    renderRigs();
-    persistSoon();
-    announce(`${raw}として${pieces.length}点を残しました。`);
-  }
-
-  async function overwriteRig(rigId) {
-    if (!editionAllows("formations")) return;
-    const rig = (state.project.rigs || []).find((r) => r.id === rigId);
-    if (!rig) return;
-    const pieces = currentRigPieces();
-    if (!await surfaceProjectConfirm(`「${rig.name}」を、いまの並び（${pieces.length}点）で上書きしますか。`)) return;
-    checkpoint();
-    rig.pieces = pieces.map(copyPiece);
-    renderRigs();
-    persistSoon();
-    announce(`${rig.name}を上書きしました。`);
-  }
-
-  function applyRig(rigId, mode) {
-    if (!editionAllows("formations")) return;
-    const rig = (state.project.rigs || []).find((r) => r.id === rigId);
-    if (!rig) return;
-    const scene = sc();
-    const kept = mode === "replace" ? scene.pieces.filter((piece) => !isRigPiece(piece)) : scene.pieces;
-    if (!canAddScenePieces({ pieces: kept }, rig.pieces.length)) return;
-    checkpoint();
-    if (mode === "replace") scene.pieces = kept;
-    rig.pieces.forEach((piece) => scene.pieces.push(copyPiece(piece)));
-    selectedId = null;
-    renderScenes();
-    updateInspector();
-    render();
-    persistSoon();
-    announce(`${rig.name}の${rig.pieces.length}点を${mode === "replace" ? "置き換えました" : "足しました"}。`);
-  }
-
-  async function removeRig(rigId) {
-    if (!editionAllows("formations")) return;
-    const rig = (state.project.rigs || []).find((r) => r.id === rigId);
-    if (!rig) return;
-    if (!await surfaceProjectConfirm(`「${rig.name}」を消します。置いてある装置はそのままです。`)) return;
-    checkpoint();
-    state.project.rigs = state.project.rigs.filter((r) => r.id !== rigId);
-    renderRigs();
-    persistSoon();
-    announce(`${rig.name}を消しました。`);
   }
 
   /* ---------- 舞台セットの寸法（モーダル） ---------- */
@@ -27618,6 +27736,23 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     document.body.classList.remove("is-setinfo-preview-dragging");
   }
 
+  function syncDisabledHint(control, reason, anchor = control) {
+    const id = `${control.id}-hint`;
+    let hint = document.getElementById(id);
+    if (!hint && reason) {
+      hint = document.createElement("p");
+      hint.id = id;
+      hint.className = "stage-tip-hint";
+      hint.setAttribute("data-no-i18n", "");
+      anchor.after(hint);
+      control.setAttribute("aria-describedby", id);
+    }
+    if (hint) {
+      hint.hidden = !reason;
+      if (hint.textContent !== reason) hint.textContent = reason;
+    }
+  }
+
   function openSetInfo(setId) {
     if (window.GAMMA_UI.layers.isOpen(els.setInfo)) return;
     const item = (state.project.sets || []).find((t) => t.id === setId);
@@ -27649,7 +27784,9 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       if (els.setInfoFlown) {
         // 吊物にしかならない道具は、床置きへ戻せない
         els.setInfoFlown.disabled = onlyFlown;
-        els.setInfoFlownRow.title = onlyFlown ? "この道具は吊物にしかなりません" : "";
+        const reason = onlyFlown ? tx("この道具は吊物にしかなりません") : "";
+        syncDisabledHint(els.setInfoFlown, canFly ? reason : "", els.setInfoFlownRow);
+        els.setInfoFlownRow.title = reason;
       }
       if (els.setInfoFlownNote) els.setInfoFlownNote.hidden = !canFly || !item.flown;
       if (els.setInfoFlown) els.setInfoFlown.checked = Boolean(item.flown);
@@ -27754,7 +27891,6 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     render();
     persistSoon();
   }
@@ -28097,6 +28233,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
        ・行の並びが変わる操作（追加・削除・並べ替え・折り畳み）では、並びの照合で不一致になり従来の全再構築へ落ちる。 */
   function renderScenes(options) {
     syncSceneLocation();
+    window.dispatchEvent(new Event("stage-pair-source-change"));
     const p = state.project;
     const activeChange = options && options.activeChange ? options.activeChange : null;
     if (els.sceneList) {
@@ -28136,10 +28273,10 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
         const writeValue = (seconds) => {
           const owner = currentOwner();
           if (!owner || owner.rehearsal?.[key] === seconds) return;
-          if (!edit) edit = { before: snapshot(), start: owner.rehearsal?.[key] };
+          if (!edit) edit = { ...beginCueTimingEdit(), start: owner.rehearsal?.[key] };
           if (!owner.rehearsal) owner.rehearsal = normalizeSceneRehearsal(null);
           owner.rehearsal[key] = seconds;
-          persistSoon();
+          persistSoon({ deferTimecodeAnchors: true });
         };
         input.addEventListener("input", () => {
           writeValue(rehearsalSeconds(input.value));
@@ -28169,7 +28306,11 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
             writeValue(key === "holdDurationSeconds" ? DEFAULT_SCENE_HOLD_SECONDS : DEFAULT_SCENE_TRAVEL_SECONDS);
           }
           if (!edit) return;
-          if (edit && owner.rehearsal?.[key] !== edit.start) checkpointFrom(edit.before);
+          if (owner.rehearsal?.[key] !== edit.start) {
+            finishCueTimingEdit(edit, [owner.id], { record: true });
+            const fallback = key === "holdDurationSeconds" ? DEFAULT_SCENE_HOLD_SECONDS : DEFAULT_SCENE_TRAVEL_SECONDS;
+            persistSoon({ preserveTimecodeCuePositions: owner.rehearsal[key] < (edit.start ?? fallback) });
+          }
           edit = null;
           renderScenes();
           renderSceneGrid();
@@ -28230,6 +28371,40 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
           );
           movement.className = "stage-scene-transition-movement";
           controls.append(movement);
+
+          if (featureOn("performerTransitionMotion")) {
+            const label = document.createElement("label");
+            label.className = "stage-scene-transition-performer-timing";
+            const select = document.createElement("select");
+            select.className = "stage-text-input";
+            select.append(
+              new Option(tx("出発も到着も同時（既定）"), "together"),
+              new Option(tx("同じ速さで、同時に出発"), "same-speed-start"),
+              new Option(tx("同じ速さで、同時に到着"), "same-speed-arrive"),
+            );
+            select.value = performerTransitionTiming(fromScene, toScene.id);
+            const readOnly = () => contractReadOnly() || STUDY_READ_ONLY || nativeProject?.readOnly || guestSessionActive();
+            select.disabled = Boolean(readOnly());
+            select.addEventListener("change", () => {
+              if (state.project !== p || readOnly()) return;
+              const owner = p.scenes.find(row => row.id === fromScene.id);
+              if (!owner || nextSceneOf(owner)?.id !== toScene.id) return;
+              const timing = select.value;
+              if (timing === performerTransitionTiming(owner, toScene.id)) return;
+              const edit = beginCueTimingEdit();
+              if (timing === "together") delete owner.transitionToNext;
+              else if (owner.transitionToNext?.toSceneId === toScene.id) owner.transitionToNext.timing = timing;
+              else owner.transitionToNext = { toSceneId: toScene.id, timing };
+              finishCueTimingEdit(edit, [owner.id], { record: true, review: false });
+              if (sceneAnim?.timelineControlled && sceneAnim.fromSceneId === owner.id && sceneAnim.toSceneId === toScene.id) {
+                stopSceneAnim();
+              }
+              persistSoon({ deferTimecodeAnchors: true });
+              window.dispatchEvent(new CustomEvent("stage-timeline-structure-change"));
+            });
+            label.append(document.createTextNode(tx("演者の動き方")), select);
+            controls.append(label);
+          }
         }
 
         const noteLabel = document.createElement("label");
@@ -28593,6 +28768,12 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
           if (timing.childElementCount) nextRow.append(timing);
           nextRow.append(apply, remove);
           body.append(note, nextRow);
+          if (timing.childElementCount) {
+            const review = document.createElement("div");
+            review.dataset.cueTimingScene = scene.id;
+            renderCueTimingReview(review, [scene.id]);
+            nextRow.after(review);
+          }
           row.append(body);
           /* 行をDOMへ置き、幅と折り返しが確定した後に全文の高さを測る。
              次のフレームでもう一度測り、フォント適用直後の高さ差も拾う。 */
@@ -28663,13 +28844,16 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       els.planDeriveRoute.disabled = !next
         || (!movedPairs(current, next).length && !exitPieces(current, next).length);
     }
-    if (els.projectTitle && document.activeElement !== els.projectTitle) els.projectTitle.value = p.title;
+    if (els.projectTitle && document.activeElement !== els.projectTitle && els.projectTitle.value !== p.title) {
+      els.projectTitle.value = p.title;
+      updateProjectTitleLimit();
+    }
     if (els.versionLabel && document.activeElement !== els.versionLabel) els.versionLabel.value = p.versionLabel;
     syncProjectSummary();
     if (els.versionNote) {
       const bundled = Object.prototype.hasOwnProperty.call(BUNDLED_VERSION_NOTE_REASONS, p.id);
-      els.versionNote.hidden = bundled;
-      els.versionNote.textContent = bundled ? "" : p.parentVersionId
+      els.versionNote.hidden = bundled || (!p.parentVersionId && p.versionLabel !== "v1");
+      els.versionNote.textContent = els.versionNote.hidden ? "" : p.parentVersionId
         ? (sx(`${p.branchReason || "別バージョンとして複製"}（元の版から派生）`, `${p.branchReason || "Duplicated as another version"} (derived from an earlier version)`))
         : (tx("このショーの最初の版です。"));
     }
@@ -31734,25 +31918,27 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     return liveSpins;
   }
 
-  function beginSceneAnim(fromScene, liveSpinsIn, durationMs = null, timelineProgress = null) {
-    stopSceneAnim();
-    const liveSpins = liveSpinsIn && liveSpinsIn.size ? liveSpinsIn : captureLiveSpins();
-    pauseSpinRun();
-    if (!sceneAnimationEnabled() || !fromScene) return false;
-    const rows = state.project.scenes.filter((row) => row.kind === "scene");
-    const wasAt = rows.findIndex((row) => row.id === fromScene.id);
-    const nowAt = rows.findIndex((row) => row.id === state.project.activeSceneId);
-    if (wasAt < 0 || nowAt <= wasAt) return false;
-    const timingScene = rows[Math.min(wasAt, nowAt)];
-    const blackoutScene = rows[Math.max(wasAt, nowAt)];
+  function performerTransitionTiming(fromScene, toSceneId) {
+    const setting = fromScene.transitionToNext;
+    if (toSceneId && setting?.toSceneId === toSceneId
+        && (setting.timing === "same-speed-start" || setting.timing === "same-speed-arrive")) {
+      return setting.timing;
+    }
+    return "together";
+  }
+
+  function collectSceneTransitionMovers(fromScene, targetScene, previousScene, project, liveSpins, { pathsOnly = false } = {}) {
+    const displayPiece = pathsOnly ? piece => piece : displayedPiece;
     const originalFromScene = fromScene;
-    fromScene = { ...fromScene, pieces: (fromScene.pieces || []).map(displayedPiece) };
-    const targetPieces = sc().pieces.map(displayedPiece);
+    fromScene = { ...fromScene, pieces: (fromScene.pieces || []).map(displayPiece) };
+    const targetPieces = targetScene.pieces.map(displayPiece);
     const pieces = [];
     const performerTransitionMotion = featureOn("performerTransitionMotion");
-    sc().pieces.forEach((originalPiece) => {
-      const piece = displayedPiece(originalPiece);
-      if (piece.type === "performer" && !performerTransitionMotion) return;
+    const assistMotion = (piece, from, to) => performerTransitionMotion && !targetScene.blackout
+      && piece.type === "performer" && !isLocked(piece) && window.GAMMA_ASSIST_PAIR?.motionFor(targetScene, fromScene.id, piece.castId, from, to);
+    targetScene.pieces.forEach((originalPiece) => {
+      const piece = displayPiece(originalPiece);
+      if (piece.type === "performer" ? !performerTransitionMotion : pathsOnly) return;
       const twin = twinOf(piece, fromScene.pieces || []);
       if (!twin) return;
       const originalTwin = twinOf(originalPiece, originalFromScene.pieces || []);
@@ -31782,14 +31968,17 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       /* 動線があれば、その二次曲線をたどる。行き先が動線の終点と違っていても、
        * 曲がり方だけ借りて向かう（曲線の形は残しつつ、着地は次のシーンの場所）。 */
       const route = twin.route;
+      const motion = assistMotion(piece, twin, piece);
       pieces.push({
         piece: originalPiece,
+        sourcePiece: originalTwin,
         stationary: piece.type === "performer" && sameSpot,
-        startPoseShape: piece.type === "performer" ? samplePerformancePose(twin, fromScene.pieces, true) : null,
-        endPoseShape: piece.type === "performer" ? samplePerformancePose(piece, targetPieces, true) : null,
+        startPoseShape: !pathsOnly && piece.type === "performer" ? samplePerformancePose(twin, fromScene.pieces, true) : null,
+        endPoseShape: !pathsOnly && piece.type === "performer" ? samplePerformancePose(piece, targetPieces, true) : null,
         fromFacing: finite(twin.facing, 0),
         from: { u: twin.u, v: twin.v },
-        ctrl: route ? { u: route.bu, v: route.bv } : null,
+        ctrl: motion?.control || (route ? { u: route.bu, v: route.bv } : null),
+        delay: motion?.delay,
         to: { u: piece.u, v: piece.v },
         mechFrom: mechKeys.length ? mechFrom : null,
         mechTo: mechKeys.length ? mechTo : null,
@@ -31812,19 +32001,23 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
      * 描くためだけの写しをこしらえ、舞台裏の立ち位置（backstageGhosts と
      * 同じ場所）まで動かす。着いた所には薄い「舞台裏」の駒が待っている。 */
     const exits = [];
-    const ghosts = backstageGhosts();
-    (performerTransitionMotion ? (fromScene.pieces || []) : []).forEach((old) => {
+    const ghosts = originalFromScene === previousScene ? backstageGhostsFor(targetScene, project)
+      : backstageGhostsFor(targetScene, {...project, scenes: project.scenes.map(row => row.id === originalFromScene.id ? originalFromScene : row)});
+    (performerTransitionMotion ? fromScene.pieces : []).forEach((old, index) => {
       if (old.type !== "performer" || !old.castId) return;   // 登録の無い駒の消滅は「削除」なので歩かせない
       if (!onStageArea(old.u, old.v)) return;
-      if (twinOf(old, sc().pieces)) return;
+      if (twinOf(old, targetScene.pieces)) return;
       const g = ghosts.find((x) => x.member.id === old.castId);
       const dest = g ? { u: g.u, v: g.v } : wingDest(old);
-      const walker = normalizePiece(Object.assign({}, old, { id: `exit-${old.id}` }), 0);
+      const walker = pathsOnly ? originalFromScene.pieces[index] : normalizePiece(Object.assign({}, old, { id: `exit-${old.id}` }), 0);
+      const motion = assistMotion(old, old, dest);
       exits.push({
         piece: walker,
+        sourcePiece: originalFromScene.pieces[index],
         from: { u: old.u, v: old.v },
         // 袖へのはけ動線が引いてあれば、その曲がり方を借りる
-        ctrl: old.route ? { u: old.route.bu, v: old.route.bv } : null,
+        ctrl: motion?.control || (old.route ? { u: old.route.bu, v: old.route.bv } : null),
+        delay: motion?.delay,
         to: dest,
         startBase: finite(old.base, 0),
         exit: true,   // 写しの駒は床（袖）で終わる。高さの計算に本体の base を使わない
@@ -31835,26 +32028,30 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
        前のシーンでの舞台裏の立ち位置（袖）から歩いて入る。
        はけと対になる動き。駒はこのシーンに実在するので、写しではなく本物を動かす。
        正面図では枠の外から入ってくる間、onStageArea の決まりで自然に現れる。 */
-    const ghostsBefore = backstageGhostsFor(fromScene);
-    (performerTransitionMotion ? sc().pieces : []).forEach((piece) => {
+    const ghostsBefore = targetScene.rehearsal?.assistIncomingMotion?.fromSceneId === fromScene.id
+      ? backstageGhostsFor(previousScene, project) : backstageGhostsFor(fromScene, project);
+    (performerTransitionMotion ? targetScene.pieces : []).forEach((piece) => {
       if (piece.type !== "performer" || !piece.castId) return;
       if (!onStageArea(piece.u, piece.v)) return;
       if (twinOf(piece, fromScene.pieces || [])) return;
       const g = ghostsBefore.find((x) => x.member.id === piece.castId);
       if (!g) return;   // 前のシーンに登録ごと無い＝その場に出現。歩かせようがない
+      const motion = assistMotion(piece, g, piece);
       pieces.push({
         piece,
         from: { u: g.u, v: g.v },
-        ctrl: null,
+        ctrl: motion?.control || null,
+        delay: motion?.delay,
         to: { u: piece.u, v: piece.v },
         beam: null,
         startBase: 0,   // 袖は床
         fromPose: "walk",   // 入りは歩いて入る
       });
     });
+    if (pathsOnly) return { pieces, exits };
     /* 明かりの点き消え。新しく点く明かりは0からフェードイン、
        消える明かりは写しをこしらえてフェードアウト（本人指定の「照明フェード」）。 */
-    sc().pieces.forEach((piece) => {
+    targetScene.pieces.forEach((piece) => {
       if (piece.type !== "light") return;
       if (twinOf(piece, fromScene.pieces || [])) return;
       pieces.push({ piece, from: { u: piece.u, v: piece.v }, ctrl: null,
@@ -31862,25 +32059,101 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     });
     (fromScene.pieces || []).forEach((old_) => {
       if (old_.type !== "light") return;
-      if (twinOf(old_, sc().pieces)) return;
+      if (twinOf(old_, targetScene.pieces)) return;
       const ghost = normalizePiece(Object.assign({}, old_, { id: `lightout-${old_.id}` }), 0);
       exits.push({ piece: ghost, from: { u: old_.u, v: old_.v }, ctrl: null,
         to: { u: old_.u, v: old_.v }, exit: true,
         glowFrom: finite(old_.glow, 1), glowTo: 0 });
     });
+    return { pieces, exits };
+  }
+
+  function planPerformerTransitionPaths(movers, size, heights) {
+    const motion = window.STAGE_PERFORMER_MOTION;
+    const paths = new Map();
+    let longest = 0;
+    if (!motion?.buildRoutePath) return { paths, longest };
+    for (const entry of movers) {
+      if (entry.piece.type !== "performer" || entry.stationary
+          || heights.get(entry.sourcePiece) > 0.05
+          || (!entry.exit && heights.get(entry.piece) > 0.05)) continue;
+      const path = motion.buildRoutePath(entry, size);
+      if (path.length > 0) {
+        paths.set(entry, path);
+        longest = Math.max(longest, path.length);
+      }
+    }
+    return { paths, longest };
+  }
+
+  // Resolve the endpoint heights solely for deciding who uses a travel window.
+  // Animation still reads the live display projection for legacy height interpolation.
+  function transitionEndpointHeights(fromScene, toScene, size) {
+    const heights = new Map();
+    for (const scene of [fromScene, toScene]) {
+      const originals = scene.pieces || [];
+      const pieces = projectIoClone(originals);
+      refreshBases(size, pieces);
+      originals.forEach((piece, index) => {
+        if (piece.type === "performer") heights.set(piece, pieces[index].base);
+      });
+    }
+    return heights;
+  }
+
+  function performerTransitionPaths(project, fromScene, toScene, seconds) {
+    if (!featureOn("performerTransitionMotion") || (featureOn("blackout") && toScene.blackout)
+        || performerTransitionTiming(fromScene, toScene.id) === "together") return null;
+    const rows = project.scenes.filter(row => row.kind === "scene");
+    if (rows[rows.indexOf(fromScene) + 1] !== toScene) return null;
+    const size = venueSize();
+    const { pieces, exits } = collectSceneTransitionMovers(fromScene, toScene, fromScene, project, new Map(), { pathsOnly: true });
+    const { paths, longest } = planPerformerTransitionPaths(pieces.concat(exits), size,
+      transitionEndpointHeights(fromScene, toScene, size));
+    return { seconds: rehearsalSeconds(seconds), longest, lengths: new Map([...paths].map(([entry, path]) => [entry.piece, path.length])) };
+  }
+
+  function beginSceneAnim(fromScene, liveSpinsIn, durationMs = null, timelineProgress = null) {
+    stopSceneAnim();
+    const liveSpins = liveSpinsIn && liveSpinsIn.size ? liveSpinsIn : captureLiveSpins();
+    pauseSpinRun();
+    if (!sceneAnimationEnabled() || !fromScene) return false;
+    const rows = state.project.scenes.filter((row) => row.kind === "scene");
+    const wasAt = rows.findIndex((row) => row.id === fromScene.id);
+    const nowAt = rows.findIndex((row) => row.id === state.project.activeSceneId);
+    if (wasAt < 0 || nowAt <= wasAt) return false;
+    const timingScene = rows[Math.min(wasAt, nowAt)];
+    const blackoutScene = rows[Math.max(wasAt, nowAt)];
     /* 暗転で始まるシーンへの転換は、動きが無くても暗転の幕だけは掛ける */
     const blackout = featureOn("blackout") && Boolean(blackoutScene.blackout);
-    if (!pieces.length && !exits.length && !blackout) return false;
-    const movers = pieces.concat(exits);
     // 転換の実時間はタイムラインの「次のシーンへの移動時間」を唯一の正本にする。
     // タイムライン再生中は、その同じ区間長を明示して渡してもよい。
     const scheduledSeconds = timingScene && timingScene.rehearsal
       ? rehearsalSeconds(timingScene.rehearsal.transitionToNextSeconds) : null;
-    const span = durationMs !== null && durationMs !== undefined && Number.isFinite(Number(durationMs))
-      ? clamp(Number(durationMs), 100, 86400000)
+    const durationOverride = durationMs !== null && durationMs !== undefined && Number.isFinite(Number(durationMs))
+      ? Number(durationMs) : null;
+    const legacySpan = durationOverride !== null
+      ? clamp(durationOverride, 100, 86400000)
       : scheduledSeconds !== null
         ? clamp(scheduledSeconds * 1000, 100, 86400000)
         : clamp(finite(state.sceneAnimMs, 2000), 200, 3000);
+    const timing = nowAt === wasAt + 1 ? performerTransitionTiming(timingScene, blackoutScene.id) : "together";
+    const motion = window.STAGE_PERFORMER_MOTION;
+    const seconds = durationOverride !== null ? durationOverride / 1000 : scheduledSeconds ?? legacySpan / 1000;
+    const timed = timing !== "together" && !blackout && seconds > 0 && motion?.buildRoutePath;
+    const span = timed ? rehearsalSeconds(seconds) * 1000 : legacySpan;
+    const { pieces, exits } = collectSceneTransitionMovers(fromScene, sc(), timingScene, state.project, liveSpins);
+    if (!pieces.length && !exits.length && !blackout) return false;
+    const movers = pieces.concat(exits);
+    if (timed) {
+      const size = venueSize();
+      const { paths, longest } = planPerformerTransitionPaths(movers, size, transitionEndpointHeights(fromScene, sc(), size));
+      for (const [entry, path] of paths) {
+        entry.timedPath = path;
+        entry.travelShare = path.length / longest;
+        entry.travelStart = timing === "same-speed-arrive" ? 1 - entry.travelShare : 0;
+      }
+    }
     const start = performance.now();
     const controlled = Number.isFinite(timelineProgress);
     let lastPaintAt = -Infinity;
@@ -31917,7 +32190,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
           piece.animV = entry.from.v + (entry.to.v - entry.from.v) * e;
           piece.animBase = sb + (eb - sb) * e;
           delete piece.animPose;
-        } else if (sb > 0.05 || eb > 0.05) {
+        } else if (!entry.timedPath && (sb > 0.05 || eb > 0.05)) {
           const down = sb > 0.05 ? 0.25 : 0;
           const up = eb > 0.05 ? 0.3 : 0;
           const walkSpan = Math.max(0.05, 1 - down - up);
@@ -31941,12 +32214,22 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
             delete piece.animPose;
           }
         } else {
-          along(e);
+          if (entry.timedPath) {
+            walkingSpan = entry.travelShare;
+            walkingTime = visualT >= 1 ? 1 : clamp((visualT - entry.travelStart) / walkingSpan, 0, 1);
+            travelProgress = motion.progress(walkingTime);
+            const point = motion.pointAt(entry.timedPath, travelProgress * entry.timedPath.length);
+            piece.animU = point.u;
+            piece.animV = point.v;
+          } else if (entry.delay) {
+            walkingTime = window.GAMMA_ASSIST_PAIR.travelTime(visualT, entry.delay);
+            walkingSpan = 1 - entry.delay;
+          }
+          if (!entry.timedPath) along(entry.delay ? easeInOut(walkingTime) : e);
           // 移動中は前のシーンの姿勢のまま。終わったら stopSceneAnim が消して新しい姿勢になる
-          if (entry.fromPose && visualT < 1) piece.animPose = entry.fromPose;
+          if (entry.fromPose && (entry.timedPath ? walkingTime : visualT) < 1) piece.animPose = entry.fromPose;
           else delete piece.animPose;
         }
-        const motion = window.STAGE_PERFORMER_MOTION;
         performerGait.delete(piece.id);
         delete piece.animFacing;
         if (entry.stationary && motion?.samplePoseTransition) {
@@ -31964,7 +32247,9 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
               const options = {
                 heightM: pieceHeightM(piece) * piece.size / 100,
                 durationSeconds: span / 1000 * walkingSpan,
-                pose, endPose: pose.id === "walk" ? poseById("stand") : pose,
+                path: entry.timedPath,
+                pose: entry.timedPath ? (entry.startPoseShape ?? pose) : pose,
+                endPose: pose.id === "walk" ? poseById("stand") : pose,
                 toFacing: piece.facing || 0,
               };
               entry.walkPlan = gait === "jog" && motion.planJog
@@ -32122,6 +32407,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       const value = shortcuts.get(element.dataset.stageShortcutDisplayFor);
       if (value) element.textContent = shortcuts.display(value);
     });
+    syncAudienceToggle();
     // Lighting owns F/P for its figures; do not advertise those keys on the global fullscreen action.
     if (els.presentBtn) {
       if (document.body.dataset.gammaWorkspace === "light-design" && ["F", "P"].includes(shortcuts.get("view.presentation"))) {
@@ -32146,12 +32432,13 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
   const SHORTCUT_GROUPS = Object.freeze([
     ["タブの切り替え", ["workspace.normal", "workspace.venue", "workspace.placement", "workspace.design", "workspace.3d"]],
     ["道具の切り替え", ["tool.select", "tool.arrow", "tool.paint", "tool.erase", "tool.route", "tool.note"]],
-    ["表示と全画面", ["view.presentation", "view.switch", "view.lightRender", "view.workLight", "view.swap", "view.reset", "audio.mute"]],
+    ["表示と全画面", ["view.presentation", "view.audience", "view.switch", "view.lightRender", "view.workLight", "view.swap", "view.reset", "audio.mute"]],
     ["書き出しと取り消し", ["project.export", "history.undo", "history.redo"]],
   ]);
   // gamma-workspace.js が数字キーで押すタブの印。その押し先が無い版（Lite など）では、キーを変えても効く先が無い。
   const SHORTCUT_TAB_KEYS = Object.freeze({ "workspace.normal": "1", "workspace.venue": "2", "workspace.placement": "3", "workspace.design": "4", "workspace.3d": "5" });
   function shortcutUnavailableHere(id) {
+    if (id === "view.audience") return !audiencePresentationAllowed();
     const key = SHORTCUT_TAB_KEYS[id];
     return Boolean(key && !document.querySelector(`#stage-workspace-tabs [data-stage-workspace-shortcut="${key}"]`));
   }
@@ -32187,7 +32474,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     label.textContent = name;
     const cap = document.createElement("span");
     cap.className = "stage-pref-keycap stage-tip-key";
-    cap.textContent = shortcuts.display(shortcuts.get(id));
+    cap.textContent = shortcuts.display(shortcuts.get(id)) || "—";   // 未割り当て（機材配置は既定でキー無し）は空の札にしない
     const note = document.createElement("span");
     note.className = "stage-pref-keyrow-note";
     note.hidden = true;
@@ -32201,7 +32488,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     };
     const sync = () => {
       row.classList.remove("is-capturing");
-      cap.textContent = shortcuts.display(shortcuts.get(id));
+      cap.textContent = shortcuts.display(shortcuts.get(id)) || "—";   // 未割り当て（機材配置は既定でキー無し）は空の札にしない
       note.hidden = true;
       note.textContent = "";
     };
@@ -32869,6 +33156,11 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       initialFocus: els.prefsClose, returnFocus: els.prefsBtn, onCancel: closePrefs,
     });
   }
+  function openLicenseSettings() {
+    openPrefs();
+    (document.getElementById("stage-license-settings") || els.prefsClose)?.focus();
+  }
+  if (window.stageSketchBridge) window.__gammaOpenLicenseSettings = openLicenseSettings;
   /* 2026-10-08 A-14: 「機能をさがす」が環境設定の中の操作（描画の解像度など）を索引に入れるために、窓を開かずに中身だけ作る。
      窓が開いているときは触らない（開いた時と同じ renderPrefs／renderPrefKeys を呼ぶだけ・設定は変えない）。 */
   window.SHOSAI_STAGE_PREFS_PRERENDER = () => {
@@ -33543,8 +33835,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     applyPanelVisibility();
     syncPanelLayoutControl();
     if (els.presentBtn) els.presentBtn.hidden = !featureOn("presentation");
-    const audienceEntry = document.getElementById("stage-audience-present");
-    if (audienceEntry) audienceEntry.hidden = !audiencePresentationAllowed();
+    syncAudienceToggle();
     syncStageLightToggles();
     syncMultiSelectionControls();
     const performanceAreaTool = document.querySelector('[data-stage-tool="idleArea"]');
@@ -33615,18 +33906,22 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     return true;
   }
 
-  function prepareFullscreenView() {
-    if (!audiencePresenting) sceneAlternatives?.adopted(state.project);
+  function prepareFullscreenView(returnFocus) {
     if (fullscreenHome) return;
     const view = document.getElementById("view-stage");
+    const scene = sc();
+    const plan = audiencePresentationAllowed() ? sceneAlternatives?.current(scene) : null;
     fullscreenHome = {
-      // WebKit does not focus a clicked button; return focus to the presentation entry that opened the view.
-      focus: document.activeElement && document.activeElement !== document.body ? document.activeElement
-        : (audiencePresenting ? document.getElementById("stage-audience-present") : document.activeElement),
+      // WebKit can leave the body focused when the entry button is clicked.
+      focus: returnFocus || (document.activeElement !== document.body ? document.activeElement : els.presentBtn),
       view, inert: view ? view.inert : false, nodes: [],
-      audienceZoom: audiencePresenting ? { front: { ...zoomState.front }, plan: { ...zoomState.plan } } : null,
+      // Normal fullscreen shows the adopted plan. Keep the opening alternative
+      // available until scene navigation, as with the former audience entry.
+      alternative: plan && plan.id !== scene.sceneAlternatives.adoptedId ? { scene, id: plan.id } : null,
+      audienceZoom: null,
       tablet: tabletUi ? { hidden: tabletUi.drawer.hidden, groupId: tabletUi.groupId, pageIndex: tabletUi.pageIndex } : null,
     };
+    sceneAlternatives?.adopted(state.project);
     const move = (node, host) => {
       if (!node || !host) return;
       const marker = document.createComment("fullscreen-home");
@@ -33650,6 +33945,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     if (view) view.inert = true;
     if (els.presentBtn) els.presentBtn.setAttribute("aria-pressed", "true");
     if (els.presentOverlay) els.presentOverlay.setAttribute("aria-hidden", "false");
+    syncAudienceToggle();
     setFullscreenDrawer(false, false);
     setFullscreenView(state.showPlan && !state.showFront ? "plan" : "front");
   }
@@ -33673,12 +33969,8 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
         syncTabletWorkspace();
       }
     }
-    if (saved.audienceZoom) {
-      Object.assign(zoomState.front, saved.audienceZoom.front);
-      Object.assign(zoomState.plan, saved.audienceZoom.plan);
-    }
-    setAudiencePresentation(false);
     presenting = false;
+    setAudiencePresentation(false);
     pseudoPresenting = false;
     document.body.classList.remove("stage-fullscreen", "stage-pseudo-present");
     document.documentElement.classList.remove("stage-fullscreen-root");
@@ -33688,7 +33980,6 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     fullscreenHome = null;
     syncCanvasResolution();
     render();
-    // The header fit (L1) may hide the presentation-view icon while presenting; never focus a hidden control.
     const shown = node => node && node.isConnected && node.getClientRects().length > 0;
     const focusBack = shown(saved.focus) ? saved.focus : (saved.focus && shown(els.presentBtn) ? els.presentBtn : null);
     if (focusBack) focusBack.focus({ preventScroll: true });
@@ -33707,10 +33998,9 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     finishFullscreenView();
   }
 
-  function startPresentation(audience = false) {
-    if (audience && !audiencePresentationAllowed()) return;
-    setAudiencePresentation(audience);
-    prepareFullscreenView();
+  function startPresentation(returnFocus) {
+    setAudiencePresentation(false);
+    prepareFullscreenView(returnFocus);
     const cv = document.documentElement;
     if (!cv || !cv.requestFullscreen) {
       enterPseudoPresentation();
@@ -33727,14 +34017,14 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     });
   }
 
-  async function toggleStageFullscreen() {
+  async function toggleStageFullscreen(event) {
     if (fieldMode) return;
     if (fullscreenTransitionPending) return;
     fullscreenTransitionPending = true;
     try {
       if (pseudoPresenting) exitPseudoPresentation();
       else if (presenting && document.fullscreenElement === document.documentElement) await document.exitFullscreen();
-      else await startPresentation();
+      else await startPresentation(event?.currentTarget === els.presentBtn ? els.presentBtn : undefined);
     } finally {
       fullscreenTransitionPending = false;
     }
@@ -33748,6 +34038,42 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       && !document.body.classList.contains("stage-session-guest")
       && featureOn("presentation");
   }
+  function mountFullscreenActions() {
+    // The generated edition pages can still contain the old header entry.
+    document.getElementById("stage-audience-present")?.remove();
+    if (!els.presentClose) return;
+    const actions = document.createElement("div");
+    actions.className = "stage-present-actions";
+    els.presentClose.before(actions);
+    if (els.presentSwap) actions.append(els.presentSwap);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.id = "stage-audience-toggle";
+    toggle.className = "stage-audience-toggle gamma-mode-exit";
+    toggle.setAttribute("data-no-i18n", "");
+    const key = document.createElement("kbd");
+    key.setAttribute("aria-hidden", "true");
+    toggle.append(document.createElement("span"), key);
+    toggle.addEventListener("click", toggleAudiencePresentation);
+    actions.append(toggle, els.presentClose);
+    syncAudienceToggle();
+  }
+
+  function syncAudienceToggle() {
+    const toggle = document.getElementById("stage-audience-toggle");
+    if (!toggle) return;
+    toggle.hidden = !presenting || !audiencePresentationAllowed();
+    toggle.setAttribute("aria-pressed", String(audiencePresenting));
+    toggle.querySelector("span").textContent = tx(audiencePresenting ? "通常に戻す" : "発表用にする");
+    const shortcuts = window.SHOSAI_STAGE_SHORTCUTS;
+    const binding = shortcuts?.get("view.audience");
+    const key = toggle.querySelector("kbd");
+    if (binding) toggle.setAttribute("aria-keyshortcuts", binding);
+    else toggle.removeAttribute("aria-keyshortcuts");
+    key.textContent = binding ? shortcuts.display(binding) : "";
+    key.hidden = !binding;
+  }
+
   function hideAudiencePointer() {
     const pointer = document.getElementById("stage-audience-pointer");
     if (!pointer) return;
@@ -33756,9 +34082,16 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     pointer.style.removeProperty("top");
   }
   function setAudiencePresentation(active) {
-    audiencePresenting = Boolean(active);
-    document.body.classList.toggle("stage-audience-present", audiencePresenting);
-    document.getElementById("stage-audience-present")?.setAttribute("aria-pressed", String(audiencePresenting));
+    if (active && !audiencePresenting) {
+      fullscreenHome.audienceZoom = { front: { ...zoomState.front }, plan: { ...zoomState.plan } };
+    } else if (!active && fullscreenHome?.audienceZoom) {
+      Object.assign(zoomState.front, fullscreenHome.audienceZoom.front);
+      Object.assign(zoomState.plan, fullscreenHome.audienceZoom.plan);
+      fullscreenHome.audienceZoom = null;
+    }
+    audiencePresenting = active;
+    document.body.classList.toggle("stage-audience-present", active);
+    syncAudienceToggle();
     const guide = document.getElementById("stage-audience-guide");
     // Dismissal lasts for this opening of the app only. Nothing is stored.
     if (guide) guide.hidden = !audiencePresenting || guide.dataset.dismissed === "true";
@@ -33773,11 +34106,18 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     pointer.style.top = `${event.clientY}px`;
     pointer.hidden = false;
   }
-  async function startAudiencePresentation() {
-    if (presenting || fullscreenTransitionPending || fullscreenModalOpen() || !audiencePresentationAllowed()) return;
-    fullscreenTransitionPending = true;
-    try { await startPresentation(true); }
-    finally { fullscreenTransitionPending = false; }
+  function toggleAudiencePresentation() {
+    if (!presenting || fullscreenTransitionPending || fullscreenModalOpen() || !audiencePresentationAllowed()) return false;
+    const active = !audiencePresenting;
+    const alternative = fullscreenHome.alternative;
+    if (alternative && alternative.scene === sc()) {
+      if (active) sceneAlternatives.view(state.project, alternative.scene, alternative.id);
+      else sceneAlternatives.adopted(state.project);
+    }
+    setAudiencePresentation(active);
+    syncCanvasResolution();
+    render();
+    return true;
   }
 
   /* ---------- 現場モード（表示だけ・保存と同期のガードには使わない） ---------- */
@@ -33812,8 +34152,11 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     write("elapsed", fieldElapsedText(clock?.relativeSeconds ?? transport?.elapsed ?? 0));
     write("go", transport?.playing ? tx("一時停止") : "GO");
     const guest = guestSessionActive();
-    fieldNode("go").disabled = guest || fieldCommandPending || !transport?.canPlay;
-    fieldNode("go").title = tx(guest ? "共有セッション中はホストのシーンに追従します。" : transport?.canPlay ? "タイムラインを再生・一時停止" : "タイムラインを確認してください");
+    const go = fieldNode("go");
+    const reason = guest ? tx("共有セッション中はホストのシーンに追従します。") : !transport?.canPlay ? tx("タイムラインを確認してください") : "";
+    go.disabled = guest || fieldCommandPending || !transport?.canPlay;
+    go.title = reason || tx("タイムラインを再生・一時停止");
+    syncDisabledHint(go, reason, fieldNode("cue-next"));
     fieldNode("scene-next").disabled = guest || !scene.hasNext;
     fieldNode("cue-next").disabled = guest || !transport?.nextCue || fieldCommandPending;
   }
@@ -33964,12 +34307,13 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       bottomLayoutFrame = 0;
       syncToolbarWrap();
       syncBottomScrollMode();
+      scheduleFloatingInspectorRefresh();
     });
   };
   window.addEventListener("resize", syncControlLayout);
   window.addEventListener("stage-timeline-layout-change", syncControlLayout);
   const controlLayoutObserver = new ResizeObserver(syncControlLayout);
-  for (const el of [document.querySelector(".stage-center-bar"), colEls.center]) {
+  for (const el of [document.querySelector(".stage-center-bar"), colEls.center, document.querySelector(".stage-sketch-head")]) {
     if (el) controlLayoutObserver.observe(el);
   }
   /* ResizeObserverの初回通知は環境により来ないことがある（実際に来ない環境を確認済み）。
@@ -34058,6 +34402,12 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     event.preventDefault();
     if (fullscreen) toggleStageFullscreen();
     else els.presentBtn.click();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.repeat || isTyping(event.target)
+        || !window.SHOSAI_STAGE_SHORTCUTS?.matches(event, "view.audience")) return;
+    if (toggleAudiencePresentation()) event.preventDefault();
   });
 
   // The keyboard and guest guide share the existing view-select change route.
@@ -34542,44 +34892,20 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     body.two-up .scene { page-break-after: auto; }
     body.two-up .scene.pb { page-break-after: always; }
   }
-</style><style id="print-page-orientation"></style></head><body>
+</style><style id="print-page-orientation"></style></head><body data-stage-print-window="stage">
 <h1>${title}</h1>
 <p class="stamp">${escapeHtml(state.project.versionLabel || "v1")} · ${window.STAGE_TIME_DOMAIN.dateText(new Date(), en ? "en" : "ja")} · ${en ? "Stage Sketch print sheet" : "舞台スケッチ 印刷用"}</p>
 <div class="print-toggle">
   <label><input type="checkbox" id="print-paper" checked> ${tx("紙向けの明るい地（白い床・黒い線）")}</label>
   <label>${tx("用紙の向き")} <select id="print-orientation"><option value="landscape">${tx("横")}</option><option value="portrait">${tx("縦")}</option></select></label>
-  <button type="button" onclick="window.print()">${tx("印刷・PDF")}</button>
+  <button type="button" id="stage-print-button">${tx("印刷・PDF")}</button>
   <label><input type="radio" name="print-layout" value="1" checked> ${en ? "1 scene / page" : "1シーン/ページ"}</label>
   <label><input type="radio" name="print-layout" value="2"> ${en ? "2 scenes / page" : "2シーン/ページ"}</label>
 </div>
 ${parts.join("\n")}
 ${cuesheetHtml}
 ${propsPlotHtml}
-<script>
-(function () {
-  document.querySelectorAll('.pics img').forEach(function (img) { img.dataset.paper = img.src; });
-  document.getElementById('print-paper').addEventListener('change', function (event) {
-    document.querySelectorAll('.pics img').forEach(function (img) { img.src = event.target.checked ? img.dataset.paper : img.dataset.dark; });
-  });
-  document.getElementById('print-orientation').addEventListener('change', function (event) {
-    document.getElementById('print-page-orientation').textContent = '@page { size: A4 ' + (event.target.value === 'portrait' ? 'portrait' : 'landscape') + '; margin: 10mm; }';
-  });
-  var radios = document.querySelectorAll('.print-toggle input[type="radio"]');
-  function applyPrintLayout() {
-    var selected = document.querySelector('.print-toggle input[type="radio"]:checked');
-    var twoUp = selected && selected.value === '2';
-    document.body.classList.toggle('two-up', twoUp);
-    var scenes = document.querySelectorAll('section.scene');
-    scenes.forEach(function (scene, index) {
-      scene.classList.toggle('pb', twoUp && (index + 1) % 2 === 0);
-    });
-  }
-  radios.forEach(function (radio) {
-    radio.addEventListener('change', applyPrintLayout);
-  });
-  applyPrintLayout();
-})();
-</script>
+${stagePrintWindowScriptTag()}
 </body></html>`;
     const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     win.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
@@ -34659,9 +34985,14 @@ ${propsPlotHtml}
   function replaySceneTransition() {
     const rows = state.project.scenes.filter((row) => row.kind === "scene");
     const at = rows.findIndex((row) => row.id === state.project.activeSceneId);
-    const fromScene = rows[at - 1];
+    let fromScene = rows[at - 1];
     if (!sceneAnimationEnabled() || !fromScene) return;
-    beginSceneAnim(fromScene);
+    if (globalThis.GAMMA_ASSIST_PAIR?.role(sc().sceneAlternatives?.items, sceneAlternatives?.current(sc())?.id)) {
+      const data = sceneAlternatives.validate(fromScene);
+      const adopted = data?.items.find(item => item.id === data.adoptedId);
+      if (adopted && sceneAlternatives.current(fromScene)?.id !== adopted.id) fromScene = {...fromScene,...adopted.content};
+    }
+    return beginSceneAnim(fromScene);
   }
 
   function openSceneFromList(id) {
@@ -34673,6 +35004,7 @@ ${propsPlotHtml}
   }
 
   function openScene(id, options = {}) {
+    if (window.GAMMA_WORKSPACE?.blockLightNavigation(id)) return false;
     timelinePanelTransition = null;
     /* 共有セッションのゲストはシーンを切り替えられない（ホストのシーンに追従する）。
        ホストからの同期は applyDocumentString が activeSceneId を直接差し替えるため、
@@ -34683,7 +35015,10 @@ ${propsPlotHtml}
     }
     if (!options.fromTimeline) setTimelineLightCue(null);
     closeNoteEditor();
-    if (sceneAlternatives && (options.fromTimeline || state.project.activeSceneId !== id)) sceneAlternatives.adopted(state.project);
+    if (sceneAlternatives && (options.fromTimeline || state.project.activeSceneId !== id)) {
+      sceneAlternatives.adopted(state.project);
+      if (fullscreenHome) fullscreenHome.alternative = null;
+    }
     selectedNoteId = null;
     const cursorFromId = state.cursorRowId;    // 直前にカーソルがあった行（セクションの場合もある）も描き直す対象
     state.cursorRowId = options.cursorRowId || id;
@@ -34723,7 +35058,6 @@ ${propsPlotHtml}
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     renderBeatTemplates();
     selectedTextId = null;
     renderScreenTexts();
@@ -34742,7 +35076,7 @@ ${propsPlotHtml}
 
   function addScene(carryRig) {
     const p = state.project;
-    const carried = carryRig ? currentRigPieces().map(copyPiece) : [];
+    const carried = carryRig ? cloneSceneSetPieces(sc()) : [];
     if (!canAddSceneRows() || !canAddScenePieces({ pieces: [] }, carried.length)) return;
     checkpoint();
     const i = cursorIndex();
@@ -34763,7 +35097,6 @@ ${propsPlotHtml}
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     renderRosterKindLayer();
     if (els.setInfoPropShapeRow && !els.setInfoPropShapeRow.hidden) {
       const item = currentSetItem();
@@ -34800,7 +35133,7 @@ ${propsPlotHtml}
   // セクションを起点にしたときは、中身ごと複製する
   /* シーンをまるごと写す。駒には新しい札を配り、
    * 付箋が指している駒の札も新しい方へ付け替える（付け替えないと写した瞬間に紐が切れる）。 */
-  function cloneScene(row) {
+  function cloneScene(row, { keepCueIds = false } = {}) {
     const copy = JSON.parse(JSON.stringify(row));
     copy.id = rid(row.kind === "section" ? "sect" : "scene");
     const swap = new Map();
@@ -34819,7 +35152,7 @@ ${propsPlotHtml}
       pieceId: note.pieceId ? (swap.get(note.pieceId) || null) : null,
     }));
     copy.arrows = (copy.arrows || []).map((arrow) => ({ ...arrow, id: rid("arrow") }));
-    sceneAlternatives?.remapScene(copy, row.id, () => rid("alt-copy"));
+    sceneAlternatives?.remapScene(copy, row.id, () => rid("alt-copy"), { keepCueIds });
     return normalizeScene(copy, 0);
   }
 
@@ -34996,7 +35329,6 @@ ${propsPlotHtml}
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     selectedTextId = null;
     renderScreenTexts();
     syncScreenTextControls();
@@ -35018,14 +35350,26 @@ ${propsPlotHtml}
       || copies.some((row) => !hasCapacity(row.pieces, "piecesPerScene", 0, "このシーンの駒"))) return;
     checkpoint();
     copies[0].title = `${cur.title} の複製`;
-    if ([1, 2].includes(p.lightingDesign?.version) && Array.isArray(p.lightingDesign.scenes)) {
+    const sceneIds = new Map(block.map((row, index) => [row.id, copies[index].id]));
+    block.forEach((row, index) => {
+      if (row.kind !== "scene") return;
+      const copy = copies[index];
+      const targetId = copy.transitionToNext?.toSceneId;
+      if (performerTransitionTiming(copy, targetId) === "together") return;
+      if (nextSceneOf(row)?.id === targetId && sceneIds.has(targetId)) {
+        copy.transitionToNext.toSceneId = sceneIds.get(targetId);
+      } else {
+        delete copy.transitionToNext;
+      }
+    });
+    if ([1, 2, 4].includes(p.lightingDesign?.version) && Array.isArray(p.lightingDesign.scenes)) {
       block.forEach((source, index) => {
         const lighting = p.lightingDesign.scenes.find(row => row.id === source.id);
         if (lighting && copies[index].kind === "scene") p.lightingDesign.scenes.push({ ...projectIoClone(lighting), id: copies[index].id, name: copies[index].title });
       });
     }
     p.scenes.splice(i + block.length, 0, ...copies);
-    window.STAGE_TIME_DOMAIN?.remapPlacements(p, new Map(block.map((row, index) => [row.id, copies[index].id])), () => rid("media"));
+    window.STAGE_TIME_DOMAIN?.remapPlacements(p, sceneIds, () => rid("media"));
     sceneAlternatives?.restore(p);
     const firstScene = copies.find((x) => x.kind === "scene");
     if (firstScene) p.activeSceneId = firstScene.id;
@@ -35035,7 +35379,6 @@ ${propsPlotHtml}
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     selectedTextId = null;
     renderScreenTexts();
     syncScreenTextControls();
@@ -35112,7 +35455,6 @@ ${propsPlotHtml}
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     selectedTextId = null;
     renderScreenTexts();
     syncScreenTextControls();
@@ -35319,6 +35661,49 @@ ${propsPlotHtml}
     (box.querySelector(".stage-version-row:not(.is-current)") || cancel).focus();
   }
 
+  function remapVersionCopy(copy) {
+    const sceneIds = new Map(copy.scenes.map(scene => [scene.id, rid("scene")]));
+    copy.scenes = copy.scenes.map(scene => {
+      const oldId = scene.id, result = cloneScene(scene, { keepCueIds: true });
+      result.id = sceneIds.get(oldId);
+      const targetId = result.transitionToNext?.toSceneId;
+      if (sceneIds.has(targetId) && performerTransitionTiming(result, targetId) !== "together") {
+        result.transitionToNext.toSceneId = sceneIds.get(targetId);
+      }
+      if (result.sceneAlternatives) {
+        for (const item of result.sceneAlternatives.items) {
+          item.cues.forEach(cue => { cue.sceneId = result.id; });
+          if (item.lighting.native) item.lighting.native.id = result.id;
+        }
+      }
+      return result;
+    });
+    if (copy.runOfShow?.version === 1 && Array.isArray(copy.runOfShow.items)) {
+      copy.runOfShow.items.forEach(item => { if(sceneIds.has(item.sceneId)) item.sceneId=sceneIds.get(item.sceneId); });
+    }
+    for (const cue of copy.cues || []) {
+      if (sceneIds.has(cue.sceneId)) cue.sceneId = sceneIds.get(cue.sceneId);
+      if (sceneIds.has(cue.sectionId)) cue.sectionId = sceneIds.get(cue.sectionId);
+    }
+    if (Array.isArray(copy.script?.lines)) {
+      for (const line of copy.script.lines) {
+        if (sceneIds.has(line?.sceneId)) line.sceneId = sceneIds.get(line.sceneId);
+      }
+    }
+    const supportedLighting = window.GAMMA_LIGHT_MODEL.supportedDesign(copy.lightingDesign);
+    // A v1 comparison-plan collection has no native format or editable scenes.
+    // Remap its host bindings while keeping the embedded design IDs untouched.
+    const design = copy.lightingDesign;
+    const comparisonPlans = !design?.format && design?.version === 1 && Array.isArray(design.plans)
+      && design.activePlanRef && typeof design.activePlanRef === "object" && !Array.isArray(design.activePlanRef);
+    for (const row of (supportedLighting ? design.scenes : []) || []) if (sceneIds.has(row.id)) row.id = sceneIds.get(row.id);
+    for (const plan of (supportedLighting || comparisonPlans ? design.plans : []) || []) for (const binding of plan.sceneBindings || [])
+      if (sceneIds.has(binding.hostSceneId)) binding.hostSceneId = sceneIds.get(binding.hostSceneId);
+    // This copy was derived from modern items; remapped IDs are not legacy edits.
+    sceneAlternatives?.restore(copy, { reconcile: false });
+    copy.activeSceneId = copy.scenes[0].id;
+  }
+
   async function duplicateVersion() {
     const reason = await askBranchReason();
     if (reason === null) return;
@@ -35332,32 +35717,7 @@ ${propsPlotHtml}
     copy.branchReason = reason.trim();
     copy.createdAt = nowIso();
     copy.versionLabel = nextVersionLabel(p.versionLabel);
-    const sceneIds = new Map(copy.scenes.map(scene => [scene.id, rid("scene")]));
-    copy.scenes = copy.scenes.map(scene => {
-      const oldId = scene.id, result = cloneScene(scene);
-      result.id = sceneIds.get(oldId);
-      if (result.sceneAlternatives) {
-        for (const item of result.sceneAlternatives.items) {
-          item.cues.forEach(cue => { cue.sceneId = result.id; });
-          if (item.lighting.native) item.lighting.native.id = result.id;
-        }
-      }
-      return result;
-    });
-    if (copy.runOfShow?.version === 1 && Array.isArray(copy.runOfShow.items)) {
-      copy.runOfShow.items.forEach(item => { if(sceneIds.has(item.sceneId)) item.sceneId=sceneIds.get(item.sceneId); });
-    }
-    for (const cue of copy.cues || []) {
-      cue.id = rid("cue");
-      if (sceneIds.has(cue.sceneId)) cue.sceneId = sceneIds.get(cue.sceneId);
-      if (sceneIds.has(cue.sectionId)) cue.sectionId = sceneIds.get(cue.sectionId);
-    }
-    for (const row of copy.lightingDesign?.scenes || []) if (sceneIds.has(row.id)) row.id = sceneIds.get(row.id);
-    for (const plan of copy.lightingDesign?.plans || []) for (const binding of plan.sceneBindings || [])
-      if (sceneIds.has(binding.hostSceneId)) binding.hostSceneId = sceneIds.get(binding.hostSceneId);
-    // This copy was derived from modern items; remapped IDs are not legacy edits.
-    sceneAlternatives?.restore(copy, { reconcile: false });
-    copy.activeSceneId = copy.scenes[0].id;
+    remapVersionCopy(copy);
     let forkedWork=null;
     if(outgoingWork)try{
       const generation=loadedStateGeneration;
@@ -35552,7 +35912,7 @@ ${propsPlotHtml}
   function rehearsalOmittedText(item) {
     const ja = {
       sets: "大道具・装置",
-      rigs: "大道具の並びを保存",
+      rigs: "保存済みの大道具の並び",
       lighting: "照明",
       poses: "演者の姿勢",
       piece_sizes: "駒の大きさ",
@@ -35596,7 +35956,7 @@ ${propsPlotHtml}
       const timer = setTimeout(() => finish(false), 30000);
       script.onload = () => finish(Boolean(rehearsalExporter()));
       script.onerror = () => finish(false);
-      script.src = "stage-rehearsal-export.js?v=20261115-v0420";
+      script.src = "stage-rehearsal-export.js?v=20261116-v0421";
       document.head.append(script);
     }).finally(() => { rehearsalExporterLoad = null; });
     return rehearsalExporterLoad;
@@ -35930,8 +36290,15 @@ ${propsPlotHtml}
       // completes after expiry. Selecting the backup again now opens a view.
       if (!viewing && contractReadOnly()) { announce(contractMessage()); return false; }
       if(!isCurrent())return false;
-      await importProjectText(data.text, {name:"show.json"}, data, false, librarySample);
-      if (librarySample && pendingProjectPackage === data) await confirmImport(false);
+      const next = await importProjectText(data.text, {name:"show.json"}, data, false, librarySample);
+      if (librarySample && next && pendingImport === next && pendingProjectPackage === data) {
+        if (pendingImportLightingMigration) {
+          pendingLibraryImportPreview = next;
+          openImportPreview(next, data.show.editSummary, pendingImportLightingMigration, data);
+        } else {
+          await confirmImport(false);
+        }
+      }
     } catch (error) { importFailureNotice(projectPackageError(error)); clearTimeout(importFailureNotice._t); }
     finally { importingProjectPackage = false; }
   }
@@ -35990,7 +36357,17 @@ ${propsPlotHtml}
     contractViewStates.add(next);
     const result = await installProjectPackage(next, data);
     if (data && !result) return false;
-    if (!await applyLoadedState(next, tx("閲覧と書き出し用に開きました。ショー一覧には保存していません。"))) return false;
+    const onPhone = typeof phoneViewLock !== "undefined" && phoneViewLock;
+    const message = onPhone
+      ? sx("閲覧用に開きました。この端末には保存されません。次に開くときは、もう一度ファイルを選んでください。",
+        "Opened for viewing. The file is not saved on this device. Select it again next time.")
+      : tx("閲覧と書き出し用に開きました。ショー一覧には保存していません。");
+    const previousSingleView = onPhone && phoneUi ? phoneUi.singleView : null;
+    if (onPhone && phoneUi) phoneUi.singleView = "front";
+    if (!await applyLoadedState(next, message)) {
+      if (onPhone && phoneUi) phoneUi.singleView = previousSingleView;
+      return false;
+    }
     closeImportPreview(true); closeShows();
     showPackageOutcome(data, result);
     return true;
@@ -36232,35 +36609,12 @@ ${propsPlotHtml}
       // External backups use the same in-memory viewing transition as shelf shows.
       // Never offer a replacement or write a shelf/current-show transaction here.
       if (contractReadOnly()) return openContractBackup(next, packageData);
-      // スマホは読み込んだデータを閲覧するだけなので、編集用の比較モーダルを挟まない。
-      if (phoneViewerActive) {
-        if (lightingMigration) {
-          next.project.id = rid("show");
-          next.mcpRevision = null;
-        } else if (next.mcpRevision === null) reserveImportedShowId(next);
-        const previousSingleView = phoneUi ? phoneUi.singleView : null;
-        if (phoneUi) phoneUi.singleView = "front";
-        const message = lightingMigration
-          ? `「${next.project.title}」の旧照明を変換したコピーを開き、ショー一覧へ保存しました。`
-          : `「${next.project.title}」を読み込み、ショー一覧へ保存しました。`;
-        const packageResult = await installProjectPackage(next, packageData);
-        if (packageData && !packageResult) return;
-        if (!await applyLoadedState(next, message)) {
-          if (phoneUi) phoneUi.singleView = previousSingleView;
-          return;
-        }
-        showPackageOutcome(packageData, packageResult);
-        return;
-      }
       pendingImport = next;
       pendingProjectPackage = packageData;
       pendingImportLightingMigration = lightingMigration;
       pendingImportMatchesLatestExport = matchesLatestProjectExport;
       if (librarySample) return next; // Candidate stays read-only until the selected open path commits it.
-      renderImportSummary(next, editSummary, lightingMigration);
-      if (packageData) appendPackageWarnings(packageData);
-      if (els.importModal) els.importModal.hidden = false;
-      if (els.importBackdrop) els.importBackdrop.hidden = false;
+      openImportPreview(next, editSummary, lightingMigration, packageData);
   }
 
   /* 読み込み候補。窓を閉じたら捨てる */
@@ -36269,6 +36623,7 @@ ${propsPlotHtml}
   let committingProjectImport = false;
   const packageOfflineTracks = window.STAGE_PROJECT_FILE?.offlineRegistry(localStorage) || {get:() => null,has:() => false,reconnect:() => true};
   let pendingImport = null;
+  let pendingLibraryImportPreview = null;
   let pendingImportLightingMigration = null;
   let pendingImportMatchesLatestExport = false;
 
@@ -36283,51 +36638,60 @@ ${propsPlotHtml}
     };
   }
 
+  function openImportPreview(next, editSummary, lightingMigration, packageData) {
+    renderImportSummary(next, editSummary, lightingMigration);
+    if (packageData) appendPackageWarnings(packageData);
+    if (els.importModal) els.importModal.hidden = false;
+    if (els.importBackdrop) els.importBackdrop.hidden = false;
+    if (pendingLibraryImportPreview === next) els.importClose?.focus();
+  }
+
   function renderImportSummary(next, editSummary = null, lightingMigration = null) {
     const host = els.importSummary;
     if (!host) return;
+    const previewText = (key, values) => tx(key).replace(/\{(\w+)\}/g, (_, name) => String(values[name]));
     els.importAsNew.hidden = false; els.importReplace.hidden = false;
     host.innerHTML = "";
     const a = importCounts(state);
     const b = importCounts(next);
     const head = document.createElement("p");
     head.className = "stage-profile-hint";
-    head.textContent = sx(`ファイル:「${next.project.title}」（${next.project.versionLabel || "v1"}） ／ いま開いているのは「${state.project.title}」`, `File: “${next.project.title}” (${next.project.versionLabel || "v1"}) — currently open: “${state.project.title}”`);
+    head.textContent = previewText("ファイル:「{file}」（{version}） ／ いま開いているのは「{current}」", {
+      file: next.project.title, version: next.project.versionLabel || "v1", current: state.project.title,
+    });
     host.append(head);
     const table = document.createElement("p");
     table.className = "stage-profile-hint";
-    table.textContent = sx(`シーン ${a.scenes}→${b.scenes} ／ 演者 ${a.cast}→${b.cast} ／ セット ${a.sets}→${b.sets} ／ 照明 ${a.lights}→${b.lights}`, `Scenes ${a.scenes}→${b.scenes} · Cast ${a.cast}→${b.cast} · Sets ${a.sets}→${b.sets} · Lights ${a.lights}→${b.lights}`);
+    table.textContent = previewText("シーン {oldScenes}→{scenes} ／ 演者 {oldCast}→{cast} ／ セット {oldSets}→{sets} ／ 照明 {oldLights}→{lights}", {
+      ...b, oldScenes: a.scenes, oldCast: a.cast, oldSets: a.sets, oldLights: a.lights,
+    });
     host.append(table);
     if (lightingMigration) {
       const section = document.createElement("section");
-      section.setAttribute("aria-label", sx("旧ベータ照明の変換", "Legacy beta lighting conversion"));
+      section.setAttribute("aria-label", tx("旧ベータ照明の変換"));
       const heading = document.createElement("h3");
-      heading.textContent = sx("旧ベータの照明を、γ照明デザインへ変換します", "Convert legacy beta lighting to Gamma lighting design");
+      heading.textContent = tx("旧ベータの照明を、γ照明デザインへ変換します");
       section.append(heading);
       const report = lightingMigration.report || {};
       const counts = lightingMigration.counts || {};
       const summary = document.createElement("p");
       summary.className = "stage-profile-hint";
-      summary.textContent = sx(
-        `旧登録 ${counts.registrations || 0}件・点灯配置 ${counts.placements || 0}件・消灯控え ${counts.stashed || 0}件 → γ灯体 ${report.fixtures || 0}灯`,
-        `Legacy registrations ${counts.registrations || 0}, lit placements ${counts.placements || 0}, stashed ${counts.stashed || 0} → ${report.fixtures || 0} Gamma fixtures`,
-      );
+      summary.textContent = previewText("旧登録 {registrations}件・点灯配置 {placements}件・消灯控え {stashed}件 → γ灯体 {fixtures}灯", {
+        registrations: counts.registrations || 0, placements: counts.placements || 0,
+        stashed: counts.stashed || 0, fixtures: report.fixtures || 0,
+      });
       section.append(summary);
       const safety = document.createElement("p");
       safety.className = "stage-profile-hint";
       safety.setAttribute("role", "alert");
-      safety.textContent = sx(
+      safety.textContent = tx(
         "選んだファイルと現在のショーは変更しません。変換結果は新しいショーとして開き、復元用の旧データもそのコピー内に保持します。",
-        "The selected file and current show stay unchanged. The result opens as a new show and keeps the legacy source data for recovery.",
       );
       section.append(safety);
       if ((counts.motions || 0) > 0) {
         const motion = document.createElement("p");
         motion.className = "stage-profile-hint";
-        motion.textContent = sx(
-          `旧「光の動き（案）」があるシーン ${counts.motions}件は自動変換せず、復元用の原本にだけ保持します。`,
-          `${counts.motions} scene(s) use the legacy motion draft. It is not converted and remains only in the recovery source.`,
-        );
+        motion.textContent = previewText("旧「光の動き（案）」があるシーン {count}件は自動変換せず、復元用の原本にだけ保持します。", {count: counts.motions});
         section.append(motion);
       }
       const warnings = Array.isArray(report.warnings) ? report.warnings : [];
@@ -36343,7 +36707,7 @@ ${propsPlotHtml}
         const list = document.createElement("ul");
         reviewWarnings.slice(0, 6).forEach((message) => {
           const item = document.createElement("li");
-          item.textContent = message;
+          item.textContent = sx(tx(message));
           list.append(item);
         });
         section.append(list);
@@ -36358,13 +36722,15 @@ ${propsPlotHtml}
     if (added.length) {
       const line = document.createElement("p");
       line.className = "stage-profile-hint";
-      line.textContent = sx(`ファイル側にだけあるシーン: ${added.join(" ／ ")}`, `New in file: ${added.join(" / ")}`);
+      line.textContent = previewText("ファイル側にだけあるシーン: {scenes}", {scenes: added.join(lang === "ja" ? " ／ " : " / ")});
       host.append(line);
     }
     if (lost.length) {
       const line = document.createElement("p");
       line.className = "stage-profile-hint";
-      line.textContent = sx(`いまのショーにだけあるシーン（置き換えると消える）: ${lost.join(" ／ ")}`, `Only in the current show (lost if replaced): ${lost.join(" / ")}`);
+      line.textContent = lightingMigration
+        ? previewText("いまのショーにだけあるシーン: {scenes}", {scenes: lost.join(lang === "ja" ? " ／ " : " / ")})
+        : previewText("いまのショーにだけあるシーン（置き換えると消える）: {scenes}", {scenes: lost.join(lang === "ja" ? " ／ " : " / ")});
       host.append(line);
     }
     const editDetails = normalizeImportEditSummary(
@@ -36426,7 +36792,7 @@ ${propsPlotHtml}
     }
     if (els.importAsNew) {
       els.importAsNew.textContent = lightingMigration
-        ? sx("変換したコピーを開く", "Open converted copy")
+        ? tx("変換したコピーを開く")
         : sx("別のショーとして開く", "Open as another show");
     }
   }
@@ -36477,7 +36843,7 @@ ${propsPlotHtml}
           const item = document.createElement("div"), name = document.createElement("p"), actions = document.createElement("div");
           item.className = "stage-lite-legacy-row"; actions.className = "stage-lite-legacy-actions";
           const date = new Date(row.updatedAt);
-          const updated = Number.isFinite(date.getTime()) ? window.STAGE_TIME_DOMAIN.dateText(date, document.documentElement.lang || "ja", {time:true,seconds:true}) : "";
+          const updated = Number.isFinite(date.getTime()) ? window.STAGE_TIME_DOMAIN.dateText(date, document.documentElement.lang || "ja", {time:true}) : "";
           name.textContent = `${row.envelope.project.title || row.id} · ${updated}`;
           for (const action of ["読み込む","書き出す"]) {
             const button = document.createElement("button"); button.type = "button"; button.className = "btn-quiet"; button.textContent = tx(action);
@@ -36510,10 +36876,12 @@ ${propsPlotHtml}
 
   function closeImportPreview(force = false) {
     if (committingProjectImport && force !== true) return;
+    const returnToLibrary = force !== true && pendingImport && pendingImport === pendingLibraryImportPreview;
     liteLegacyShelf.cancel();
     const pendingWork = pendingImport && workFolderImports.get(pendingImport);
     if (pendingWork) { workFolderImports.delete(pendingImport); void pendingWork.close(); }
     pendingImport = null;
+    pendingLibraryImportPreview = null;
     pendingProjectPackage = null;
     pendingImportLightingMigration = null;
     pendingImportMatchesLatestExport = false;
@@ -36529,6 +36897,7 @@ ${propsPlotHtml}
     }
     if (els.importModal) els.importModal.hidden = true;
     if (els.importBackdrop) els.importBackdrop.hidden = true;
+    if (returnToLibrary) void window.STAGE_PROJECT_LIBRARY?.open("samples");
   }
 
   // Drive restores must not silently bind an old show to newer local audio.
@@ -36699,7 +37068,7 @@ ${propsPlotHtml}
     selectedId = null;
     syncInputs();
     renderScenes();
-    renderCast(); renderSets(); renderLights(); renderRigs();
+    renderCast(); renderSets(); renderLights();
     renderVenueControls();
     updateInspector();
     render();
@@ -38041,28 +38410,27 @@ ${propsPlotHtml}
   }
 
   /* 自作は custom、プリセットは選んだ sizeId。★常に custom を引くと先頭規模へ落ち、寸法が変わる（2026-09-16）。 */
-  function venueApplySizeId(saved) {
-    const target = VENUES.byId(saved.id);
+  function venueApplySizeId(saved, target = VENUES.byId(saved.id)) {
     if (target && target.custom) return "custom";
     const basis = venueApplyBasis({ venue: saved });
     return (basis && basis.sizeId) || state.project.venueSize;
   }
 
-  function venueApplyCompatiblePreset(saved, preset) {
+  function venueApplyCompatiblePreset(saved, preset, previewVenue) {
     if (!saved || !preset || preset.venueType !== venueApplyBasis({ venue: saved })?.venueId) return false;
-    const savedVenue = VENUES.byId(saved.id);
-    const savedSize = VENUES.sizeById(savedVenue, venueApplySizeId(saved));
+    const savedVenue = previewVenue || VENUES.byId(saved.id);
+    const savedSize = VENUES.sizeById(savedVenue, venueApplySizeId(saved, savedVenue));
     const expected = [preset.stage?.W, preset.stage?.D, preset.stage?.H].map(Number);
     const actual = [savedSize?.width, savedSize?.depth, savedSize?.height].map(Number);
     return expected.every((value, index) => Number.isFinite(value)
       && Number.isFinite(actual[index]) && Math.abs(value - actual[index]) < 0.05);
   }
 
-  function venueApplyCompatibleFile(saved) {
+  function venueApplyCompatibleFile(saved, previewVenue) {
     if (!saved || !pendingLightingFile || pendingLightingFile.projectId !== state.project.id
         || pendingLightingFile.basis !== lightingPlanBasis()) return false;
-    const venue = VENUES.byId(saved.id);
-    const size = venue && VENUES.sizeById(venue, venueApplySizeId(saved));
+    const venue = previewVenue || VENUES.byId(saved.id);
+    const size = venue && VENUES.sizeById(venue, venueApplySizeId(saved, venue));
     return Boolean(size && sameLightingStage(pendingLightingFile.design.stage,
       { W: size.width, D: size.depth, H: size.height || 8 }));
   }
@@ -38071,7 +38439,7 @@ ${propsPlotHtml}
   // Node fixture generator retain their explicit script order.
   let partsLoading = null;
   async function upgradeOpenedStandardRig() {
-    if (!window.GAMMA_STAGE_UI_READY || !window.GAMMA_LIGHT_HOST || nativeDocumentDelivery || state.project.lightingDesign?.rig?.simpleLighting?.presetId !== 'standard26') return;
+    if (!window.GAMMA_STAGE_UI_READY || !window.GAMMA_LIGHT_HOST || nativeDocumentDelivery || ![1,2,3].includes(state.project.lightingDesign?.version) || state.project.lightingDesign?.rig?.simpleLighting?.presetId !== 'standard26') return;
     try {
       const project = state.project, owner = nativeProject?.identity();
       const parts = await ensurePartLightingModel();
@@ -38098,7 +38466,7 @@ ${propsPlotHtml}
     if (!partsLoading) {
       partsLoading = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'light-design/part-lighting-model.js?v=20261115-v0420';
+        script.src = 'light-design/part-lighting-model.js?v=20261128-int43';
         script.onload = () => {
           script.remove();
           if (window.GAMMA_PART_LIGHTING) resolve(window.GAMMA_PART_LIGHTING);
@@ -38117,7 +38485,8 @@ ${propsPlotHtml}
     const venueType=lightingVenueTypeOf(project.venue);
     const design=window.GAMMA_LIGHT_MODEL.empty({title:project.title,stage,
       scenes:project.scenes.filter(s=>s.kind==="scene").map(s=>({id:s.id,name:s.title}))});
-    design.rig=window.GAMMA_PART_LIGHTING.createRig(stage,venueType,undefined,lightingWingSidesOf(project.venue,project.venueSize));
+    design.rig=window.GAMMA_PART_LIGHTING.createRig(stage,venueType,undefined,lightingWingSidesOf(project.venue,project.venueSize),{sizeId:project.venueSize});
+    design.version=window.GAMMA_PART_LIGHTING.designVersionForRig(design,design.rig);
     return design;
   }
 
@@ -38126,7 +38495,7 @@ ${propsPlotHtml}
     if (!previous?.venueSetupPending || hasVenueDependentLighting(previous) || project.lightingDesign) return;
     const venue=VENUES.byId(project.venue),size=VENUES.sizeById(venue,project.venueSize);
     const stage={W:size.width,D:size.depth,H:size.height||8},venueType=lightingVenueTypeOf(project.venue);
-    try { window.GAMMA_SIMPLE_LIGHT_MODEL.validateStage(stage,venueType); } catch (_) { return; }
+    try { window.GAMMA_SIMPLE_LIGHT_MODEL.validateStage(stage,venueType,{sizeId:project.venueSize}); } catch (_) { return; }
     await ensurePartLightingModel();
     project.lightingDesign=simpleDesignForProject(project);
   }
@@ -38141,9 +38510,10 @@ ${propsPlotHtml}
   }
   syncVenueLightingSetupVisibility();
 
-  function lightingVenueTypeOf(venueId) {
-    const selected = VENUES.byId(venueId);
-    const venueV2 = venueLibrary && typeof venueLibrary.venueV2ById === "function" ? venueLibrary.venueV2ById(venueId) : null;
+  function lightingVenueTypeOf(venueId, previewVenue) {
+    const selected = previewVenue || VENUES.byId(venueId);
+    const venueV2 = previewVenue?.venueV2 || venueLibrary?.venueV2ById?.(venueId);
+    if (selected?.custom && venueV2?.stageFormat === "in-the-round") return "in-the-round";
     if (selected?.custom && (!["front", "none"].includes(selected.audience)
         || ["thrust", "in-the-round"].includes(venueV2?.stageFormat))) return selected.id;
     const customBasis = selected?.custom && ["front", "none"].includes(selected.audience)
@@ -38151,8 +38521,7 @@ ${propsPlotHtml}
         : venueV2?.stageFormat === "theatre" ? "end-stage" : null) : null;
     return selected?.lightingPresetBasis?.venueId || venueV2?.lightingPresetBasis?.venueId || customBasis || selected?.id || venueId;
   }
-  function lightingWingSidesOf(venueId, sizeId) {
-    const v2 = venueLibrary?.venueV2ById?.(venueId);
+  function lightingWingSidesOf(venueId, sizeId, v2 = venueLibrary?.venueV2ById?.(venueId)) {
     return window.GAMMA_SIMPLE_LIGHT_MODEL.wingSides(v2, sizeId);
   }
   function venueRigReferenceConflict(project, nextRig) {
@@ -38160,49 +38529,52 @@ ${propsPlotHtml}
   }
   const sameStageExactly = (a, b) => ["W", "D", "H"].every((key) => Number(a?.[key]) === Number(b?.[key]));
 
-  function venueApplyCommonRigPlan(project, saved) {
+  function venueApplyCommonRigPlan(project, saved, previewVenue) {
     const simple = window.GAMMA_SIMPLE_LIGHT_MODEL;
     const design = project?.lightingDesign;
     const marker = design?.rig?.simpleLighting;
     if (!simple || !saved || !marker || !design.stage) return null;
+    if (!window.GAMMA_LIGHT_MODEL.supportedDesign(design)) return {rebuild:false,fits:false,blocked:true,unsupported:true,reason:"対応していない照明デザイン形式です。原本は変更していません"};
     const builtFor = marker.stage || design.stage;
     if (!window.GAMMA_PART_LIGHTING.compatible(design.rig, builtFor, marker.venueType, lightingWingSidesOf(project.venue, project.venueSize))) return null;
-    const target = VENUES.byId(saved.id);
-    const size = target && VENUES.sizeById(target, venueApplySizeId(saved));
+    const target = previewVenue || VENUES.byId(saved.id);
+    const sizeId = venueApplySizeId(saved, target);
+    const size = target && VENUES.sizeById(target, sizeId);
     if (!size) return null;
     const stage = { W: size.width, D: size.depth, H: size.height || 8 };
-    const venueType = lightingVenueTypeOf(saved.id);
-    const wings = lightingWingSidesOf(saved.id, venueApplySizeId(saved));
+    const venueType = lightingVenueTypeOf(saved.id, previewVenue);
+    const wings = lightingWingSidesOf(saved.id, sizeId, previewVenue?.venueV2);
     const sameWings = JSON.stringify(wings) === JSON.stringify(lightingWingSidesOf(project.venue, project.venueSize));
     const unchanged = sameWings && sameStageExactly(stage, builtFor) && sameStageExactly(design.stage, stage) && venueType === marker.venueType;
-    try { simple.validateStage(stage, venueType); }
+    try { simple.validateStage(stage, venueType,{sizeId}); }
     catch (_) { return { rebuild: false, fits: false, unchanged, stage, venueType }; }
-    const rig = marker.presetId ? window.GAMMA_PART_LIGHTING.rebuildRig(design.rig, stage, venueType, wings)
-      : simple.createRig(stage, venueType, wings);
+    const rig = marker.presetId ? window.GAMMA_PART_LIGHTING.rebuildRig(design.rig, stage, venueType, wings,{sizeId})
+      : simple.isRoundVenue(venueType) ? window.GAMMA_PART_LIGHTING.createRoundRig(stage,venueType,{sizeId}) : simple.createRig(stage, venueType, wings);
     const blocked = !unchanged && venueRigReferenceConflict(project, rig);
-    return { rebuild: !unchanged && !blocked, fits: true, unchanged, blocked, stage, venueType, wings, presetId:marker.presetId };
+    return { rebuild: !unchanged && !blocked, fits: true, unchanged, blocked, stage, venueType, wings, presetId:marker.presetId, ...((window.GAMMA_PART_LIGHTING.isRoundRig(design.rig)||simple.isRoundVenue(venueType))?{roundContext:{sizeId},roundTransition:window.GAMMA_PART_LIGHTING.isRoundRig(design.rig)!==simple.isRoundVenue(venueType),reason:simple.ROUND_REFERENCE_STOP}:{}) };
   }
 
   function venueApplyRebuiltCommonDesign(design, plan) {
-    if (plan.blocked) throw new Error(window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP);
+    if (plan.blocked) throw new Error(plan.reason||window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP);
     const next = projectIoClone(design);
-    next.rig = plan.presetId ? window.GAMMA_PART_LIGHTING.rebuildRig(design.rig, plan.stage, plan.venueType, plan.wings) : window.GAMMA_SIMPLE_LIGHT_MODEL.createRig(plan.stage, plan.venueType, plan.wings);
+    next.rig = plan.presetId ? window.GAMMA_PART_LIGHTING.rebuildRig(design.rig, plan.stage, plan.venueType, plan.wings,plan.roundContext) : window.GAMMA_SIMPLE_LIGHT_MODEL.isRoundVenue(plan.venueType) ? window.GAMMA_PART_LIGHTING.createRoundRig(plan.stage,plan.venueType,plan.roundContext) : window.GAMMA_SIMPLE_LIGHT_MODEL.createRig(plan.stage, plan.venueType, plan.wings);
+    next.version=window.GAMMA_PART_LIGHTING.designVersionForRig(design,next.rig);
     next.stage = { ...plan.stage };
     return window.GAMMA_LIGHT_MODEL.validate(next);
   }
 
-  function renderVenueApplyLightingNote(saved) {
+  function renderVenueApplyLightingNote(saved, previewVenue) {
     const note = document.getElementById("stage-venue-apply-lighting-note");
     if (!note) return null;
-    const plan = VENUE_LIGHTING_SETUP_HIDDEN ? venueApplyCommonRigPlan(state.project, saved) : null;
-    const message = plan?.blocked ? window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP : plan?.rebuild ? "照明（共通24灯セット）を新しい劇場の寸法に合わせて組み直します。"
+    const plan = VENUE_LIGHTING_SETUP_HIDDEN ? venueApplyCommonRigPlan(state.project, saved, previewVenue) : null;
+    const message = plan?.blocked ? (plan.reason||window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP) : plan?.rebuild ? "照明（共通24灯セット）を新しい劇場の寸法に合わせて組み直します。"
       : plan && !plan.fits ? "照明（共通24灯セット）はこの劇場の形・寸法に合わないため、組み直さずにそのまま残します。機材配置の「プリセット」から選び直せます。"
         : "";
-    note.textContent = plan?.presetId && plan.rebuild ? tx("舞台袖と寸法に合わせて照明を組み直します。番号は変えません。明かりは変更後に確認してください。") : message ? tx(message) : "";
+    note.textContent = plan?.roundTransition && plan.rebuild ? tx("照明を変更先の標準セットに組み直します。灯体の番号と配置が変わります。") : plan?.presetId && plan.rebuild ? tx("舞台袖と寸法に合わせて照明を組み直します。番号は変えません。明かりは変更後に確認してください。") : message ? tx(message) : "";
     note.hidden = !message;
     if (VENUE_LIGHTING_SETUP_HIDDEN) {
       if (els.venueApplyConfirm) els.venueApplyConfirm.disabled = !!plan?.blocked;
-      if (els.venueApplyStatus) els.venueApplyStatus.textContent = plan?.blocked ? tx(window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP) : "";
+      if (els.venueApplyStatus) els.venueApplyStatus.textContent = plan?.blocked ? tx(plan.reason||window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP) : "";
     }
     return plan;
   }
@@ -38211,20 +38583,20 @@ ${propsPlotHtml}
   const metres = (stage) => `${stage.W}×${stage.D}×${stage.H}m`;
   function currentLightingVenueTarget() {
     const size = venueSize();
-    return { stage: { W: size.width, D: size.depth, H: size.height || 8 }, venueType: lightingVenueTypeOf(state.project.venue), wings: lightingWingSidesOf(state.project.venue, state.project.venueSize) };
+    return { stage: { W: size.width, D: size.depth, H: size.height || 8 }, venueType: lightingVenueTypeOf(state.project.venue), wings: lightingWingSidesOf(state.project.venue, state.project.venueSize), roundContext:{sizeId:state.project.venueSize} };
   }
   async function venueRigPresetChoices() {
     await ensurePartLightingModel();
     const target = currentLightingVenueTarget();
     const rows = [];
     let simpleReason = "";
-    try { window.GAMMA_SIMPLE_LIGHT_MODEL.validateStage(target.stage, target.venueType); }
+    try { window.GAMMA_SIMPLE_LIGHT_MODEL.validateStage(target.stage, target.venueType,target.roundContext); }
     catch (_) {
       simpleReason = !window.GAMMA_SIMPLE_LIGHT_MODEL.THEATRE_VENUE_TYPES.includes(target.venueType)
         ? window.GAMMA_SIMPLE_LIGHT_MODEL.UNSUPPORTED_VENUE
         : `この劇場には合いません（間口4〜24m・奥行3〜16m・高さ3〜14mの舞台用です。いまの舞台は${metres(target.stage)}）`;
     }
-    for(const preset of window.GAMMA_PART_LIGHTING.presetChoices)rows.push({key:'parts-'+preset.id,group:'venue',name:preset.name,count:simpleReason?null:window.GAMMA_PART_LIGHTING.createRig(target.stage,target.venueType,preset.id,target.wings).fixtures.length,lead:'かんたん照明は標準セットだけで使えます。',detail:'元のショーを残し、新しい版で照明を組み直します。',why:'舞台袖と寸法に合わせて配置します。番号は変えません。',available:!simpleReason,reason:simpleReason});
+    for(const preset of window.GAMMA_PART_LIGHTING.presetChoices)rows.push({key:'parts-'+preset.id,group:'venue',name:preset.name,count:simpleReason?null:window.GAMMA_PART_LIGHTING.createRig(target.stage,target.venueType,preset.id,target.wings,target.roundContext).fixtures.length,lead:'かんたん照明は標準セットだけで使えます。',detail:'元のショーを残し、新しい版で照明を組み直します。',why:window.GAMMA_SIMPLE_LIGHT_MODEL.isRoundVenue(target.venueType)?'照明を変更先の標準セットに組み直します。灯体の番号と配置が変わります。':'舞台袖と寸法に合わせて配置します。番号は変えません。',available:!simpleReason,reason:simpleReason});
     let catalog = null, catalogError = "";
     try { catalog = await loadLightingCatalog(); }
     catch (_) { catalogError = "劇場カタログを読み込めませんでした。通信を確かめて、もう一度開いてください。"; }
@@ -38257,7 +38629,7 @@ ${propsPlotHtml}
           why: "実在劇場の設備・電源・DMX・吊荷重・レーザー安全は決めません（概念上の仕込み）。", available: true, reason: "" });
       }
     }
-    return { stage: target.stage, venueType: target.venueType, wings: target.wings, rows, catalogError };
+    return { stage: target.stage, venueType: target.venueType, wings: target.wings, roundContext:target.roundContext, rows, catalogError };
   }
   async function venueRigPresetDesign(key) {
     const list = await venueRigPresetChoices();
@@ -38266,7 +38638,7 @@ ${propsPlotHtml}
     const row = list.rows.find((item) => item.key === key) || (legacy ? {name:legacy.name,available:true} : null);
     if (!row) throw new Error("選んだ型が見つかりません。");
     if (!row.available) throw new Error(row.reason);
-    if(key.startsWith('parts-'))return {kind:'parts',name:row.name,rig:window.GAMMA_PART_LIGHTING.createRig(list.stage,list.venueType,key.slice(6),list.wings),lights:{},stage:list.stage};
+    if(key.startsWith('parts-'))return {kind:'parts',name:row.name,rig:window.GAMMA_PART_LIGHTING.createRig(list.stage,list.venueType,key.slice(6),list.wings,list.roundContext),lights:{},stage:list.stage};
     if (key === "simple-24") return { kind: "simple", name: row.name, venueType: list.venueType, stage: list.stage, wings: list.wings };
     const catalog = await loadLightingCatalog();
     const preset = catalog.presets.find((item) => item.id === key);
@@ -38290,7 +38662,7 @@ ${propsPlotHtml}
       || !els.venueApplyPresetSelect.options.length;
     if (els.venueApplyConfirm) els.venueApplyConfirm.disabled = (venueApplyChoice === "preset"
       && (!els.venueApplyPresetSelect || !els.venueApplyPresetSelect.options.length))
-      || (venueApplyChoice === "file" && !venueApplyCompatibleFile(pendingVenueApply?.venue));
+      || (venueApplyChoice === "file" && !venueApplyCompatibleFile(pendingVenueApply?.venue, pendingVenueApply?.previewVenue));
   }
 
   window.addEventListener("stageSketchProject:venueReceipt", event => {
@@ -38346,10 +38718,9 @@ ${propsPlotHtml}
   }
 
   /* 未反映の saved をレポート入力へ。会場・規模が無ければ null。 */
-  function venueSwitchReportCandidate(saved) {
-    const target = VENUES.byId(saved && saved.id);
+  function venueSwitchReportCandidate(saved, target = VENUES.byId(saved && saved.id)) {
     if (!target) return null;
-    const sizeId = venueApplySizeId(saved);
+    const sizeId = venueApplySizeId(saved, target);
     const size = VENUES.sizeById(target, sizeId);
     if (!size) return null;
     return {
@@ -38362,14 +38733,14 @@ ${propsPlotHtml}
 
   let lastVenueSwitchReport = null;
 
-  function renderVenueSwitchReport(saved) {
+  function renderVenueSwitchReport(saved, previewVenue) {
     if (!els.venueApplyReport) return;
     lastVenueSwitchReport = null;
     // いまと同じ会場・同じ規模へ「反映」するときは何も変わらないので出さない。
     const sameVenue = saved && saved.id === state.project.venue;
     const sameSize = sameVenue && venueApplySizeId(saved) === state.project.venueSize;
     if (sameVenue && sameSize) { els.venueApplyReport.hidden = true; return; }
-    const candidate = venueSwitchReportCandidate(saved);
+    const candidate = venueSwitchReportCandidate(saved, previewVenue);
     const api = window.SHOSAI_VENUE_REPORT;
     if (!candidate || !api) { els.venueApplyReport.hidden = true; return; }
     const scenes = venueSwitchReportScenes();
@@ -38433,6 +38804,11 @@ ${propsPlotHtml}
     });
   }
 
+  function stagePrintWindowScriptTag() {
+    const url = new URL("./stage-print-window.js", window.location.href);
+    return `<script src="${escapeHtml(url.href)}"></script>`;
+  }
+
   function venueSwitchReportPrintDocument(payload) {
     const rows = payload.report.rows.map((row) => `<tr><td>${escapeHtml(sceneDisplayNumber(row.id) || "")}</td><td>${escapeHtml(row.title)}</td><td>${escapeHtml(venueSwitchIssueSummary(row.issues))}</td></tr>`).join("");
     return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>${escapeHtml(payload.venueLabel)} — 壊れるシーン</title>
@@ -38440,18 +38816,10 @@ ${propsPlotHtml}
 h1{font-size:18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px;text-align:left;vertical-align:top;font-size:13px}
 th{background:#eee}#venue-report-print{min-width:44px;min-height:44px;padding:6px 16px;font:inherit;color:#222;background:#fff;border:1px solid #999;cursor:pointer}
 @media print{body{margin:8mm}#venue-report-print{display:none}}</style></head>
-<body><button type="button" id="venue-report-print">${escapeHtml(tx("印刷"))}</button><h1>${escapeHtml(payload.venueLabel)} へ替えると壊れるシーン</h1>
+<body data-stage-print-window="venue"><button type="button" id="venue-report-print">${escapeHtml(tx("印刷"))}</button><h1>${escapeHtml(payload.venueLabel)} へ替えると壊れるシーン</h1>
 <table><thead><tr><th>シーン</th><th>題</th><th>影響</th></tr></thead><tbody>${rows}</tbody></table>
 <p>反映は止まりません。目安としてご覧ください。自動では直しません。</p>
-<script>
-document.getElementById("venue-report-print").addEventListener("click", function () { window.print(); });
-document.addEventListener("keydown", function (event) {
-  if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && !event.repeat && !event.isComposing && event.key.toLowerCase() === "p") {
-    event.preventDefault();
-    window.print();
-  }
-});
-<\/script>
+${stagePrintWindowScriptTag()}
 </body></html>`;
   }
 
@@ -38516,8 +38884,8 @@ document.addEventListener("keydown", function (event) {
         ? tx("{nextVersion}を作り、元の{version}はショー一覧に残します。").replace("{nextVersion}", () => nextVersionLabel(state.project.versionLabel)).replace("{version}", () => state.project.versionLabel || "v1")
         : tx("このショーのバージョンは変えません。");
       if (nativeProject && els.venueApplyVersionDetail) els.venueApplyVersionDetail.textContent = tx(versioned
-        ? "別のプロジェクトへ保存し、保存した内容を確かめてから切り替えます。元のファイルは残します。"
-        : "この劇場をショーへ適用します。適用の前に、今の内容を別に保存して確かめます。版の番号は増えません。");
+        ? "劇場を変えると、元のショーを残して新しい版のファイルを作ります。保存先を選んでください。"
+        : "このショーのバージョンは変えません。");
       if (els.venueApplyStatus) els.venueApplyStatus.textContent = "";
       if (els.venueApplyConfirm) els.venueApplyConfirm.disabled = false;
       return;
@@ -38539,13 +38907,19 @@ document.addEventListener("keydown", function (event) {
         : tx("「{venue}」をショーへ反映します。照明機材の始め方を選んでください。").replace("{venue}", () => saved.label || tx("この劇場"));
     }
     if (els.venueApplyStatus) els.venueApplyStatus.textContent = "";
-    const commonRigPlan = renderVenueApplyLightingNote(saved);
+    const previewVenue = detail.previewVenue;
+    const commonRigPlan = renderVenueApplyLightingNote(saved, previewVenue);
     if(hasVenueDependentLighting(state.project) && els.venueApplySummary && !commonRigPlan?.rebuild) els.venueApplySummary.textContent += " " + tx("劇場の形や寸法が変わると、現在の照明が動かなくなる可能性があります。変更後に各シーンの照明を点検してください。");
     if(els.venueApplySimple) {
-      try {window.GAMMA_SIMPLE_LIGHT_MODEL.validateStage((()=>{const z=VENUES.sizeById(VENUES.byId(saved.id),venueApplySizeId(saved));return {W:z.width,D:z.depth,H:z.height||8};})(),saved.lightingPresetBasis?.venueId||saved.id);els.venueApplySimple.disabled=false;}
-      catch {els.venueApplySimple.disabled=true;}
+      try {
+        const target = previewVenue || VENUES.byId(saved.id);
+        const size = VENUES.sizeById(target, venueApplySizeId(saved, target));
+        window.GAMMA_SIMPLE_LIGHT_MODEL.validateStage({ W: size.width, D: size.depth, H: size.height || 8 },
+          saved.lightingPresetBasis?.venueId || saved.id);
+        els.venueApplySimple.disabled = false;
+      } catch (_) { els.venueApplySimple.disabled = true; }
     }
-    renderVenueSwitchReport(saved);   // G-A: 壊れるシーンを先に見せる（反映は止めない）
+    renderVenueSwitchReport(saved, previewVenue);   // G-A: 壊れるシーンを先に見せる（反映は止めない）
     const versioned = venueApplyNeedsVersion(saved);
     if (els.venueApplyVersion) els.venueApplyVersion.hidden = false;
     if (els.venueApplyVersionTitle) {
@@ -38563,8 +38937,8 @@ document.addEventListener("keydown", function (event) {
           : tx("このショーのバージョンは変えません。次に劇場を変更するときは、新しい版を作って元の版を残します。");
     }
     if (nativeProject && els.venueApplyVersionDetail) els.venueApplyVersionDetail.textContent = tx(versioned
-      ? "別のプロジェクトへ保存し、保存した内容を確かめてから切り替えます。元のファイルは残します。"
-      : "この劇場をショーへ適用します。適用の前に、今の内容を別に保存して確かめます。版の番号は増えません。");
+      ? "劇場を変えると、元のショーを残して新しい版のファイルを作ります。保存先を選んでください。"
+      : "このショーのバージョンは変えません。");
     if (VENUE_LIGHTING_SETUP_HIDDEN) {
       /* ★#16: 選択・候補読込は省略。keep は照明を保持し、対応する型だけ再構築。 */
       venueApplyChoice = "keep";
@@ -38578,10 +38952,10 @@ document.addEventListener("keydown", function (event) {
     if (els.venueApplyPreset) els.venueApplyPreset.disabled = true;
     if (els.venueApplyFile) {
       els.venueApplyFile.hidden = !pendingLightingFile;
-      els.venueApplyFile.disabled = !venueApplyCompatibleFile(saved);
+      els.venueApplyFile.disabled = !venueApplyCompatibleFile(saved, previewVenue);
     }
     if (els.venueApplyFileSummary && pendingLightingFile) {
-      els.venueApplyFileSummary.textContent = venueApplyCompatibleFile(saved)
+      els.venueApplyFileSummary.textContent = venueApplyCompatibleFile(saved, previewVenue)
         ? `「${pendingLightingFile.fileName}」の灯体${pendingLightingFile.design.rig.fixtures.length}台とLXキューを使います。現在の照明はこの劇場で組み直されます。`
         : `「${pendingLightingFile.fileName}」はこの劇場の舞台寸法と一致しません。`;
     }
@@ -38592,7 +38966,7 @@ document.addEventListener("keydown", function (event) {
       if (request !== venueApplyRequest || pendingVenueApply !== detail) return;
       const basis = venueApplyBasis(detail);
       const presets = catalog.presets.filter((preset) => preset.venueType === basis?.venueId
-        && venueApplyCompatiblePreset(saved, preset));
+        && venueApplyCompatiblePreset(saved, preset, previewVenue));
       presets.forEach((preset) => {
         const option = document.createElement("option");
         option.value = preset.id;
@@ -38660,14 +39034,19 @@ document.addEventListener("keydown", function (event) {
   async function applyVenueSetupChoice() {
     const detail = pendingVenueApply;
     const sourceOwner = nativeProject?.identity();
-    const saved = detail?.venue;
+    let saved = detail?.venue;
     const choice = editionAllows("venueLighting") ? venueApplyChoice : "manual";
-    if (!saved || !els.venueApplyConfirm || (detail.transitionIsCurrent && !detail.transitionIsCurrent())) return;
+    if (!saved || detail.applying || !els.venueApplyConfirm || (detail.transitionIsCurrent && !detail.transitionIsCurrent())) return;
     if (!editionAllows("venueLighting") && hasVenueDependentLighting(state.project)) return;
+    detail.applying = true;
     els.venueApplyConfirm.disabled = true;
     if (els.venueApplyStatus) els.venueApplyStatus.textContent = editionAllows("venueLighting") && choice !== "keep" ? "劇場と照明機材の選択を保存しています…" : sx("劇場を保存しています…", "Saving the venue…");
     let lightingNote = "";
     try {
+      if (detail.registerVenue) {
+        saved = detail.registerVenue();
+        if (!saved) throw new Error("この端末の劇場ライブラリへ保存できませんでした。");
+      }
       const buildCandidate = async () => {
         const current = state.project;
         const versioned = venueApplyNeedsVersion(saved);
@@ -38696,7 +39075,7 @@ document.addEventListener("keydown", function (event) {
             if (current !== state.project || detail !== pendingVenueApply || (detail.transitionIsCurrent && !detail.transitionIsCurrent())) throw new Error("劇場を安全に保存できなかったため、反映を止めました。");
           }
           const plan = venueApplyCommonRigPlan(current, saved);
-          if (plan?.blocked) throw Object.assign(new Error(tx(window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP)), { venueReferenceBlocked: true });
+          if (plan?.blocked) throw Object.assign(new Error(tx(plan.reason||window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP)), { venueReferenceBlocked: true, venueReferenceReason:plan.reason||window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP });
           if (plan?.rebuild) {
             try {
               project.lightingDesign = venueApplyRebuiltCommonDesign(project.lightingDesign, plan);
@@ -38758,7 +39137,7 @@ document.addEventListener("keydown", function (event) {
           const {next,versioned} = await buildCandidate();
           const doc = makeProjectExportDocument(next.project,true,next.projectFileEnvelope);
           refreshSectionDurationCache(doc.project);
-          return {show:JSON.stringify(doc),title:next.project.title,versioned};
+          return {show:JSON.stringify(doc),title:next.project.title,versioned,explainVenueChange:versioned};
         },detail.nativeOperationId,detail.documentTransition);
         if (receipt.stale) return;
         if (receipt.ok !== true) {
@@ -38775,7 +39154,9 @@ document.addEventListener("keydown", function (event) {
           // Catch preserves receipt text/path; other errors use the generic sentence.
           throw Object.assign(Error("venue receipt"), {venueReceiptText:`${message}${phase ? ' ' + phase : ''}${detail ? ' ' + detail : ''}${location}`});
         }
-        announce(tx("劇場をプロジェクトへ保存し、保存した内容を確かめました。"));
+        announce(tx(receipt.hasFile === false
+          ? "劇場を決めました。このショーはまだファイルに保存していません。⌘S で保存先を選べます。"
+          : "劇場をプロジェクトへ保存し、保存した内容を確かめました。"));
       } else {
         const {next,current,versioned,project} = await buildCandidate();
         const resultMessage = (versioned
@@ -38793,10 +39174,12 @@ document.addEventListener("keydown", function (event) {
       if (detail !== pendingVenueApply || (nativeProject && !nativeProject.matches(sourceOwner))) return;
       if (els.venueApplyStatus) els.venueApplyStatus.textContent = error.stage === "capability"
         ? tx("このMac版は劇場を適用するための保存に対応していません。アプリを更新してください。")
-        : error.venueReferenceBlocked ? tx(window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP)
+        : error.venueReferenceBlocked ? tx(error.venueReferenceReason||window.GAMMA_SIMPLE_LIGHT_MODEL.REFERENCE_STOP)
         : typeof error.venueReceiptText === "string" ? error.venueReceiptText : tx("劇場を適用できませんでした。劇場の編集は残っています。");
       if (choice === "keep") els.venueApplyConfirm.disabled = !!error.venueReferenceBlocked;
       else setVenueApplyChoice(venueApplyChoice);
+    } finally {
+      detail.applying = false;
     }
   }
 
@@ -38880,8 +39263,7 @@ document.addEventListener("keydown", function (event) {
       // 平面図で隠している吊物は掴めない（見えないものを掴むことになるため）
       if (L.plan && !state.showFlown && isFlown(piece)) return false;
       // 消している図の照明も同じ（見えないものを掴ませない）
-      if (piece.type === "light"
-        && !(L.plan ? state.showLightsPlan : state.showLightsFront)) return false;
+      if (piece.type === "light" && !lightPieceVisible(L)) return false;
       return Boolean(performerMountPick) || !isLocked(piece);
     });
     if (!wantLight && tool === "select") {
@@ -38893,11 +39275,18 @@ document.addEventListener("keydown", function (event) {
     return pieceAtSelectionBounds(point, candidates, (piece) => selectionBounds(piece, L));
   }
 
+  // 灯の駒は描かない（LIGHT_PIECES_SHOWN=false・docs/NOT_DOING.md:43）。描かないものは掴ませない。
+  // 描画（drawScene の lightPieces）と当たり判定は必ずこの定数と同じ条件にする。保存データの駒は残す。
+  const LIGHT_PIECES_SHOWN = false;
+  function lightPieceVisible(L) {
+    return LIGHT_PIECES_SHOWN && (L.plan ? state.showLightsPlan : state.showLightsFront);
+  }
+
   // 灯体の印を掴んだか。当たる場所より先に見る（重なることがあるため）
   // 錠が掛かった明かりは灯体ごと素通しにする（当たり判定を持たない）
   function fixtureAt(point, L) {
     if (!editionAllows("lightRender")) return null;
-    if (!(L.plan ? state.showLightsPlan : state.showLightsFront)) return null;
+    if (!lightPieceVisible(L)) return null;
     const lights = sc().pieces.filter((piece) => piece.type === "light" && !isLocked(piece));
     for (let i = lights.length - 1; i >= 0; i -= 1) {
       const at = beamSource(lights[i], L);
@@ -39918,29 +40307,22 @@ document.addEventListener("keydown", function (event) {
     }
   }
 
-  // パネルはクリック元の図から出さない。正面図では姿勢帯の手前、平面図では図の下端まで。
+  // Use the board column horizontally and the work area above the timeline vertically.
   function gammaFloatingPanelBounds() {
-    const canvasEl = floatingInspectorAnchor.view === "plan" ? planCanvas : canvas;
-    const rect = canvasEl?.getBoundingClientRect();
-    if (!rect) return null;
+    const center = colEls.center?.getBoundingClientRect();
+    if (!center?.width) return null;
     const edge = 16;
-    const host = document.querySelector(".stage-sketch-grid");
-    const hostRect = host?.getBoundingClientRect();
-    const centerRect = document.getElementById("stage-col-center")?.getBoundingClientRect();
-    const poseStrip = els.poseStrip?.getBoundingClientRect();
-    const visualBottom = floatingInspectorAnchor.view === "front" && poseStrip && poseStrip.top > rect.top && poseStrip.top < rect.bottom
-      ? poseStrip.top : rect.bottom;
-    const left = Math.max(rect.left, hostRect?.left || 0, 0) + edge;
-    const right = Math.min(rect.right, hostRect?.right || innerWidth, innerWidth) - edge;
+    const left = Math.max(center.left, 0) + edge;
+    const right = Math.min(center.right, innerWidth) - edge;
     const headerBottom = document.querySelector(".stage-sketch-head")?.getBoundingClientRect().bottom || 0;
-    const top = Math.max(rect.top, centerRect?.top || 0, hostRect?.top || 0, headerBottom, 0) + edge;
-    const zoomControls = canvasEl.closest(".stage-canvas-wrap")?.querySelector(".stage-zoom-fab");
-    const zoomRect = zoomControls?.getBoundingClientRect();
-    // Reserve the visible zoom row as well as the drawing, including after a drag or resize.
-    const controlGap = parseFloat(getComputedStyle(canvasEl).getPropertyValue("--gamma-gap")) || 8;
-    const controlsTop = zoomRect?.width && zoomRect?.height ? zoomRect.top - controlGap : Infinity;
-    const bottom = Math.min(visualBottom - edge, controlsTop, (centerRect?.bottom || innerHeight) - edge, (hostRect?.bottom || innerHeight) - edge, gammaFloatingPanelBottom() - edge);
+    const top = Math.max(headerBottom, 0) + edge;
+    const bottom = gammaFloatingPanelBottom() - edge;
     return { left, right: Math.max(left, right), top, bottom: Math.max(top, bottom) };
+  }
+
+  function sizeGammaFloatingPanel(panel, bounds) {
+    panel.style.maxWidth = `${bounds.right - bounds.left}px`;
+    panel.style.maxHeight = `${bounds.bottom - bounds.top}px`;
   }
 
   function clampGammaFloatingPanelPosition(left, top, width, height) {
@@ -39952,23 +40334,13 @@ document.addEventListener("keydown", function (event) {
     };
   }
 
-  // 浮動パネルはスクロール列の外、舞台グリッド直下へ置く。
-  // 親の境界線とスクロール量を含めて、表示座標を親内の座標へ変換する。
   function setGammaFloatingPanelViewportPosition(panel, left, top) {
     const apply = (nextLeft, nextTop) => {
-      const parent = panel.offsetParent || panel.parentElement;
-      const parentRect = parent?.getBoundingClientRect();
-      panel.style.left = `${nextLeft - (parentRect?.left || 0) - (parent?.clientLeft || 0) + (parent?.scrollLeft || 0)}px`;
-      panel.style.top = `${nextTop - (parentRect?.top || 0) - (parent?.clientTop || 0) + (parent?.scrollTop || 0)}px`;
+      panel.style.left = `${nextLeft}px`;
+      panel.style.top = `${nextTop}px`;
     };
     apply(left, top);
-    // 通常列から absolute へ切り替えると親列の高さが変わることがある。
-    // 切替後の実座標でもう一度図内へ合わせる。
-    const placed = panel.getBoundingClientRect();
-    const corrected = clampGammaFloatingPanelPosition(left, top, placed.width, placed.height);
-    if (Math.abs(corrected.left - placed.left) > 0.5 || Math.abs(corrected.top - placed.top) > 0.5) {
-      apply(corrected.left, corrected.top);
-    }
+    // Inspector controls may change height later in the current render.
     requestAnimationFrame(() => {
       if (!panel.classList.contains("gamma-selection-floating")) return;
       const settled = panel.getBoundingClientRect();
@@ -39988,8 +40360,11 @@ document.addEventListener("keydown", function (event) {
     if (!inspector?.classList.contains("gamma-selection-floating") || floatingInspectorRefreshFrame || drag?.el === inspector) return;
     floatingInspectorRefreshFrame = requestAnimationFrame(() => {
       floatingInspectorRefreshFrame = 0;
-      if (!inspector.classList.contains("gamma-selection-floating")) return;
+      if (!inspector.classList.contains("gamma-selection-floating") || drag?.el === inspector) return;
       if (inspector.dataset.gammaUserMoved === "true") {
+        const bounds = gammaFloatingPanelBounds();
+        if (!bounds) return;
+        sizeGammaFloatingPanel(inspector, bounds);
         const rect = inspector.getBoundingClientRect();
         const position = clampGammaFloatingPanelPosition(rect.left, rect.top, rect.width, rect.height);
         setGammaFloatingPanelViewportPosition(inspector, position.left, position.top);
@@ -39999,7 +40374,8 @@ document.addEventListener("keydown", function (event) {
       updateInspector();
     });
   }
-  document.getElementById("stage-col-center")?.addEventListener("scroll", scheduleFloatingInspectorRefresh, { passive: true });
+  colEls.center?.addEventListener("scroll", scheduleFloatingInspectorRefresh, { passive: true });
+  document.getElementById("view-stage")?.addEventListener("scroll", scheduleFloatingInspectorRefresh, { passive: true });
   window.addEventListener("gamma-workspace-change", () => { updateInspector(); scheduleFloatingInspectorRefresh(); });
 
   function syncPointSourceControls(piece) {
@@ -40129,7 +40505,8 @@ document.addEventListener("keydown", function (event) {
       const button = document.createElement("button");
       button.type = "button"; button.id = "stage-performer-mount"; button.className = "stage-minor-action";
       button.addEventListener("click", beginPerformerMountPick);
-      const status = document.createElement("p"); status.id = "stage-performer-mount-status"; status.setAttribute("role", "status");
+      const status = document.createElement("p"); status.id = "stage-performer-mount-status"; status.className = "stage-tip-hint"; status.setAttribute("role", "status");
+      button.setAttribute("aria-describedby", status.id);
       const targets = document.createElement("div"); targets.id = "stage-performer-mount-targets";
       targets.setAttribute("role", "listbox"); targets.setAttribute("aria-labelledby", status.id);
       host.append(button, status, targets); els.selectionControls.prepend(host);
@@ -40141,14 +40518,15 @@ document.addEventListener("keydown", function (event) {
     host.hidden = !visible;
     const button = host.querySelector("button"), status = host.querySelector("p"), targets = host.lastElementChild;
     button.textContent = tx(performerMountPick ? "やめる" : piece?.mountOn ? "降ろす" : "上に乗せる");
-    button.disabled = !visible || !performerMountEditingAllowed(piece)
-      || (!piece?.mountOn && !performerMountCandidates(piece).length);
-    button.title = visible && !piece?.mountOn && !performerMountCandidates(piece).length
-      ? tx("乗せる相手の演者がいません。") : "";
+    const noPartner = visible && !piece.mountOn && !performerMountCandidates(piece).length;
+    button.disabled = !visible || !performerMountEditingAllowed(piece) || noPartner;
+    const reason = noPartner ? tx("乗せる相手の演者がいません。") : "";
+    button.title = reason;
     button.setAttribute("aria-expanded", String(Boolean(performerMountPick)));
     button.setAttribute("aria-controls", targets.id);
-    status.hidden = targets.hidden = !performerMountPick;
-    status.textContent = performerMountPick ? tx("乗せる相手を選んでください（矢印キーで移動、Enter で確定、Esc で取消）") : "";
+    targets.hidden = !performerMountPick;
+    status.hidden = targets.hidden && !reason;
+    status.textContent = performerMountPick ? tx("乗せる相手を選んでください（矢印キーで移動、Enter で確定、Esc で取消）") : reason;
     if (!performerMountPick) { targets.replaceChildren(); delete targets.dataset.key; return; }
     const key = JSON.stringify(performerMountPick.candidates) + lang;
     if (targets.dataset.key === key) return;
@@ -40221,15 +40599,13 @@ document.addEventListener("keydown", function (event) {
         .some((entry) => entry.piece === piece || entry.seri === piece);
       els.seriWarning.hidden = !involved;
     }
-    /* 「何も選んでいないときの案内」は説明文なので「?」の側で出し入れする。
-     * ここで勝手に出すと、畳んだはずの文が選ぶたびに戻ってくる。 */
     els.selectionControls.hidden = !piece;
     const inspector = els.selectionControls?.closest('[data-panel="inspector"]');
     if (inspector) {
       const newSelection = piece && (piece.id !== lastInspectorSelectionId
         || floatingInspectorAnchor.serial !== lastInspectorAnchorSerial);
       if (piece) {
-        inspector.hidden = false;
+        if (inspector.hidden) inspector.hidden = false;
         if (newSelection) {
           inspector.classList.remove("is-collapsed");
           const body = inspector.querySelector(".stage-panel-body");
@@ -40268,6 +40644,7 @@ document.addEventListener("keydown", function (event) {
       const shouldFloat = Boolean(piece && floating && !tabletUi && !phoneViewerActive && !document.body.classList.contains("stage-fullscreen"));
       const floatingRoot = document.querySelector(".stage-sketch-grid");
       const wasPortaled = inspector.parentElement === floatingRoot;
+      if (!piece && !inspector.hidden) inspector.hidden = true;
       inspector.classList.toggle("gamma-selection-floating", shouldFloat);
       inspector.classList.toggle('stage-surface-compact', shouldFloat && innerHeight < 760 && inspector.dataset.surfaceExpanded !== 'true');
       let expand=inspector.querySelector('.stage-surface-expand');
@@ -40286,7 +40663,7 @@ document.addEventListener("keydown", function (event) {
       }
       if (!shouldFloat) {
         // 通常の右列へ戻すときは、浮動時の座標と寸法を残さない。
-        ["position", "left", "top", "width", "maxHeight", "zIndex", "pointerEvents"].forEach((key) => {
+        ["position", "left", "top", "width", "maxWidth", "maxHeight", "zIndex", "pointerEvents"].forEach((key) => {
           inspector.style[key] = "";
         });
         delete inspector.dataset.gammaPositionLocked;
@@ -40302,18 +40679,16 @@ document.addEventListener("keydown", function (event) {
         const rect = canvasEl?.getBoundingClientRect();
         const bounds = gammaFloatingPanelBounds();
         if (rect && bounds) {
-          const preferredWidth = 240;
-          const panelWidth = Math.min(preferredWidth, Math.max(160, bounds.right - bounds.left));
-          inspector.style.width = `${panelWidth}px`;
-          inspector.style.maxHeight = `${Math.max(36, Math.min(620, bounds.bottom - bounds.top))}px`;
+          sizeGammaFloatingPanel(inspector, bounds);
+          const { width: panelWidth, height: measuredHeight } = inspector.getBoundingClientRect();
           const box = selectionBounds(piece, layout(floatingInspectorAnchor.view));
           const objectOnLeft = box.x + box.w / 2 < W / 2;
           const x = objectOnLeft ? bounds.right-panelWidth : bounds.left;
           inspector.dataset.gammaPanelSide = 'opposite';
           const objectTop = rect.top + box.y * rect.height / H;
           const objectBottom = rect.top + (box.y + box.h) * rect.height / H;
-          const panelHeight = Math.min(inspector.getBoundingClientRect().height, bounds.bottom - bounds.top);
-          // まず対象の上端へ合わせ、図の下端へ届くときだけ対象の下端に合わせて上へ出す。
+          const panelHeight = Math.min(measuredHeight, bounds.bottom - bounds.top);
+          // Prefer the top of the selected piece if the panel fits there.
           const y = objectTop + panelHeight <= bounds.bottom
             ? objectTop
             : objectBottom - panelHeight;
@@ -40333,6 +40708,10 @@ document.addEventListener("keydown", function (event) {
           inspector.dataset.gammaPositionLocked = "true";
         }
       }
+    }
+    if (tabletUi) {
+      if (!piece && tabletUi.groupId === "inspect" && !tabletUi.drawer.hidden) closeTabletDrawer();
+      else syncTabletWorkspace();
     }
     renderPoseStrip(piece);
     if (els.pieceBuildRow) {
@@ -40463,24 +40842,6 @@ document.addEventListener("keydown", function (event) {
     if (els.pieceLock) els.pieceLock.hidden = multi;
     if (els.delete) els.delete.hidden = multi;
   }
-
-  // ブラウザの幅を変えたあとも、対象の図の中に収める。
-  // 自分で動かしたパネルも、選択し直すまでは位置を保つ。
-  window.addEventListener("resize", () => {
-    const inspector = els.selectionControls?.closest('[data-panel="inspector"]');
-    if (!inspector?.classList.contains("gamma-selection-floating")) return;
-    if (inspector.dataset.gammaPositionLocked !== "true") {
-      updateInspector();
-      return;
-    }
-    const rect = inspector.getBoundingClientRect();
-    const position = clampGammaFloatingPanelPosition(rect.left, rect.top, rect.width, rect.height);
-    setGammaFloatingPanelViewportPosition(
-      inspector,
-      position.left,
-      position.top,
-    );
-  });
 
   /* 正面図の下の姿勢帯。毎回39枚を描き直すと重いので、
      同じ演者・同じ色・同じ言語の間は組み直さず、ハイライトだけ動かす。 */
@@ -40679,7 +41040,6 @@ document.addEventListener("keydown", function (event) {
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     render();
     persistSoon();
     announce(piece.type === "light"
@@ -40713,7 +41073,8 @@ document.addEventListener("keydown", function (event) {
       if (button.parentElement !== heading) heading.append(button);
     } else {
       button.removeAttribute("aria-haspopup"); button.textContent = tx("駒を貼り付ける");
-      if (button.parentElement !== els.selectionControls.parentElement) els.selectionControls.before(button);
+      const tools = document.querySelector(".stage-center-bar .stage-tool-grid, .stage-tablet-top-controls .stage-tool-grid, .gm-rail-tools");
+      if (tools && button.parentElement !== tools) tools.append(button);
     }
   }
   function copySelectedPieces() {
@@ -41157,7 +41518,7 @@ document.addEventListener("keydown", function (event) {
     const L = layout(viewOf(sourceCanvas)), point = fromButton ? null : pointFromEvent(event);
     const piece = fromButton ? selectedPiece() : pieceAtSelectionBounds(point, sc().pieces.filter(item => !isLocked(item)
       && !(L.plan && !state.showFlown && isFlown(item))
-      && (item.type !== "light" || (L.plan ? state.showLightsPlan : state.showLightsFront))), item => selectionBounds(item, L));
+      && (item.type !== "light" || lightPieceVisible(L))), item => selectionBounds(item, L));
     if (!piece) return;
     event.preventDefault(); closePieceContextMenu();
     if (!fromButton) { setSelectedPieces([piece.id], piece.id); anchorFloatingInspector(viewOf(sourceCanvas)); updateInspector(); render(); }
@@ -41174,12 +41535,19 @@ document.addEventListener("keydown", function (event) {
       ["詳細", () => openNameDetailTarget({castId: piece.castId || null, piece}, viewOf(sourceCanvas)), multiple || !(piece.castId || piece.setId)],
       ["この位置・姿勢を以降へ", applySelectionForward],
     ];
-    actions.forEach(([label, action, disabled]) => {
+    actions.forEach(([label, action, disabled], index) => {
       const button = document.createElement("button"); button.type = "button"; button.setAttribute("role", "menuitem");
       button.textContent = tx(label); button.disabled = Boolean(disabled);
-      if (disabled) button.title = tx(label === "駒を貼り付ける" ? "先に同じショーの駒をコピーしてください。" : multiple ? "駒を1つ選んでください。" : "登録のある駒を選んでください。");
       button.onclick = () => { const canRun = valid(); closePieceContextMenu(true); if (canRun) action(); };
       menu.append(button);
+      if (disabled) {
+        const hint = document.createElement("p");
+        hint.id = `stage-piece-action-hint-${index}`;
+        hint.className = "stage-tip-hint";
+        hint.textContent = button.title = tx(label === "駒を貼り付ける" ? "先に同じショーの駒をコピーしてください。" : multiple ? "駒を1つ選んでください。" : "登録のある駒を選んでください。");
+        button.setAttribute("aria-describedby", hint.id);
+        menu.append(hint);
+      }
     });
     const returnFocus = fromButton ? event.currentTarget : sourceCanvas;
     document.body.append(menu); pieceContextMenu = {menu, canvas: returnFocus};
@@ -41592,8 +41960,7 @@ document.addEventListener("keydown", function (event) {
       if (!piece.castId && !piece.setId) return false;
       if ((piece.type === "light") !== (tool === "light")) return false;
       if (L.plan && !state.showFlown && isFlown(piece)) return false;
-      if (piece.type === "light"
-        && !(L.plan ? state.showLightsPlan : state.showLightsFront)) return false;
+      if (piece.type === "light" && !lightPieceVisible(L)) return false;
       return !isLocked(piece);
     });
     const piece = pieceAtSelectionBounds(point, selectable, (item) => selectionBounds(item, L));
@@ -42725,7 +43092,7 @@ document.addEventListener("keydown", function (event) {
       closeSceneDelete();
     });
   }
-  if (els.showsOpen) els.showsOpen.addEventListener("click", openShows);
+  if (els.showsOpen) els.showsOpen.addEventListener("click", () => openShows(Boolean(document.getElementById("stage-import-json-open"))));
   if (els.showNew) els.showNew.addEventListener("click", newShow);
   if (els.newShowReturn) els.newShowReturn.addEventListener("click", returnFromNewShow);
   if (els.newShowReturnList) els.newShowReturnList.addEventListener("click", openShows);
@@ -43443,6 +43810,7 @@ document.addEventListener("keydown", function (event) {
   if (els.sceneNext) els.sceneNext.addEventListener("click", () => stepScene(1));
   if (els.presentPrev) els.presentPrev.addEventListener("click", () => stepScene(-1));
   if (els.presentNext) els.presentNext.addEventListener("click", () => stepScene(1));
+  mountFullscreenActions();
   if (els.presentClose) els.presentClose.addEventListener("click", toggleStageFullscreen);
   if (els.presentSwap) els.presentSwap.addEventListener("click", swapFullscreenViews);
   if (els.presentMini) els.presentMini.addEventListener("click", swapFullscreenViews);
@@ -43900,13 +44268,6 @@ document.addEventListener("keydown", function (event) {
   }
 
   if (els.sceneSection) els.sceneSection.addEventListener("click", addSection);
-  if (els.rigSave) els.rigSave.addEventListener("click", saveRig);
-  if (els.rigName) {
-    els.rigName.addEventListener("keydown", (e) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === "Enter") { e.preventDefault(); saveRig(); }
-    });
-  }
   /* 照明の取得元。ファイルは検証後も劇場を確定するまで下書きに保持する。 */
   function setLightingSource(kind) {
     if (kind === "preset" && !recommendedLightingAvailable) return;
@@ -44053,6 +44414,10 @@ document.addEventListener("keydown", function (event) {
     els.rehearsalExportRun.addEventListener("click", exportRehearsalProject);
   }
   if (els.importJson) {
+    document.getElementById("stage-import-json-open")?.addEventListener("click", () => {
+      if (nativeProject) nativeProject.request("requestOpen");
+      else els.importJson.click();
+    });
     els.importJson.addEventListener("change", (e) => {
       importProject(e.target.files && e.target.files[0]);
       e.target.value = "";
@@ -44543,6 +44908,7 @@ document.addEventListener("keydown", function (event) {
     const surfaces = roomSurfaces(piece);
     button.disabled = !surfaces;
     button.title = surfaces ? "" : tx("正面を向いた紗幕と背景の壁、客席側の見る位置が必要です。");
+    syncDisabledHint(button, surfaces ? "" : tx("正面の紗幕・背景の壁・客席側の視点が必要です。"));
     if (!surfaces || box.dataset.piece !== piece.id) {
       document.getElementById("stage-room-options").hidden = true;
       box.dataset.piece = piece?.id || "";
@@ -44762,6 +45128,14 @@ document.addEventListener("keydown", function (event) {
     roots.forEach((root) => {
       window.GAMMA_UI.translateDOM(root, { language: lang, lookup: key => packValue("text", text => text[key]) });
     });
+    const feedbackNotice = document.getElementById("stage-feedback-notice");
+    if (feedbackNotice) {
+      feedbackNotice.textContent = lang === "ja" ? window.STAGE_PRIVACY_COPY_JA?.feedback || "" : "";
+      feedbackNotice.hidden = !feedbackNotice.textContent;
+    }
+    if (tabletUi?.groupId === "special-effects" && !tabletUi.drawer.hidden) {
+      tabletUi.drawerTitle.textContent = tx(SPECIAL_EFFECTS_PANEL_TITLE);
+    }
     // These titles are assembled after the DOM translation pass. Rebuild them
     // from their Japanese templates whenever the display language changes.
     syncSaveLocationNotice();
@@ -44842,7 +45216,6 @@ document.addEventListener("keydown", function (event) {
     renderCast();
     renderSets();
     renderLights();
-    renderRigs();
     selectedTextId = null;
     renderScreenTexts();
     syncScreenTextControls();
@@ -45125,18 +45498,29 @@ document.addEventListener("keydown", function (event) {
   els.undo.addEventListener("click", () => dispatchHistory());
   els.redo.addEventListener("click", () => dispatchHistory(true));
 
-  // Keep the existing stored limits visible before typing; never truncate saved data here.
+  // These hints reflect the input limits. Saved names are never truncated here.
   function attachNameLimit(input, limit) {
     if (!input || input.dataset.nameLimit) return;
     input.dataset.nameLimit = String(limit); input.maxLength = limit;
     const hint = document.createElement("small"); hint.id = `${input.id}-limit`;
     hint.className = "stage-name-limit";
+    const atLimitOnly = input === els.projectTitle;
     const update = () => {
+      if (atLimitOnly) {
+        hint.hidden = input.value.length < limit;
+        const ids = (input.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== hint.id);
+        if (!hint.hidden) ids.push(hint.id);
+        if (ids.length) input.setAttribute("aria-describedby", ids.join(" "));
+        else input.removeAttribute("aria-describedby");
+        hint.textContent = tx("最大{max}文字").replace("{max}", String(limit));
+        return;
+      }
       hint.textContent = document.activeElement === input
         ? tx("残り{count}文字（最大{max}文字）").replace("{count}", String(Math.max(0, limit - input.value.length))).replace("{max}", String(limit))
         : tx("最大{max}文字").replace("{max}", String(limit));
     };
-    input.setAttribute("aria-describedby", [input.getAttribute("aria-describedby"), hint.id].filter(Boolean).join(" "));
+    if (atLimitOnly) updateProjectTitleLimit = update;
+    else input.setAttribute("aria-describedby", [input.getAttribute("aria-describedby"), hint.id].filter(Boolean).join(" "));
     hint.setAttribute("data-no-i18n", "");
     new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     input.after(hint);
@@ -45211,7 +45595,7 @@ document.addEventListener("keydown", function (event) {
     layerCtx.setTransform(S, 0, 0, S, 0, 0);
     layerCtx.globalCompositeOperation = "screen";
     layerCtx.filter = `blur(${Math.round(18 * S)}px)`;
-    sc().pieces.filter((piece) => piece.type === "light").forEach((piece) => {
+    sc().pieces.filter((piece) => piece.type === "light" && LIGHT_PIECES_SHOWN).forEach((piece) => {
       const pos = placePiece(piece, L);
       const src = beamSource(piece, L);
       const land = beamLanding(piece, L.size);
@@ -45937,18 +46321,23 @@ document.addEventListener("keydown", function (event) {
       formatRoute: (route) => `${tx("→ 行き先")} ${bamiriPosition(route).text}`,
       propSceneSummary,
       propMovesBetweenScenes,
+      propPerformerRows,
+      onStageArea,
       lightChanges: lightCueChanges,
       cuePresentations: (project) => window.SHOSAI_CUE_SHEET.cuePresentations(project, { tx }),
     };
   }
 
-  function selectedCueSheet(kind, key) {
+  function selectedCueSheet(kind, key, { presentation = false } = {}) {
     const api = window.SHOSAI_CUE_SHEET;
     if (!api) return null;
-    if (kind === "master") return api.buildMasterSheet(state.project, cueSheetHelpers());
-    if (kind === "performer") return api.buildPerformerSheet(state.project, key, cueSheetHelpers());
-    if (kind === "handover") return api.buildHandoverPack(state.project, key, cueSheetHelpers(), { view: cueSheetHandoverView });
-    return api.buildDepartmentSheet(state.project, key, cueSheetHelpers());
+    const project = presentation && sceneAlternatives
+      ? sceneAlternatives.projectCopy(state.project, { presentation: true })
+      : state.project;
+    if (kind === "master") return api.buildMasterSheet(project, cueSheetHelpers());
+    if (kind === "performer") return api.buildPerformerSheet(project, key, cueSheetHelpers());
+    if (kind === "handover") return api.buildHandoverPack(project, key, cueSheetHelpers(), { view: cueSheetHandoverView });
+    return api.buildDepartmentSheet(project, key, cueSheetHelpers());
   }
 
   function showCueSheetList() {
@@ -46023,7 +46412,7 @@ document.addEventListener("keydown", function (event) {
   let cueSheetHandoverView = "plan";
 
   function cueSheetEditingAllowed() {
-    return !STUDY_READ_ONLY && !guestSessionActive() && !phoneViewerActive && !presenting;
+    return !contractReadOnly() && !STUDY_READ_ONLY && !guestSessionActive() && !phoneViewerActive && !presenting;
   }
 
   function cueSheetPieceFromControl(control) {
@@ -46075,7 +46464,7 @@ document.addEventListener("keydown", function (event) {
     const paper = A4[cueSheetOrientation];
     const frame = document.createElement("iframe");
     frame.className = "stage-cue-sheet-a4-frame";
-    frame.setAttribute("title", sheet.title);
+    frame.setAttribute("aria-label", sheet.title);
     frame.style.width = `${paper.w}px`;
     frame.style.height = `${paper.h}px`;
     frame.srcdoc = cueSheetPrintDocument(sheet, { orientation: cueSheetOrientation, preview: true, onePage: cueSheetOnePage });
@@ -46229,45 +46618,9 @@ body { padding: ${A4_MARGIN_PX}px; position: relative; min-height: ${paper.h}px;
 .cue-sheet-preview-break { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #b08a4a; pointer-events: none; }
 .cue-sheet-preview-break span { position: absolute; right: 8px; top: -18px; font-size: 11px; color: #b08a4a; background: #fff; padding: 0 4px; }
 ` : "";
-    const previewScript = options.preview ? `<script>
-(function () {
-  var pageH = ${paper.h}, margin = ${A4_MARGIN_PX}, inner = pageH - margin * 2;
-  var papers = Array.prototype.slice.call(document.querySelectorAll(".cue-sheet-paper"));
-  // 2枚目以降は次のページの頭へ（印刷の break-before: page と同じ位置）
-  papers.forEach(function (paper, index) {
-    if (index === 0) return;
-    var top = paper.offsetTop - margin;
-    var rest = top % inner;
-    if (rest > 0) paper.style.marginTop = (inner - rest) + "px";
-  });
-  var total = Math.max(1, Math.ceil((document.body.scrollHeight - margin * 2) / inner));
-  for (var page = 1; page < total; page += 1) {
-    var line = document.createElement("div");
-    line.className = "cue-sheet-preview-break";
-    line.style.top = (margin + inner * page) + "px";
-    var label = document.createElement("span");
-    label.textContent = "${escapeHtml(tx("ページ"))} " + (page + 1);
-    line.appendChild(label);
-    document.body.appendChild(line);
-  }
-})();
-<\/script>` : "";
-    // Run inside the loaded paper so blob navigation cannot discard an opener's
-    // load listener. Preview iframes never request printing.
-    const printScript = options.autoPrint && !options.preview ? `<script>
-window.addEventListener("load", async function () {
-  await document.fonts?.ready;
-  await Promise.all(Array.from(document.images, function (image) {
-    return image.complete ? Promise.resolve() : new Promise(function (resolve) {
-      image.addEventListener("load", resolve, { once: true });
-      image.addEventListener("error", resolve, { once: true });
-    });
-  }));
-  if (window.closed) return;
-  window.focus();
-  window.print();
-}, { once: true });
-<\/script>` : "";
+    const printData = options.preview
+      ? ` data-stage-print-window="cue-preview" data-page-height="${paper.h}" data-page-margin="${A4_MARGIN_PX}" data-page-label="${escapeHtml(tx("ページ"))}"`
+      : options.autoPrint ? ' data-stage-print-window="cue-auto"' : '';
     return `<!DOCTYPE html><html lang="${escapeHtml(lang)}" data-gamma-print-orientation="${orientation}"><head><meta charset="utf-8"><title>${escapeHtml(sheet.title)}</title>
 <style>
 @page { size: A4 ${orientation}; margin: 10mm; }
@@ -46301,7 +46654,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
 .cue-sheet-table .cue-sheet-notes { min-width: 56mm; }
 .cue-sheet-footnote { margin: 7px 0 0; font-size: 11px; }
 .cue-sheet-legend { margin-top: auto; padding-top: 6px; border-top: 1px solid #bbb; font-size: 11px; }
-</style></head><body>${content}${previewScript}${printScript}</body></html>`;
+</style></head><body${printData}>${content}${printData ? stagePrintWindowScriptTag() : ""}</body></html>`;
   }
 
   function openCueSheetPrint(kind, key) {
@@ -46353,14 +46706,19 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     available: () => editionAllows("cueSheet") && Boolean(els.cueSheetModal && window.SHOSAI_CUE_SHEET),
     choices: () => window.SHOSAI_CUE_SHEET?.listSheets(state.project, { tx }) || [],
     readOnly: () => contractReadOnly() || STUDY_READ_ONLY || guestSessionActive(),
+    contractViewing() {
+      return this.available() && !STUDY_READ_ONLY && !guestSessionActive() && contractReadOnly();
+    },
     selection: () => viewingCueSheet ? { ...viewingCueSheet } : null,
+    cueTimingCount: () => cueTimingCountText(cueTimingReviewRows().length, { viewedPlan: true }),
     publicationContext() {
       if (!this.available() || this.readOnly()) return null;
       return { showId: state.project.id };
     },
     publicationSnapshot(department) {
       if (!this.available() || this.readOnly()) return null;
-      return { showId: state.project.id, sheet: window.STAGE_Q_LINK_MODEL.fromSheet(selectedCueSheet("department", department), lang) };
+      const sheet = selectedCueSheet("department", department, { presentation: true });
+      return { showId: state.project.id, sheet: window.STAGE_Q_LINK_MODEL.fromSheet(sheet, lang) };
     },
     mount(target) {
       const ownedFrame=document.getElementById("gamma-run-of-show-frame")?.contentDocument?.getElementById("cue-sheet-frame");
@@ -46845,7 +47203,6 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   if (els.aboutClose) els.aboutClose.addEventListener("click", closeAbout);
   if (els.aboutBackdrop) els.aboutBackdrop.addEventListener("click", closeAbout);
   if (els.presentBtn) els.presentBtn.addEventListener("click", toggleStageFullscreen);
-  document.getElementById("stage-audience-present")?.addEventListener("click", startAudiencePresentation);
   document.getElementById("stage-audience-guide-close")?.addEventListener("click", () => {
     const guide = document.getElementById("stage-audience-guide");
     guide.hidden = true;
@@ -47041,7 +47398,6 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       renderCast();
       renderSets();
       renderLights();
-      renderRigs();
       renderVenueControls();
       setTool("select");
       updateInspector();
@@ -47057,6 +47413,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       setSaveStatus(browserPreview ? tx(browserPreview.message) : loaded.restored
         ? "この端末に保存した前回のスケッチを開きました。"
         : "変更はこの端末のブラウザ内へ自動保存します。");
+      announceLoadedCueIdWarning(state.project);
       if (!STUDY_READ_ONLY && storageMaintenance && !storagePressure) {
         storagePressure = window.STAGE_STORAGE_PRESSURE?.mount({
           inspect: () => storageMaintenance.inspect(),
@@ -47079,9 +47436,13 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       // 非同期の初期化で端末用DOMと初回表示が揃った後だけ外殻へ通知する。
       // runtime-ready は API の公開通知なので、UI の準備完了とは分ける。
       window.GAMMA_STAGE_UI_READY = true;
-      contractUiReady = true; refreshContractUi(); window.GAMMA_LICENSE?.mount();
+      refreshContractUi({ initial: true }); contractUiReady = true; window.GAMMA_LICENSE?.mount(signedInUser);
       if (notifyDiscardedPackageCarry(state)) persistSoon();
       window.dispatchEvent(new Event("stage-gamma-ui-ready"));
+      // The tablet shell moves the storage notice after the header during its ready handler.
+      if (contractNotice && document.documentElement.classList.contains("gm-tablet")) {
+        stageSketchRoot.querySelector(".stage-sketch-head")?.after(contractNotice.box);
+      }
       if (loaded.sectionMigrationSource) {
         const backupKey = `gamma:shosai-stage-sketch-v1-pre-section-hierarchy-v1:${state.project.id}`;
         try {
@@ -47260,7 +47621,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if (els.askInput) els.askInput.value=saved.stageAskInput || '';
     nativeSaveWarningKey=saved.nativeSaveWarningKey;
     nativeProjectPackageExtras=saved.nativeProjectPackageExtras;
-    renderVenueControls();renderScenes();renderCast();renderSets();renderLights();renderRigs();
+    renderVenueControls();renderScenes();renderCast();renderSets();renderLights();
     syncInputs();applyLayout();updateInspector();updateHistoryButtons();render();
     window.GAMMA_WORKSPACE?.restoreRuntime?.(saved.workspace);
     if (saved.saveStatus) setSaveStatus(saved.saveStatus.text,saved.saveStatus.level);
@@ -47283,9 +47644,10 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     selectedId = null; selectedIds.clear(); selectedNoteId = null; selectedTextId = null;
     selectedAudioTrackId = state.project.audioTracks[0]?.id || null;
     audioPanelSignature = ""; lastPersistedSnapshot = null;
-    renderVenueControls(); renderScenes(); renderCast(); renderSets(); renderLights(); renderRigs();
+    renderVenueControls(); renderScenes(); renderCast(); renderSets(); renderLights();
     syncInputs(); applyLayout(); updateInspector(); updateHistoryButtons(); render();
     if (!nativeDocumentDelivery) window.GAMMA_WORKSPACE?.syncGate?.();
+    announceLoadedCueIdWarning(state.project);
     window.dispatchEvent(new Event("stage-run-of-show-change"));
     window.dispatchEvent(new Event("stage-timeline-audio-change"));
     window.dispatchEvent(new Event("stage-timeline-cues-change"));
@@ -47311,9 +47673,14 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   }
   function syncNativeProjectEntries() {
     if (!nativeProject) return;
-    if (els.showsOpen) { els.showsOpen.textContent = tx("プロジェクトを開く…"); els.showsOpen.removeAttribute("aria-controls"); }
-    if (els.showsModal) els.showsModal.hidden = true;
-    if (els.showsBackdrop) els.showsBackdrop.hidden = true;
+    if (document.getElementById("stage-import-json-open")) {
+      const hint = els.showsModal?.querySelector(".stage-profile-hint");
+      if (hint) hint.hidden = true;
+    } else {
+      if (els.showsOpen) { els.showsOpen.textContent = tx("プロジェクトを開く…"); els.showsOpen.removeAttribute("aria-controls"); }
+      if (els.showsModal) els.showsModal.hidden = true;
+      if (els.showsBackdrop) els.showsBackdrop.hidden = true;
+    }
     for (const id of ["stage-version-copy", "stage-import-project-folder-open", "stage-new-show-return-bar", "stage-reset-all", "stage-storage-health", "stage-save-recovery-link", "stage-show-save-recovery", "stage-storage-pressure-repair"]) {
       const element = document.getElementById(id); if (element) element.hidden = true;
     }
@@ -47492,11 +47859,11 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     return { ok: true, changed: changed.length };
   }
 
-  function refreshAlternativesView() {
+  function refreshAlternativesView(save = true) {
     selectedId = null; selectedNoteId = null; selectedTextId = null;
     audioPanelSignature = "";
-    syncInputs(); renderScenes(); renderCast(); renderSets(); renderLights(); renderRigs();
-    updateInspector(); render(true); persistSoon();
+    syncInputs(); renderScenes(); renderCast(); renderSets(); renderLights();
+    updateInspector(); render(true); if (save) persistSoon();
     window.dispatchEvent(new CustomEvent("stage-scene-change", { detail: { sceneId: sc().id } }));
   }
   function stopAlternativesPlayback() {
@@ -47541,7 +47908,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     const project = alternativesState(projectIoClone(state)).project;
     return {projectId:state.project.id, sceneId:row.id, alternativeId, generation:loadedStateGeneration,
       basis:gammaBasisFingerprint(JSON.stringify(project)), editable:stageEditReasons(ignorePending,mode).length === 0,
-      reasons:stageEditReasons(ignorePending,mode), pieces:projectIoClone(row.pieces),
+      reasons:stageEditReasons(ignorePending,mode), title:row.title, pieces:projectIoClone(row.pieces),
       cast:(state.project.cast || []).map(p => ({castId:p.id,name:p.name})),
       sets:(state.project.sets || []).map(p => ({setId:p.id,name:p.name,kind:p.kind}))};
   }
@@ -47550,6 +47917,49 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     return current.editable && expected && (!expected.selectionBasis || expected.selectionBasis === JSON.stringify(typeof selectedPieces === "function" ? selectedPieces().map(p=>p.id).sort() : [])) && ["projectId","sceneId","alternativeId","generation","basis"].every(key => current[key] === expected[key]);
   }
   function stageEditFailure(code, message = code) { return {ok:false, committed:false, error:{code,message}}; }
+  function isStagePairFixture(project = state.project) {
+    const fixture = window.STAGE_BUNDLED_SHOWS?.index.find(item => item.type === "fixture")?.id;
+    return Boolean(fixture && [project.id,project.parentVersionId].includes(fixture));
+  }
+  function stagePairContext(project = state.project) {
+    const row = project.scenes.find(s => s.id === project.activeSceneId);
+    const editable = stageEditReasons(true).length === 0 && !nativeProject;
+    if (!editable) return {fixture:false,editable};
+    let cast = null;
+    try {
+      cast = window.GAMMA_ASSIST_PAIR.showCast(project,member => window.SHOSAI_CUE_SHEET?.castDisplayName?.(project,member));
+    } catch { /* A failed roster read must not become a readable empty roster. */ }
+    if (cast === null) return {fixture:isStagePairFixture(project),editable,language:lang,cast};
+    const rows = project.scenes.filter(scene => scene.kind === "scene");
+    const previous = rows[rows.indexOf(row)-1];
+    const data = previous && sceneAlternatives.validate(previous);
+    const adopted = data?.items.find(item => item.id === data.adoptedId);
+    const source = adopted && sceneAlternatives.current(previous)?.id !== adopted.id
+      ? {...previous,...adopted.content} : previous;
+    const numbers = sceneNumberMap(project.scenes);
+    return {fixture:isStagePairFixture(project), editable, sceneId:row.id, sceneNumber:numbers.get(row.id),
+      previousId:source?.id, previousNumber:numbers.get(source?.id),
+      seconds:source?.rehearsal?.transitionToNextSeconds, blackout:row.blackout,
+      canPreview:sceneAnimationEnabled() && featureOn("performerTransitionMotion"),
+      canAddPair:window.GAMMA_ASSIST_PAIR.canAddPair(sceneAlternatives.validate(row)),
+      size:venueSize(), language:lang, selected:selectedPieces().map(p => p.id),
+      unnamedPerformerLabel:window.SHOSAI_I18N_PACKS?.[lang]?.text?.["assist.pair.unnamedPerformer"],
+      cast,
+      targets:window.GAMMA_ASSIST_PAIR.targets(row,source,{
+        ghosts:s => backstageGhostsFor(s === source ? previous : row,project),
+        onStage:onStageArea, wing:wingDest, locked:isLocked,
+      })};
+  }
+  window.GAMMA_STAGE_PAIR = Object.freeze({
+    isFixture:isStagePairFixture,
+    available:() => !nativeProject && stageEditReasons(true).every(reason =>
+      ["editing","playing","storage","document-busy"].includes(reason)),
+    context:() => {
+      const pair = stagePairContext();
+      return pair.editable && pair.cast !== null ? {...pair, expected:{...stageEditContext(),selectionBasis:JSON.stringify([...pair.selected].sort())},
+        rehearsal:projectIoClone(sc().rehearsal || {}), editable:!stageEditPending} : pair;
+    },
+  });
   function stageEditDirectionPlan(project, operations) {
     if (!editionAllows("routeTool") || !window.GAMMA_ASSIST_OPS) throw Object.assign(Error("direction-unavailable"), {code:"direction-unavailable"});
     return window.GAMMA_ASSIST_OPS.planDirections(project, project.activeSceneId, operations, {
@@ -47696,13 +48106,26 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   }
   async function applyStageEdit(request) {
     const mode = request?.target?.mode;
-    if (!["newAlternative","current"].includes(mode)) return stageEditFailure("not-enabled");
+    const pair = mode === "newAlternativePair";
+    if (!pair && !["newAlternative","current"].includes(mode)) return stageEditFailure("not-enabled");
     if (!request || typeof request.requestId !== "string" || !request.requestId || request.requestId.length > 120) return stageEditFailure("invalid-request");
     if (stageEditRequests.has(request.requestId)) return stageEditFailure("duplicate-request");
     if (stageEditPending || !stageEditMatches(request.expected,mode)) return stageEditFailure("stale-or-blocked",stageEditReasons(false,mode).join(", ") || "stale");
     // Copy caller-owned input before the first await.
     const input = projectIoClone(request), origin = state.project;
-    const valid = () => state.project === origin && stageEditMatches(input.expected,mode);
+    const prepareRealPair = project => {
+      const model = window.GAMMA_ASSIST_PAIR;
+      const prepared = model.prepareReal(stagePairContext(project),input.text,input.real.kinds,input.real.exits);
+      if (model.realBasis(prepared) !== input.real.basis) throw Object.assign(Error("stale"), {code:"stale"});
+      return prepared;
+    };
+    const valid = () => {
+      if (state.project !== origin || !stageEditMatches(input.expected,mode)) return false;
+      if (pair && input.real) {
+        try { prepareRealPair(state.project); } catch { return false; }
+      }
+      return true;
+    };
     stageEditPending = true;
     let committed = false, outcome;
     try {
@@ -47711,10 +48134,18 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       await flushAutosave(); await ProjectStore.whenIdle();
       if (!valid() || autosaveFailed || saveProtectionCode()) return stageEditFailure("source-save-failed");
       const before = snapshot(), next = projectIoClone(state);
-      outcome = stageEditCandidate(next,input.operations,input.target.label,mode);
+      if (pair) {
+        const model = window.GAMMA_ASSIST_PAIR;
+        const prepared = input.real ? prepareRealPair(next.project)
+          : model.prepare(stagePairContext(next.project),input.text,input.clarified === true);
+        const reply = input.real ? model.restoreRealNames(prepared,input.reply) : input.reply;
+        const row = next.project.scenes.find(s => s.id === next.project.activeSceneId);
+        outcome = model.installPair(next.project,row,sceneAlternatives,()=>rid("scene-plan"),input.requestId,prepared,reply);
+        if (outcome.existing) return {ok:true,committed:false,...outcome};
+      } else outcome = stageEditCandidate(next,input.operations,input.target.label,mode);
       const serializedState = JSON.stringify(alternativesState(next));
       const receipt = captureFileAutosave(serializedState);
-      const result = await ProjectStore.commit({projectId:next.project.id,serializedState,expectedRevision:null,intent:mode === "current" ? "assist-current-scene" : "assist-new-alternative",guard:valid});
+      const result = await ProjectStore.commit({projectId:next.project.id,serializedState,expectedRevision:null,intent:pair ? "assist-new-alternative-pair" : mode === "current" ? "assist-current-scene" : "assist-new-alternative",guard:valid});
       if (!result.ok) { reportProjectStoreFailure(result); return stageEditFailure(result.error?.code || "save-failed"); }
       // Recheck after the asynchronous store boundary as well as inside its flush guard.
       committed = true;
@@ -47724,7 +48155,8 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       if (stageEditRequests.size > 36) stageEditRequests.delete(stageEditRequests.values().next().value);
       lastPersistedSnapshot = serializedState; fileAutosaveUi?.persisted(receipt);
       if(typeof notifyDriveBackup === "function")notifyDriveBackup(serializedState);
-      refreshAlternativesView();
+      if (pair) loadedStateGeneration++;
+      refreshAlternativesView(!pair);
       return {ok:true,committed:true,...outcome};
     } catch (error) {
       return committed ? {ok:false,committed:true,...outcome,error:{code:"display-failed",message:"Saved; reopen the scene to display the draft."}}
@@ -47739,7 +48171,9 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     context() {
       const row = sc();
       const data = sceneAlternatives?.validate(row);
-      return { sceneId: row.id, title: row.title, data, canPreview: sceneAnimationEnabled() && state.project.scenes.filter(scene => scene.kind === "scene").findIndex(scene => scene.id === row.id) > 0, currentId: sceneAlternatives?.current(row)?.id,
+      return { sceneId: row.id, showId: state.project.id, title: row.title, data,
+        distributionAvailable: editionAllows("sceneAlternatives") && !STUDY_READ_ONLY && !guestSessionActive() && !phoneViewerActive && !presenting,
+        canPreview: sceneAnimationEnabled() && state.project.scenes.filter(scene => scene.kind === "scene").findIndex(scene => scene.id === row.id) > 0, currentId: sceneAlternatives?.current(row)?.id,
         readOnly: contractReadOnly() || !editionAllows("sceneAlternatives") || STUDY_READ_ONLY || guestSessionActive() || phoneViewerActive || presenting };
     },
     add() {
@@ -47748,7 +48182,8 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     },
     view(id) {
       requireAlternativesEdit(); stopAlternativesPlayback();
-      sceneAlternatives.view(state.project, sc(), id); refreshAlternativesView();
+      const row = sc(), item = sceneAlternatives.view(state.project, row, id);
+      refreshAlternativesView(!window.GAMMA_ASSIST_PAIR?.role(row.sceneAlternatives.items, item.id));
     },
     metadata(description, useWhen) {
       requireAlternativesEdit(); checkpoint();
@@ -47756,6 +48191,33 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       item.description = String(description).slice(0, 240); item.useWhen = String(useWhen).slice(0, 500);
       persistSoon(); render();
     },
+    adoptedPlan(sceneId) {
+      const data = state.project.scenes.find(scene => scene.id === sceneId)?.sceneAlternatives;
+      const plan = data?.items.find(item => item.id === data.adoptedId);
+      return plan ? {id:plan.id,label:plan.label} : null;
+    },
+    distributionDocument() {
+      // Capture the working view on the copy so reading differences never edits a plan.
+      const project = sceneAlternatives.clone(state.project);
+      sceneAlternatives.transferViews(state.project, project);
+      sceneAlternatives.adopted(project);
+      const document = runOfShowModel.projectDocument(project, true, {language:lang});
+      const cueSheet = window.SHOSAI_CUE_SHEET;
+      let positions;
+      if (document.distributions?.releases?.length && cueSheet?.performerPositions) {
+        try {
+          const base = VENUES?.sizeById(VENUES.byId(project.venue), project.venueSize);
+          positions = cueSheet.performerPositions(project, {...base, ...project.venueDims});
+        } catch {
+          // Keep ordinary fields comparable when the position snapshot cannot be built.
+        }
+      }
+      return { document:{...document,positions}, numbers:sceneNumberMap(project.scenes) };
+    },
+    distributionQSheet(department) {
+      return window.STAGE_Q_LINK_MODEL.fromSheet(selectedCueSheet("department", department, { presentation:true }), lang);
+    },
+    openRunOfShow() { return window.GAMMA_WORKSPACE?.select("run-of-show"); },
     async adopt(id) {
       requireAlternativesEdit(); stopAlternativesPlayback();
       const source=state.project, owner=gammaLightingContext();
@@ -47769,7 +48231,10 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       if(!valid())return false;
       if (!result.ok) { reportProjectStoreFailure(result); throw Error("採用案を保存できなかったため、切り替えていません。"); }
       clearTimeout(saveTimer); recordBefore(before); state = normalizeState(candidate);
-      refreshAlternativesView(); announce("採用案を切り替えました。元に戻す操作で戻せます。");
+      refreshAlternativesView();
+      const adopted = {showId:next.project.id, sceneId:row.id, id, number:sceneNumberMap(next.project.scenes).get(row.id),
+        label:row.sceneAlternatives.items.find(item => item.id === id).label};
+      if (!window.STAGE_SCENE_ALTERNATIVES_UI?.adopted(adopted)) announce("採用案を切り替えました。元に戻す操作で戻せます。");
     },
     remove(id) {
       requireAlternativesEdit(); stopAlternativesPlayback(); checkpoint();
@@ -47789,9 +48254,10 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         }
       } finally { sceneAlternatives.view(state.project, row, original); render(true); }
       return { images, differences: sceneAlternatives.diff(a,b), seconds: [sceneAlternatives.seconds(a),sceneAlternatives.seconds(b)],
+        movementNames: sceneAlternatives.movementNames(a,b,state.project.cast || []),
         cues: [a.cues.length,b.cues.length], fixedCues: (state.project.cues || []).filter(cue=>cue.sectionId).length };
     },
-    preview() { requireAlternativesEdit(); stopAlternativesPlayback(); replaySceneTransition(); },
+    preview() { requireAlternativesEdit(); stopAlternativesPlayback(); return replaySceneTransition(); },
     useAdopted() { requireAlternativesEdit(); stopAlternativesPlayback(); sceneAlternatives.adopted(state.project); refreshAlternativesView(); },
   });
 
@@ -47954,13 +48420,332 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       delete mark.sectionId;delete mark.atSeconds;delete mark.timelineId;mark.offsetSeconds=0;
     }
   }
+  function editTimelineCues(cues, edit) {
+    if (cues.some(cue => cue.cueType === "light") && window.GAMMA_WORKSPACE?.editLighting)
+      return window.GAMMA_WORKSPACE.editLighting(edit);
+    return edit ? edit() : true;
+  }
+  function removeTimelineMarks(cues, doomed) {
+    return editTimelineCues(doomed, () => {
+      checkpoint();
+      if (doomed.some(cue => cue.cueType === "light")) unplaceLightingMarks(doomed);
+      for (const cue of doomed) {
+        const at = cues.indexOf(cue);
+        if (at >= 0 && cue.cueType !== "light") cues.splice(at, 1);
+      }
+      persistSoon();
+      window.dispatchEvent(new CustomEvent("stage-timeline-cues-change"));
+      return doomed.length;
+    });
+  }
+  const cueTimingReviews = new WeakMap();
+  const cueTimingView = scene => scene && (sceneAlternatives?.current(scene)?.id || null);
+  const cueTimingKey = (sceneId, alternativeId, id) => JSON.stringify([sceneId, alternativeId, id]);
+
+  function beginCueTimingEdit() {
+    const project = state.project;
+    const views = new Map(project.scenes.filter(row => row.sceneAlternatives)
+      .map(row => [row.id, cueTimingView(row)]));
+    return { project, views, before: snapshot() };
+  }
+
+  function restoreViewedTimingAlternatives(previous, project) {
+    if (!sceneAlternatives || previous.id !== project.id) return;
+    const old = new Map(previous.scenes.map(row => [row.id, row]));
+    for (const row of project.scenes) {
+      const source = old.get(row.id), data = row.sceneAlternatives;
+      if (!data || source?.sceneAlternatives?.adoptedId !== data.adoptedId) continue;
+      const id = cueTimingView(source);
+      if (id && id !== data.adoptedId && data.items.some(item => item.id === id)) {
+        sceneAlternatives.view(project, row, id);
+      }
+    }
+  }
+
+  function finishCueTimingEdit(edit, sceneIds, { record = false, review = true, cueIds } = {}) {
+    const project = state.project;
+    if (!edit || edit.project !== project) return;
+    if (record) checkpointFrom(edit.before);
+    if (!review || !canReviewCueTiming()) return;
+    const current = new Map(project.scenes.map(row => [row.id, row]));
+    const targets = sceneIds.filter(id => (edit.views.get(id) ?? null) === cueTimingView(current.get(id)));
+    const before = JSON.parse(edit.before).project;
+    for (const row of before.scenes) {
+      const id = edit.views.get(row.id);
+      if (id && id !== row.sceneAlternatives?.adoptedId) sceneAlternatives.view(before, row, id);
+    }
+    const cues = window.STAGE_MUSIC_CUES.activeCues(project);
+    const changes = window.STAGE_TIME_DOMAIN.cueTimingChanges(before, project, targets,
+      cueIds ? cues.filter(cue => cueIds.has(cue.id)) : cues);
+    let pending = cueTimingReviews.get(project);
+    if (changes.length && !pending) cueTimingReviews.set(project, pending = new Map());
+    for (const change of changes) {
+      const alternativeId = cueTimingView(current.get(change.sceneId));
+      const key = cueTimingKey(change.sceneId, alternativeId, change.id);
+      pending.set(key, { ...change, alternativeId });
+    }
+    if (pending?.size) notifyCueTimingReviews();
+  }
+
+  function canReviewCueTiming() {
+    return editionAllows("cues") && !contractReadOnly() && !STUDY_READ_ONLY
+      && !nativeProject?.readOnly && !guestSessionActive()
+      && document.body.dataset.gammaWorkspace !== "rehearsal";
+  }
+
+  function cueTimingReviewRows(sceneIds, detailId = null) {
+    const project = state.project, pending = cueTimingReviews.get(project);
+    if ((!pending?.size && !detailId) || !canReviewCueTiming()) return [];
+    const D = window.STAGE_TIME_DOMAIN, domain = D.resolve(project), C = window.SHOSAI_CUE_SHEET;
+    const numbers = C.sceneNumberMap(project.scenes), targets = sceneIds && new Set(sceneIds);
+    const script = new Map();
+    if (Array.isArray(project.script?.lines)) {
+      for (const line of project.script.lines) if (line?.cueId) script.set(line.cueId, line.text);
+    }
+    const originalHolds = new Map();
+    for (const entry of pending?.values() || []) {
+      const scene = domain.byId.get(entry.sceneId);
+      if (entry.alternativeId !== cueTimingView(scene?.row)) continue;
+      originalHolds.set(entry.sceneId, Math.max(originalHolds.get(entry.sceneId) || 0, entry.previousHold));
+    }
+    return window.STAGE_MUSIC_CUES.activeCues(project).flatMap(cue => {
+      if (targets && !targets.has(cue.sceneId) || detailId && cue.id !== detailId) return [];
+      if (!["timeline", "light-disabled"].includes(cue.kind) || !TIMELINE_CUE_TYPES.has(cue.cueType)) return [];
+      const scene = domain.byId.get(cue.sceneId);
+      if (!scene) return [];
+      const alternativeId = cueTimingView(scene.row), key = cueTimingKey(scene.id, alternativeId, cue.id);
+      const entry = pending?.get(key);
+      if ((!entry && !detailId) || D.cueRange(domain, cue) === "in-scene") return [];
+      const offsetSeconds = Number(cue.offsetSeconds);
+      return [{
+        key, id: cue.id, sceneId: scene.id, alternativeId, cueType: cue.cueType, locked: Boolean(cue.locked),
+        offsetSeconds, hold: scene.sceneEnd - scene.start, seconds: scene.start + offsetSeconds,
+        packed: D.packedCueOffset(domain, cue, originalHolds.get(scene.id)),
+        sceneNumber: numbers.get(scene.id), rangeText: D.cueRangeText(domain, cue, numbers, tx),
+        memo: String(script.get(cue.id) || cue.memo || ""),
+      }];
+    }).sort((a, b) => a.seconds - b.seconds);
+  }
+
+  function applyCueTimingChoices(choices, detail = false) {
+    if (!canReviewCueTiming() || !choices.length || detail && choices.length !== 1) return false;
+    requireContractEdit();
+    const current = detail ? cueTimingReviewRows([choices[0].sceneId], choices[0].id) : cueTimingReviewRows();
+    const byKey = new Map(current.map(row => [row.key, row]));
+    const project = state.project, patches = new Map(), resolved = new Set();
+    for (const choice of choices) {
+      const row = byKey.get(choice.key);
+      if (!row || resolved.has(row.key) || row.offsetSeconds !== choice.offsetSeconds
+          || row.hold !== choice.hold || row.packed !== choice.packed) return false;
+      if (choice.choice !== "keep") {
+        if (row.locked) return false;
+        if (choice.choice === "pack" && row.packed !== null) patches.set(row.id, { offsetSeconds: row.packed });
+        else if (choice.choice === "unplace" && row.cueType === "light") {
+          patches.set(row.id, { kind: "light-unplaced", positionUnspecified: true, offsetSeconds: 0 });
+        } else return false;
+      }
+      resolved.add(row.key);
+    }
+    if (patches.size) {
+      if (!editTimelineCues(current.filter(row => patches.has(row.id)))) return false;
+      // Both choices leave the light in its original scene. Pin an existing
+      // legacy ordinal link before any offset changes can reorder it.
+      const links = new Map(window.SHOSAI_CUE_SHEET.cuePresentations(project)
+        .filter(cue => cue.lx && patches.has(cue.id)).map(cue => [cue.id, cue.lx.id]));
+      const before = snapshot();
+      for (const cue of project.cues) if (patches.has(cue.id)) {
+        Object.assign(cue, patches.get(cue.id));
+        if (!cue.lxId && links.has(cue.id)) cue.lxId = links.get(cue.id);
+      }
+      checkpointFrom(before);
+      persistSoon({ deferTimecodeAnchors: true });
+    }
+    const pending = cueTimingReviews.get(project);
+    for (const key of resolved) pending?.delete(key);
+    notifyCueTimingReviews();
+    if (patches.size) {
+      refreshOpenCueSheetView();
+      window.dispatchEvent(new CustomEvent("stage-timeline-cues-change"));
+    }
+    return true;
+  }
+
+  function notifyCueTimingReviews() {
+    for (const host of document.querySelectorAll("[data-cue-timing-scene]")) {
+      renderCueTimingReview(host, [host.dataset.cueTimingScene]);
+    }
+    window.dispatchEvent(new CustomEvent("stage-cue-timing-review-change"));
+  }
+
+  const cueTimingForms = new WeakMap();
+  const cueTimingLabel = row => tx("{scene} の中に詰め直す").replace("{scene}", row.sceneNumber);
+  const cueTimingSeconds = value => value.toFixed(1);
+  const cueTimingTypes = { dialogue: "台詞", music: "音", light: "照明" };
+  function cueTimingElement(host, tag, text, className) {
+    const node = host.ownerDocument.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  function cueTimingCountText(count, { viewedPlan = false } = {}) {
+    if (!count) return "";
+    const label = viewedPlan ? tx("表示中の案で未決 {count} 件") : tx("尺の外のキュー {count} 件（未決）");
+    return label.replace("{count}", count);
+  }
+  function timelineCuePositionChange(cue, patch) {
+    const key = cue.sceneId && !cue.sectionId ? "offsetSeconds" : "atSeconds";
+    if (!Object.prototype.hasOwnProperty.call(patch, key)) return null;
+    const seconds = Math.round(clamp(finite(patch[key], cue[key]), 0, 86400) * 10) / 10;
+    return cue[key] === seconds ? null : { [key]: seconds };
+  }
+  function groupCueTimingRows(rows, property) {
+    const groups = new Map();
+    for (const row of rows) {
+      const key = row[property];
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    return groups;
+  }
+  function renderCueTimingReview(host, sceneIds) {
+    const rows = cueTimingReviewRows(sceneIds);
+    host.hidden = !rows.length;
+    const signature = JSON.stringify([rows, lang]);
+    const previous = cueTimingForms.get(host);
+    if (previous?.signature === signature && previous.project === state.project) return;
+    const open = previous?.project === state.project && previous.details.open;
+    const choices = previous?.project === state.project ? previous.choices : new Map();
+    host.replaceChildren();
+    if (!rows.length) { cueTimingForms.delete(host); return; }
+
+    const node = (tag, text, css) => cueTimingElement(host, tag, text, css);
+    const details = node("details"), single = new Set(rows.map(row => row.sceneId)).size === 1;
+    const counts = Object.keys(cueTimingTypes).flatMap(type => {
+      const count = rows.filter(row => row.cueType === type).length;
+      return count ? [`${tx(cueTimingTypes[type])} ${count}`] : [];
+    }).join(" · ");
+    const summaryText = single
+      ? tx("{scene} を {seconds} 秒にしたので、{counts} が尺の外に出ました")
+        .replace("{scene}", rows[0].sceneNumber).replace("{seconds}", Number(cueTimingSeconds(rows[0].hold))).replace("{counts}", counts)
+      : tx("{counts} が尺の外に出ました").replace("{counts}", counts);
+    const summary = node("summary", `${summaryText} — ${tx("決める")}`);
+    summary.style.cursor = "pointer";
+    details.append(summary);
+    const list = node("div");
+    const inTimeline = host.id === "stage-timeline-cue-timing-review";
+    list.style.maxHeight = inTimeline ? "min(26vh, calc(var(--stage-timeline-height) - 12rem))" : "min(36vh, 24rem)";
+    list.style.overflow = "auto";
+    details.append(list);
+    const apply = node("button", tx("選んだキューに適用する"), "btn-quiet");
+    apply.type = "button";
+    apply.dataset.cueTimingApply = "";
+    const controls = new Map();
+    const syncApply = () => { apply.disabled = !rows.some(row => controls.get(row.key).value); };
+    const addChoice = (select, value, text) => {
+      const option = node("option", text);
+      option.value = value;
+      select.append(option);
+    };
+    const configure = (select, row, bulk = false) => {
+      addChoice(select, "", tx("決める"));
+      addChoice(select, "keep", bulk ? tx("そのまま") : tx("そのまま（{range}）").replace("{range}", row.rangeText));
+      if (!row.locked && row.packed !== null) addChoice(select, "pack", cueTimingLabel(row));
+      if (!row.locked && row.cueType === "light") addChoice(select, "unplace", tx("時刻を外す"));
+    };
+    const groups = groupCueTimingRows(rows, "sceneId");
+    for (const sceneRows of groups.values()) {
+      const scene = single ? node("div") : node("details");
+      if (!single) scene.append(node("summary", sceneRows[0].sceneNumber));
+      list.append(scene);
+      for (const [type, typeRows] of groupCueTimingRows(sceneRows, "cueType")) {
+        const unlocked = typeRows.filter(row => !row.locked);
+        if (!unlocked.length) continue;
+        const label = node("label", tx("{type} {count} 件をすべて")
+          .replace("{type}", tx(cueTimingTypes[type])).replace("{count}", unlocked.length) + " ");
+        const bulk = node("select", "", "stage-text-input");
+        bulk.dataset.cueTimingBulk = type;
+        configure(bulk, unlocked[0], true);
+        bulk.addEventListener("change", () => {
+          if (!bulk.value) return;
+          for (const row of unlocked) {
+            const select = controls.get(row.key);
+            select.value = bulk.value;
+            choices.set(row.key, select.value);
+          }
+          bulk.value = "";
+          syncApply();
+        });
+        label.append(bulk);
+        const group = node("div");
+        group.append(label);
+        scene.append(group);
+      }
+
+      const items = node("ul");
+      for (const row of sceneRows) {
+        const line = node("li");
+        line.dataset.cueId = row.id;
+        const description = [tx(cueTimingTypes[row.cueType]), row.memo, row.rangeText, row.locked ? tx("鍵") : ""].filter(Boolean);
+        const current = tx("今 +{seconds} 秒").replace("{seconds}", cueTimingSeconds(row.offsetSeconds));
+        const preview = row.locked || row.packed === null ? current : tx("今 +{seconds} 秒 → 詰め直すと +{packed} 秒")
+          .replace("{seconds}", cueTimingSeconds(row.offsetSeconds)).replace("{packed}", cueTimingSeconds(row.packed));
+        const label = node("label", [...description, preview].join(" · ") + " ");
+        const select = node("select", "", "stage-text-input");
+        select.dataset.cueTimingChoice = "";
+        configure(select, row);
+        select.value = choices.get(row.key) || "";
+        if (select.selectedIndex < 0) select.value = "";
+        select.addEventListener("change", () => { choices.set(row.key, select.value); syncApply(); });
+        controls.set(row.key, select);
+        label.append(select);
+        line.append(label);
+        items.append(line);
+      }
+      scene.append(items);
+    }
+    apply.addEventListener("click", () => {
+      const selected = rows.flatMap(row => {
+        const choice = controls.get(row.key).value;
+        return choice ? [{ ...row, choice }] : [];
+      });
+      if (applyCueTimingChoices(selected)) {
+        for (const row of selected) choices.delete(row.key);
+        (host.querySelector("summary") || host.parentElement?.querySelector("input"))?.focus();
+      }
+    });
+    syncApply();
+    const snapshotNotice = node("p", tx("現場進行のラン・公開済みの Q リンクは古い尺のまま。新しく稽古を始めるか、公開し直してください"));
+    details.append(apply, snapshotNotice);
+    details.open = open;
+    cueTimingForms.set(host, { signature, project: state.project, choices, details });
+    host.append(details);
+  }
+
   function synchronizedLightingProject(project, design, removedLxIds = []) {
     const result = window.SHOSAI_CUE_SHEET.synchronizeLightCues(project, design,
       {removedLxIds, missingPosition:() => ({positionUnspecified:true})});
     return result;
   }
+  function applyAssistFixture(saved, candidate, {sceneId, cueId, fixtureId, fields}) {
+    const model = window.GAMMA_LIGHT_MODEL;
+    const next = model.validate(saved);
+    const cueOf = design => design.scenes.find(row => row.id === sceneId)?.lxq?.find(q => q.id === cueId)?.cue;
+    const cue = cueOf(next);
+    const light = cueOf(candidate)?.lights[fixtureId];
+    if (!cue || !light || !next.rig.fixtures.some(f => f.id === fixtureId) ||
+        !Array.isArray(fields) || !fields.length || fields.some(key =>
+          !['level','on','color','cycGradient'].includes(key) || !Object.hasOwn(light,key))) {
+      throw Error('照明の対象が変わりました。灯体とQを選び直してください');
+    }
+    // Preserve saved data outside the reviewed fields, including values omitted in older designs.
+    const previous = cue.lights[fixtureId];
+    cue.lights[fixtureId] = previous
+      ? { ...previous, ...Object.fromEntries(fields.map(key => [key,light[key]])) }
+      : projectIoClone(light);
+    return model.validate(next);
+  }
   function lightingCueListsDiffer(project) {
-    if (!project.lightingDesign?.scenes) return false;
+    if (!project.lightingDesign?.scenes || !window.GAMMA_LIGHT_MODEL.supportedDesign(project.lightingDesign)) return false;
     const marks = (project.cues || []).filter(q => ["timeline","light-unplaced","light-disabled"].includes(q.kind) && q.cueType === "light");
     const all = project.lightingDesign.scenes.flatMap(s => (s.lxq || []).map(q => [q.id,s.id]));
     if (marks.length !== all.length) return true;
@@ -48125,7 +48910,8 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     async beginSimpleCopy(design, basis, options = {}) {
       await ensurePartLightingModel();
       const current=gammaLightingContext();
-      if(current.readOnly || gammaStorageChanged || current.basis!==basis) throw Error("ショーが更新されています。元のショーを確認してから複製してください");
+      if(current.design?.format==="shosai.light-design" && !window.GAMMA_LIGHT_MODEL.supportedDesign(current.design))throw Error("対応していない照明デザイン形式です。原本は変更していません");
+      if(current.readOnly || gammaStorageChanged || current.basis!==basis) throw Error("ショーが更新されています。元のショーを開き直して最新の内容を確かめてから、もう一度『プリセット配置に整える』を押してください。");
       const upgraded=options.standardRigUpgrade ? window.GAMMA_PART_LIGHTING.upgradeStandardProject(sceneAlternatives?sceneAlternatives.projectCopy(state.project):state.project,{draftExists:lightingDraftExists(state.project.id)||current.draftRecoveryUnavailable||Object.keys(current.draftRecords||{}).length>0||(nativeProject?.draftRecoveryEntries||[]).length>0}) : null;
       if(options.standardRigUpgrade&&!upgraded)throw Error('標準セットを更新できなかったため、元の版を維持しています。');
       const model=window.GAMMA_LIGHT_MODEL, simple=window.GAMMA_SIMPLE_LIGHT_MODEL;
@@ -48169,12 +48955,23 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     },
     async apply(design, basis, options = {}) {
       const sourceProject = state.project;
+      if(sourceProject.lightingDesign?.format==="shosai.light-design"&&!window.GAMMA_LIGHT_MODEL.supportedDesign(sourceProject.lightingDesign))throw Error("対応していない照明デザイン形式です。原本は変更していません");
       const sourceContext = gammaLightingContext(), sourceEditGeneration=loadedStateGeneration;
-      const validOwner = () => !contractReadOnly() && state.project === sourceProject && loadedStateGeneration===sourceEditGeneration && (!nativeProject || nativeProject.matches(options.owner))
-        && gammaLightingContext().contextRevision===sourceContext.contextRevision
-        && gammaLightingContext().baseBasis===sourceContext.baseBasis
-        && JSON.stringify(gammaLightingContext().alternativeVector)===JSON.stringify(sourceContext.alternativeVector)
-        && (!options.owner?.alternativeVector || JSON.stringify(options.owner.alternativeVector)===JSON.stringify(sourceContext.alternativeVector));
+      const detailTarget = options.detailOrigin;
+      const matchesDetailTarget = current => !detailTarget ||
+        (current.showId===detailTarget.showId && current.activeSceneId===detailTarget.sceneId && current.contextRevision===detailTarget.revision
+          && current.basis===detailTarget.basis && current.baseBasis===detailTarget.baseBasis
+          && (!detailTarget.hostCue || current.design?.scenes.find(row=>row.id===detailTarget.sceneId)
+            ?.lxq?.some(cue=>cue.id===detailTarget.cueId)));
+      const validOwner = () => {
+        if(contractReadOnly() || (detailTarget && gammaStorageChanged) || state.project!==sourceProject || loadedStateGeneration!==sourceEditGeneration
+           || (nativeProject && !nativeProject.matches(options.owner)))return false;
+        const live=gammaLightingContext();
+        return matchesDetailTarget(live)
+          && live.contextRevision===sourceContext.contextRevision && live.baseBasis===sourceContext.baseBasis
+          && JSON.stringify(live.alternativeVector)===JSON.stringify(sourceContext.alternativeVector)
+          && (!options.owner?.alternativeVector || JSON.stringify(options.owner.alternativeVector)===JSON.stringify(sourceContext.alternativeVector));
+      };
       if (nativeProject) {
         const request=options.owner?.requestId;
         if (!request || !validOwner() || nativeLightingApplyRequests.has(request)) throw Error("Stale lighting document request");
@@ -48183,37 +48980,49 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       const current = gammaLightingContext();
       if (gammaStorageChanged) throw new Error("別のタブでショーが更新されました。編集中の照明を控えてから読み直してください");
       if (current.readOnly) throw new Error("閲覧中は照明を変更できません");
-      if (basis !== current.basis || (options.baseBasis && options.baseBasis!==current.baseBasis)) throw new Error("ショーが更新されています。編集中の照明をファイルへ控えてから開き直してください");
-      const nextDesign = window.GAMMA_LIGHT_MODEL.validate(design, current.scenes.map(row => row.id));
-      // A shared rig change must not strand lights referenced only by another alternative.
+      if (!matchesDetailTarget(current) || basis !== current.basis || (options.baseBasis && options.baseBasis!==current.baseBasis)) throw new Error("ショーが更新されています。編集中の照明をファイルへ控えてから開き直してください");
       const next = projectIoClone(state);
+      const nextDesign = window.GAMMA_LIGHT_MODEL.validate(design, current.scenes.map(row => row.id));
       sceneAlternatives?.capture(next.project);
-      const alternativeEdits = options.fixtureAlternatives || window.GAMMA_LIGHT_MODEL.fixtureAlternativeEdits(
-        current.fixtureAlternatives, current.design, nextDesign);
-      for (const edit of alternativeEdits) {
-        const scene = next.project.scenes.find(row => row.id === edit.sceneId);
-        const item = scene?.sceneAlternatives?.items.find(row => row.id === edit.itemId);
-        if (!item || item.id === sceneAlternatives.current(scene)?.id) throw Error("ショーが更新されています。編集中の照明をファイルへ控えてから開き直してください");
-        item.lighting.native = projectIoClone(edit.native);
+      let designExpanded = false;
+      if (options.assistFixture) {
+        if (options.placement) throw Error('単灯の適用とQの配置は同時にできません');
+        // The existing editor builds a normalized design. A single-fixture review
+        // commits only its fields, without using Apply to synchronize the whole LX list.
+        next.project.lightingDesign = applyAssistFixture(current.design, nextDesign, options.assistFixture);
+      } else {
+        // A shared rig change must not strand lights referenced only by another alternative.
+        const alternativeEdits = options.fixtureAlternatives || window.GAMMA_LIGHT_MODEL.fixtureAlternativeEdits(
+          current.fixtureAlternatives, current.design, nextDesign);
+        for (const edit of alternativeEdits) {
+          const scene = next.project.scenes.find(row => row.id === edit.sceneId);
+          const item = scene?.sceneAlternatives?.items.find(row => row.id === edit.itemId);
+          if (!item || item.id === sceneAlternatives.current(scene)?.id) throw Error("ショーが更新されています。編集中の照明をファイルへ控えてから開き直してください");
+          item.lighting.native = projectIoClone(edit.native);
+        }
+        for (const scene of next.project.scenes) for (const item of scene.sceneAlternatives?.items || []) {
+          if (item.id === sceneAlternatives.current(scene)?.id || !item.lighting.native) continue;
+          const candidate = projectIoClone(nextDesign);
+          candidate.scenes = candidate.scenes.map(row => row.id === scene.id ? { ...projectIoClone(item.lighting.native), id: row.id } : row);
+          try { window.GAMMA_LIGHT_MODEL.validate(candidate, current.scenes.map(row => row.id)); }
+          catch (_) { throw Error(`${scene.title}の${item.label}で使用中の灯体があります。別案の照明も調整してから仕込みを変更してください。`); }
+        }
+        if (JSON.stringify(nextDesign.stage) !== JSON.stringify(current.stage)) throw new Error("舞台寸法が一致しません。劇場の寸法は通常モードで設定してください");
+        const oldIds = new Set((current.design?.scenes || []).flatMap(s => (s.lxq || []).map(q => q.id)));
+        const nextIds = new Set(nextDesign.scenes.flatMap(s => (s.lxq || []).map(q => q.id)));
+        const synced = synchronizedLightingProject(state.project, nextDesign, [...oldIds].filter(id => !nextIds.has(id)));
+        next.project.lightingDesign = window.GAMMA_LIGHT_MODEL.validate(synced.design, current.scenes.map(row => row.id));
+        next.project.cues = synced.cues;
+        designExpanded = synced.added.lighting.length > 0;
       }
-      for (const scene of next.project.scenes) for (const item of scene.sceneAlternatives?.items || []) {
-        if (item.id === sceneAlternatives.current(scene)?.id || !item.lighting.native) continue;
-        const candidate = projectIoClone(nextDesign);
-        candidate.scenes = candidate.scenes.map(row => row.id === scene.id ? { ...projectIoClone(item.lighting.native), id: row.id } : row);
-        try { window.GAMMA_LIGHT_MODEL.validate(candidate, current.scenes.map(row => row.id)); }
-        catch (_) { throw Error(`${scene.title}の${item.label}で使用中の灯体があります。別案の照明も調整してから仕込みを変更してください。`); }
-      }
-      if (JSON.stringify(nextDesign.stage) !== JSON.stringify(current.stage)) throw new Error("舞台寸法が一致しません。劇場の寸法は通常モードで設定してください");
-      const oldIds = new Set((current.design?.scenes || []).flatMap(s => (s.lxq || []).map(q => q.id)));
-      const nextIds = new Set(nextDesign.scenes.flatMap(s => (s.lxq || []).map(q => q.id)));
-      const synced = synchronizedLightingProject(state.project, nextDesign, [...oldIds].filter(id => !nextIds.has(id)));
-      next.project.lightingDesign = window.GAMMA_LIGHT_MODEL.validate(synced.design, current.scenes.map(row => row.id));
-      next.project.cues = synced.cues;
       if(options.placement) {
         const at=options.placement;
-        const placed=window.SHOSAI_CUE_SHEET.placeLightCue(next.project,at.lxId,at.sectionId,at.atSeconds,at.timelineId);
+        const placed=window.SHOSAI_CUE_SHEET.placeLightCue(next.project,at.lxId,at.sectionId,at.atSeconds,at.timelineId,
+          { confirmed: at.confirmed });
         if(!placed)throw Error("このQを配置できません。固定状態と配置先を確認してください");
+        if (placed.moveConfirmation) return placed;
         next.project.cues=placed.cues;next.project.lightingDesign=placed.design;
+        if (placed.scenes) next.project.scenes = placed.scenes;
       }
       // Persist and verify both copies BEFORE accepting the candidate in memory/history.
       // A quota/disabled-storage exception leaves host state and the editor draft untouched.
@@ -48227,7 +49036,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       render(true);
       setSaveStatus("照明デザインをショーへ保存しました。");
       window.SHOSAI_STAGE_SESSION_HOOKS?.onLocalChange?.();
-      return { persisted: true, shelfPersisted: true, designExpanded: synced.added.lighting.length > 0, context: gammaLightingContext() };
+      return { persisted: true, shelfPersisted: true, designExpanded, context: gammaLightingContext() };
     },
     selectCue(lxId, design) {
       window.dispatchEvent(new CustomEvent("stage-lx-panel-seek",{detail:{showId:state.project.id,lxId,design}}));
@@ -48235,7 +49044,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     draftChanged(design) {window.dispatchEvent(new CustomEvent("stage-lx-panel-change",{detail:{showId:state.project.id,design}}));},
     placementChoices() { return gammaLightingContext().design; },
     placeCue(placement) {const c=gammaLightingContext();return this.apply(c.design,c.basis,{placement,owner:{...nativeProject?.identity(),requestId:crypto.randomUUID()}});},
-    openScene(id) { const row=state.project.scenes.find(row=>row.kind==="scene" && row.id===id); if (!row) return false; openScene(id); return true; },
+    openScene(id) { const row=state.project.scenes.find(row=>row.kind==="scene" && row.id===id); if (!row) return false; return openScene(id) !== false; },
   });
   /* V-1（2026-09-17）: 劇場設定モードの間口プレビュー（平面図）へ、いま置いてある舞台機構を重ねる。
    * 読み取り専用。劇場エディタはショーの内部を知らないので、こちらが
@@ -48340,6 +49149,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     return result;
   }
   window.SHOSAI_STAGE_RUN_OF_SHOW_HOST = Object.freeze({
+    cueTimingCount: () => cueTimingCountText(cueTimingReviewRows().length),
     exportCsv(sheet) {
       // Read-only export: use the same download/native destination path as Q sheets.
       const filename = projectExportFilename(state.project, tx("進行表"), "csv");
@@ -48360,10 +49170,12 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     cues() {
       const S=window.SHOSAI_CUE_SHEET,D=window.STAGE_TIME_DOMAIN;if(!S||!D)return [];
       const domain=D.resolve(state.project);
-      return S.cuePresentations(state.project).filter(c=>c.cueType!=="dialogue").map(c=>{
+      return S.cuePresentations(state.project, { tx }).filter(c=>c.cueType!=="dialogue" || c.rangeText).map(c=>{
         const pos=D.cuePosition(domain,c),sec=pos?.seconds;
-        return {id:c.id,sceneId:pos?.sceneId||c.sceneId,cueType:c.cueType,kind:c.cueType==="light"?"LX":"SD",
-          memo:c.memo||"",line:S.cueLine(c),displayName:c.displayName,showSeconds:Number.isFinite(sec)?sec:null,
+        return {id:c.id,sceneId:pos?.sceneId||c.sceneId,cueType:c.cueType,kind:c.cueType==="light"?"LX":c.cueType==="dialogue"?"VOX":"SD",
+          memo:c.memo||"",line:S.cueLine(c),
+          ...(c.rangeText ? { rangeText: c.rangeText, range: D.cueRange(domain, c) } : {}),
+          displayName:c.displayName,showSeconds:Number.isFinite(sec)?sec:null,
           tc:D.timecodeText(D.effectiveTimecode(domain,sec))};
       });
     },
@@ -48421,7 +49233,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     },
     historyStatus: () => ({canUndo:history.length>0,canRedo:future.length>0}),
     undo, redo,
-    async save() { return saveCurrentShow(); },
+    async save() { return saveCurrentShow({confirmNative:true}); },
     export() { return exportProject(); },
     openScene(id) {
       openScene(id, {skipTransition:true});
@@ -48443,24 +49255,32 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   window.SHOSAI_STAGE_SESSION_BRIDGE = Object.freeze({
     ensureMusicCueMigration() { return commitMusicCueProject(null, "music-cue-migration"); },
     async saveMusicCueAudio(cueId, audio, patch = {}) {
-      return commitMusicCueProject(project => {
+      let confirmation;
+      const saved = await commitMusicCueProject(project => {
         if (!project.cues?.some(c => c.id === cueId && c.kind === "timeline" && c.cueType === "music")) return false;
         const previous = window.STAGE_MUSIC_CUES.binding(project,cueId);
         const track = project.audioTracks.find(t => t.id === audio?.trackId);
         if (audio?.trackId && !track && previous?.trackId !== audio.trackId) return false;
         if (audio?.trackId && (!Number.isFinite(audio.mediaInSeconds) || audio.mediaInSeconds<0
           || track && audio.mediaInSeconds>=track.durationSeconds || audio.mediaOutSeconds != null && audio.mediaInSeconds>=audio.mediaOutSeconds || !Number.isFinite(audio.gainDb))) return false;
-        if (!window.STAGE_MUSIC_CUES.editCue(project,cueId,patch,window.STAGE_TIME_DOMAIN)) return false;
+        const edited = window.STAGE_MUSIC_CUES.editCue(project,cueId,patch,window.STAGE_TIME_DOMAIN,sceneAlternatives);
+        if (edited?.moveConfirmation) { confirmation = edited; return false; }
+        if (!edited) return false;
         project.musicCueAudio ||= {version:1,bindings:{},migrations:[]};
         const table = window.STAGE_MUSIC_CUES.bindingTable(project,cueId);
-        table[cueId] = audio?.trackId ? {
+        const binding = audio?.trackId ? {
           ...previous, trackId:audio.trackId,
           mediaInSeconds:Math.max(0,finite(audio.mediaInSeconds,0)),
           mediaOutSeconds:audio.mediaOutSeconds ?? null, gainDb:normalizeAudioGainDb(audio.gainDb),
         } : null;
-        if (table[cueId]) delete table[cueId].legacySource;
+        if (binding && (!previous || ["trackId", "mediaInSeconds", "mediaOutSeconds", "gainDb"]
+          .some(key => (binding[key] ?? null) !== (previous[key] ?? null)))) {
+          delete binding.legacySource;
+          table[cueId] = binding;
+        } else table[cueId] = binding ? previous : null;
         return true;
       });
+      return confirmation || saved;
     },
     async importMusicCueAudio(cueId, file) {
       return importAudioFile(file, {cueId});
@@ -48474,6 +49294,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       if (action === "undo") undo(); else if (action === "redo") redo(); else return false;
       return true;
     },
+    performerTransitionPaths,
     transitionGeometry() {
       const size = venueSize(), v = venue();
       const outline = venueOutlineOf(v, size);
@@ -48483,11 +49304,21 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       }
       return { width: size.width, depth: size.depth };
     },
-    exportDocumentString() {
+    exportDocumentString(options) {
+      if (options?.timingView) return JSON.stringify({ project: stripTransientPieceFields(projectIoClone(state.project)) });
       const doc = makeProjectExportDocument(state.project, true, state.projectFileEnvelope);
       if (sceneAlternatives) doc.project = stripTransientPieceFields(sceneAlternatives.projectCopy(state.project, { presentation: true }));
       refreshSectionDurationCache(doc.project);
       return JSON.stringify(doc);
+    },
+    beginCueTimingEdit,
+    renderCueTimingReview,
+    cueTimingDetail(sceneId, cueId) {
+      const row = cueTimingReviewRows([sceneId], cueId)[0];
+      return row && { ...row, label: cueTimingLabel(row) };
+    },
+    packCueTimingDetail(row) {
+      return applyCueTimingChoices([{ ...row, choice: "pack" }], true);
     },
     resetVisibleStageViews,
     sceneOverviewById,
@@ -48663,17 +49494,15 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       return jsonClone(next);
     },
     setSectionTimelineDurationSeconds(id, value, options = {}) {
-      sceneAlternatives?.adopted(state.project);
       const section = state.project.scenes.find((row) => row.kind === "section" && row.id === id);
       const seconds = timelineSeconds(value);
       if (!section || seconds === null) return false;
-      const current = section.timelineDurationSeconds;
+      const children = sceneChildren(state.project.scenes.indexOf(section)).filter(row => row.kind === "scene");
+      const current = children.length ? sumSceneSeconds(children) : section.timelineDurationSeconds;
       if (current !== seconds) {
-        const sectionIndex = state.project.scenes.indexOf(section);
-        const scenes = sceneChildren(sectionIndex).filter((row) => row.kind === "scene");
-        const sceneIds = new Set(scenes.map((row) => row.id));
-        const firstSceneId = scenes[0] && scenes[0].id;
-        const sceneLock = scenes.some((row, index) => {
+        const sceneIds = new Set(children.map((row) => row.id));
+        const firstSceneId = children[0]?.id;
+        const sceneLock = children.some((row, index) => {
           const rehearsal = row.rehearsal || {};
           return Boolean(rehearsal.transitionLockEdge)
             || Boolean(rehearsal.timelineLockEdge && !(index === 0 && rehearsal.timelineLockEdge === "start"));
@@ -48682,7 +49511,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
           && ((cue.sectionId === section.id && finite(cue.atSeconds, 0) > 1e-6)
             || (cue.sceneId && sceneIds.has(cue.sceneId)
               && (cue.sceneId !== firstSceneId || finite(cue.offsetSeconds, 0) > 1e-6))));
-        const trackIds = new Set(scenes.map((row) => row.audioTrackId).filter(Boolean));
+        const trackIds = new Set(children.map((row) => row.audioTrackId).filter(Boolean));
         Object.values(section.formation && section.formation.audioTrackBySong || {}).forEach((trackId) => trackIds.add(trackId));
         const audioEndLock = (state.project.audioTracks || []).some((track) => (
           track && trackIds.has(track.id) && track.timelineLockEdge === "end"
@@ -48690,20 +49519,20 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         if (sceneLock || cueLock || audioEndLock) return false;
       }
       if (current !== seconds) {
-        if (options.checkpoint) checkpoint();
         /* 2026-09-17 本人指示: セクション時間はシーンの秒数の合計そのもの。
            変えたぶんを、見せる時間と移動時間へ比で配り直す（転換も一緒に動く）。 */
-        const children = sceneChildren(state.project.scenes.indexOf(section))
-          .filter((row) => row.kind === "scene");
-        if (!sectionDurationEdit || sectionDurationEdit.sectionId !== section.id || options.checkpoint) {
+        if (sectionDurationEdit?.project !== state.project || sectionDurationEdit?.sectionId !== section.id || options.checkpoint) {
           sectionDurationEdit = {
+            ...beginCueTimingEdit(),
             sectionId: section.id,
+            originalDuration: current,
             baseline: children.map((row) => ({
               id: row.id,
               hold: rehearsalSeconds(row.rehearsal && row.rehearsal.holdDurationSeconds) ?? DEFAULT_SCENE_HOLD_SECONDS,
               travel: rehearsalSeconds(row.rehearsal && row.rehearsal.transitionToNextSeconds) ?? DEFAULT_SCENE_TRAVEL_SECONDS,
             })),
           };
+          if (options.checkpoint) checkpointFrom(sectionDurationEdit.before);
         }
         // いつも編集開始時点の秒数へ戻してから、目標へ一度だけ配る
         const start = new Map(sectionDurationEdit.baseline.map((row) => [row.id, row]));
@@ -48716,18 +49545,21 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         });
         redistributeSectionSeconds(children, seconds);
         section.timelineDurationSeconds = children.length ? sumSceneSeconds(children) : seconds;
-        persistSoon();
+        persistSoon({ deferTimecodeAnchors: !options.finalize,
+          preserveTimecodeCuePositions: seconds < sectionDurationEdit.originalDuration });
         window.dispatchEvent(new CustomEvent("stage-timeline-structure-change"));
       }
       if (options.finalize) {
+        const edit = sectionDurationEdit?.sectionId === section.id ? sectionDurationEdit : null;
         sectionDurationEdit = null;
+        finishCueTimingEdit(edit, children.map(row => row.id), { review: options.review !== false });
+        if (edit && current === seconds) persistSoon({ preserveTimecodeCuePositions: seconds < edit.originalDuration });
         renderScenes();
         renderSceneGrid();
       }
       return true;
     },
     setTimelineScenePartDuration(sectionId, sceneId, part, value, sectionDurationValue, options = {}) {
-      sceneAlternatives?.adopted(state.project);
       const sectionIndex = state.project.scenes.findIndex((row) => row.kind === "section" && row.id === sectionId);
       if (sectionIndex < 0 || (part !== "hold" && part !== "transition")) return false;
       const section = state.project.scenes[sectionIndex];
@@ -48756,15 +49588,31 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         || Math.abs(finite(currentSectionDuration, -1) - sectionDuration) > 1e-9;
       const rippleFrom = Number(options.rippleFromSeconds);
       const rippleSeconds = Number(options.rippleSeconds);
-      const canRipple = options.finalize && Number.isFinite(rippleFrom)
+      const preserveCuePositions = options.preserveCuePositions || rippleSeconds < 0 || duration < current || nextHold < currentHold;
+      const canRipple = options.finalize && !preserveCuePositions && Number.isFinite(rippleFrom)
         && Number.isFinite(rippleSeconds) && Math.abs(rippleSeconds) > 1e-9;
       const cues = Array.isArray(state.project.cues) ? state.project.cues : [];
       const cuesToShift = canRipple ? cues.filter((cue) => cue && ["timeline","light-disabled"].includes(cue.kind)
         && cue.sectionId === section.id && cue.atSeconds !== null && cue.atSeconds !== undefined
         && finite(cue.atSeconds, -1) >= rippleFrom - 1e-6) : [];
-      if (cuesToShift.some((cue) => cue.locked)) return false;
-      if (!timingChanged && !cuesToShift.length) return true;
-      if (options.checkpoint) checkpoint();
+      const finalizeReview = () => {
+        if (!options.finalize) return;
+        const edit = scenePartDurationEdit?.sceneId === sceneId && scenePartDurationEdit.part === part ? scenePartDurationEdit : null;
+        scenePartDurationEdit = null;
+        finishCueTimingEdit(edit, [sceneId], { review: options.review !== false });
+      };
+      if (cuesToShift.some((cue) => cue.locked)) { finalizeReview(); return false; }
+      if (options.checkpoint && (timingChanged || cuesToShift.length)) {
+        scenePartDurationEdit = { ...beginCueTimingEdit(), sceneId, part };
+        checkpointFrom(scenePartDurationEdit.before);
+      }
+      if (!timingChanged && !cuesToShift.length) {
+        if (options.finalize && scenePartDurationEdit?.project === state.project) {
+          persistSoon({ preserveTimecodeCuePositions: preserveCuePositions });
+        }
+        finalizeReview();
+        return true;
+      }
       scene.rehearsal[key] = duration;
       if (preserveTransitionEnd) scene.rehearsal.holdDurationSeconds = nextHold;
       /* 呼び出し側の見かけの長さではなく、実際の合計を持つ（両者を食い違わせない）。 */
@@ -48773,7 +49621,8 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       cuesToShift.forEach((cue) => {
         cue.atSeconds = Math.max(0, Math.round((finite(cue.atSeconds, 0) + rippleSeconds) * 10) / 10);
       });
-      persistSoon({ deferTimecodeAnchors: !options.finalize });
+      persistSoon({ deferTimecodeAnchors: !options.finalize, preserveTimecodeCuePositions: preserveCuePositions });
+      finalizeReview();
       if (options.finalize) {
         renderScenes();
         renderSceneGrid();
@@ -48785,13 +49634,13 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     },
     setTimelineLock(identity = {}, value = {}) {
       if (!editionAllows("timeline")) return false;
-      sceneAlternatives?.adopted(state.project);
       const locked = Boolean(value.locked);
       if (identity.target === "cue") {
         const cue = (Array.isArray(state.project.cues) ? state.project.cues : [])
           .find((item) => item && ["timeline","light-unplaced","light-disabled"].includes(item.kind) && item.id === identity.cueId);
         if (!cue) return false;
         if (cue.locked === locked) return true;
+        if (!editTimelineCues([cue])) return false;
         checkpoint();
         cue.locked = locked;
         persistSoon();
@@ -48877,7 +49726,6 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     },
     addTimelineCue(type, sectionId, atSeconds) {
       if (!editionAllows("cues")) return false;
-      sceneAlternatives?.adopted(state.project);
       if (!TIMELINE_CUE_TYPES.has(type)) return null;
       const section = state.project.scenes.find((row) => row.kind === "section" && row.id === sectionId);
       if (!section) return null;
@@ -48907,15 +49755,14 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     },
     applyScriptEdit(edit = {}) {
       if (!editionAllows("scriptEditor")) return false;
-      sceneAlternatives?.adopted(state.project);
       const script = edit.script && typeof edit.script === "object" ? edit.script : null;
       if (!script || !Array.isArray(script.lines)) return null;
-      const sceneIds = new Set(state.project.scenes.filter((row) => row.kind === "scene").map((row) => row.id));
+      const scenesById = new Map(state.project.scenes.filter((row) => row.kind === "scene").map((row) => [row.id, row]));
       checkpoint();
       if (!Array.isArray(state.project.cues)) state.project.cues = [];
       const created = [];
       (Array.isArray(edit.addCues) ? edit.addCues : []).forEach((request) => {
-        if (!request || !sceneIds.has(request.sceneId)) return;
+        if (!request || !scenesById.has(request.sceneId)) return;
         const cue = {
           id: typeof request.id === "string" && request.id ? request.id : rid("cue"),
           kind: "timeline",
@@ -48933,19 +49780,26 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         state.project.cues = state.project.cues.filter((cue) => !(cue && cue.kind === "timeline"
           && cue.cueType === "dialogue" && removeIds.has(cue.id)));
       }
-      const cueIds = new Set(state.project.cues.filter((cue) => cue && cue.cueType === "dialogue").map((cue) => cue.id));
+      const dialogueScenes = new Map(state.project.cues
+        .filter((cue) => cue && cue.cueType === "dialogue").map((cue) => [cue.id, cue.sceneId]));
       const seenCue = new Set();
       state.project.script = {
         ...jsonClone(script),
         version: 1,
         lines: script.lines.filter((line) => line && typeof line === "object").map((line) => {
-          const cueId = typeof line.cueId === "string" && cueIds.has(line.cueId) && !seenCue.has(line.cueId)
+          const scene = scenesById.get(line.sceneId);
+          // A sibling plan can still carry an explicitly removed cue with the same ID.
+          // Section-anchored cues have no sceneId; only a cue anchored to another scene is refused.
+          const owner = dialogueScenes.get(line.cueId);
+          const cueId = typeof line.cueId === "string" && !seenCue.has(line.cueId)
+            && ((dialogueScenes.has(line.cueId) && (!owner || !scene || owner === scene.id))
+              || hasAlternativeDialogueCue(scene, line.cueId, scene && sceneAlternatives?.current(scene)?.id))
             ? line.cueId : null;
           if (cueId) seenCue.add(cueId);
           return {
             ...jsonClone(line),
             id: typeof line.id === "string" && line.id ? line.id : rid("line"),
-            sceneId: sceneIds.has(line.sceneId) ? line.sceneId : null,
+            sceneId: scene?.id ?? null,
             castId: typeof line.castId === "string" && line.castId ? line.castId : null,
             speaker: typeof line.speaker === "string" ? line.speaker.slice(0, 40) : "",
             text: typeof line.text === "string" ? line.text.slice(0, 4000) : "",
@@ -48957,13 +49811,13 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       window.dispatchEvent(new CustomEvent("stage-timeline-cues-change"));
       return { script: jsonClone(state.project.script), createdCueIds: created };
     },
-    updateTimecodeCue(id, showSeconds, memo) {
+    updateTimecodeCue(id, showSeconds, memo, confirmed) {
       if (!editionAllows("cues")) return false;
-      sceneAlternatives?.adopted(state.project);
       const D = window.STAGE_TIME_DOMAIN, domain = D.resolve(state.project);
       const cue = (state.project.cues || []).find(c => ["timeline","light-unplaced","light-disabled"].includes(c.kind) && c.id === id);
       const old = cue && D.cuePosition(domain, cue);
       if ((domain.config && !domain.valid) || !cue || (!old && !cue.positionUnspecified) || !Number.isFinite(showSeconds) || showSeconds < 0 || showSeconds >= domain.duration) return null;
+      if (!editTimelineCues([cue])) return false;
       if (cue.locked && (!old || Math.abs(showSeconds - old.seconds) > .051)) return null;
       const patch = { memo: typeof memo === "string" ? memo.slice(0,2000) : String(cue.memo || "") };
       if (cue.sectionId) {
@@ -48982,42 +49836,60 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         if (!source || !target || source.sectionId !== target.sectionId) return null;
         patch.sceneId = target.id; patch.offsetSeconds = Math.round((showSeconds - target.start) * 10) / 10;
       }
+      const edited = { ...cue, ...patch, kind: "timeline" };
+      delete edited.positionUnspecified;
+      const sheet = window.SHOSAI_CUE_SHEET;
+      const crossesScene = patch.sceneId !== undefined && patch.sceneId !== cue.sceneId;
+      let existingLinks;
+      if (cue.cueType === "light" && crossesScene && state.project.lightingDesign?.scenes) {
+        existingLinks = new Map(sheet.cuePresentations(state.project)
+          .filter(mark => mark.cueType === "light" && [cue.sceneId, edited.sceneId].includes(mark.sceneId))
+          .map(mark => [mark.id, mark.lx?.id || `unregistered:${mark.id}`]));
+        if (!edited.lxId && existingLinks.get(id) && existingLinks.get(id) !== `unregistered:${id}`)
+          edited.lxId = existingLinks.get(id);
+      }
+      const move = sceneAlternatives?.planCueMove(state.project, cue, edited,
+        { lxId: edited.lxId, cuePresentations: sheet?.cuePresentations, confirmed });
+      if (move?.moveConfirmation) return move;
       let synced = null;
       if (cue.cueType === "light") {
-        const candidate = {...state.project, cues:projectIoClone(state.project.cues)};
-        const edited = candidate.cues.find(c => c.id === id);
-        Object.assign(edited, patch); edited.kind="timeline"; delete edited.positionUnspecified;
+        const candidate = { ...state.project, cues: state.project.cues.map(c => {
+          const mark = c === cue ? edited : c;
+          const lxId = existingLinks?.get(c.id);
+          return lxId && !mark.lxId ? { ...mark, lxId } : mark;
+        }) };
         synced = synchronizedLightingProject(candidate, state.project.lightingDesign);
       }
-      checkpoint(); Object.assign(cue, patch); cue.kind="timeline"; delete cue.positionUnspecified;
+      checkpoint();
+      Object.assign(cue, edited); delete cue.positionUnspecified;
       if (synced) { state.project.cues = synced.cues; state.project.lightingDesign = synced.design; }
+      const moved = synced?.cues.find(c => c.id === id) || cue;
+      move?.apply(moved);
       persistSoon();
       window.dispatchEvent(new CustomEvent("stage-timeline-cues-change"));
-      return jsonClone(cue);
+      return jsonClone(moved);
     },
-    updateTimelineCue(id, patch = {}) {
+    updateTimelineCue(id, patch = {}, timingEdit) {
       if (!editionAllows("cues")) return false;
-      sceneAlternatives?.adopted(state.project);
       const cues = Array.isArray(state.project.cues) ? state.project.cues : [];
       const cue = cues.find((item) => item && ["timeline","light-unplaced","light-disabled"].includes(item.kind) && item.id === id);
       if (!cue) return null;
       const memo = Object.prototype.hasOwnProperty.call(patch, "memo")
         ? (typeof patch.memo === "string" ? patch.memo.slice(0, 2000) : "")
         : String(cue.memo || "");
-      const atSeconds = Object.prototype.hasOwnProperty.call(patch, "atSeconds")
-        ? Math.round(clamp(finite(patch.atSeconds, cue.atSeconds), 0, 86400) * 10) / 10
-        : cue.atSeconds;
-      if (cue.memo === memo && cue.atSeconds === atSeconds) return jsonClone(cue);
+      const position = timelineCuePositionChange(cue, patch);
+      if (cue.memo === memo && !position) return jsonClone(cue);
+      if (!editTimelineCues([cue])) return false;
       let synced = null;
-      if (cue.cueType === "light" && Object.prototype.hasOwnProperty.call(patch,"atSeconds")) {
+      if (cue.cueType === "light" && position) {
         const candidate = {...state.project,cues:projectIoClone(state.project.cues)};
-        Object.assign(candidate.cues.find(q=>q.id===id),{memo,atSeconds});
+        Object.assign(candidate.cues.find(q=>q.id===id), { memo }, position);
         synced = synchronizedLightingProject(candidate,state.project.lightingDesign);
       }
       checkpoint();
-      cue.memo = memo;
-      cue.atSeconds = atSeconds;
+      Object.assign(cue, { memo }, position);
       if (synced) {state.project.cues=synced.cues;state.project.lightingDesign=synced.design;}
+      if (timingEdit && position) finishCueTimingEdit(timingEdit, [cue.sceneId], { cueIds: new Set([id]) });
       persistSoon();
       window.dispatchEvent(new CustomEvent("stage-timeline-cues-change"));
       return jsonClone(cue);
@@ -49026,28 +49898,30 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
      * 1件ずつ updateTimelineCue を呼ぶと checkpoint が件数ぶん積まれ、
      * 「まとめて動かしたのに取り消しは1件ずつ」になってしまう。ここは1回にする。
      * 固定されたキューは動かさない（画面側でも選ばせていないが、念のため二重に守る）。 */
-    updateTimelineCues(patches) {
+    updateTimelineCues(patches, timingEdit) {
       if (!editionAllows("cues")) return false;
-      sceneAlternatives?.adopted(state.project);
       const cues = Array.isArray(state.project.cues) ? state.project.cues : [];
       const changes = [];
       (Array.isArray(patches) ? patches : []).forEach((patch) => {
         if (!patch || !patch.id) return;
         const cue = cues.find((item) => item && ["timeline","light-disabled"].includes(item.kind) && item.id === patch.id);
         if (!cue || cue.locked) return;
-        const atSeconds = Math.round(clamp(finite(patch.atSeconds, cue.atSeconds), 0, 86400) * 10) / 10;
-        if (cue.atSeconds !== atSeconds) changes.push([cue, atSeconds]);
+        const position = timelineCuePositionChange(cue, patch);
+        if (position) changes.push([cue, position]);
       });
       if (!changes.length) return 0;
+      if (!editTimelineCues(changes.map(([cue]) => cue))) return 0;
       let synced = null;
       if (changes.some(([cue])=>cue.cueType==="light")) {
         const candidate={...state.project,cues:projectIoClone(state.project.cues)};
-        changes.forEach(([cue,atSeconds])=>{candidate.cues.find(q=>q.id===cue.id).atSeconds=atSeconds;});
+        changes.forEach(([cue, position]) => Object.assign(candidate.cues.find(q => q.id === cue.id), position));
         synced=synchronizedLightingProject(candidate,state.project.lightingDesign);
       }
       checkpoint();
-      changes.forEach(([cue, atSeconds]) => { cue.atSeconds = atSeconds; });
+      changes.forEach(([cue, position]) => Object.assign(cue, position));
       if (synced) {state.project.cues=synced.cues;state.project.lightingDesign=synced.design;}
+      if (timingEdit) finishCueTimingEdit(timingEdit, [...new Set(changes.map(([cue]) => cue.sceneId))],
+        { cueIds: new Set(changes.map(([cue]) => cue.id)) });
       persistSoon();
       window.dispatchEvent(new CustomEvent("stage-timeline-cues-change"));
       return changes.length;
@@ -49056,35 +49930,17 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
      * 「まとめて消したのに取り消しは1件ずつ」にしないため。 */
     removeTimelineCues(ids) {
       if (!editionAllows("cues")) return false;
-      sceneAlternatives?.adopted(state.project);
       const cues = Array.isArray(state.project.cues) ? state.project.cues : [];
       const wanted = new Set(Array.isArray(ids) ? ids : []);
       const doomed = cues.filter((cue) => cue && ["timeline","light-unplaced","light-disabled"].includes(cue.kind) && wanted.has(cue.id) && !cue.locked);
       if (!doomed.length) return 0;
-      const linked = new Map(window.SHOSAI_CUE_SHEET.cuePresentations(state.project).map(q => [q.id, q.lx?.id]));
-      checkpoint();
-      unplaceLightingMarks(doomed);
-      doomed.forEach((cue) => {
-        const at = cues.indexOf(cue);
-        if (at >= 0 && cue.cueType !== "light") cues.splice(at, 1);
-      });
-      persistSoon();
-      window.dispatchEvent(new CustomEvent("stage-timeline-cues-change"));
-      return doomed.length;
+      return removeTimelineMarks(cues, doomed) || 0;
     },
     removeTimelineCue(id) {
       if (!editionAllows("cues")) return false;
-      sceneAlternatives?.adopted(state.project);
       const cues = Array.isArray(state.project.cues) ? state.project.cues : [];
-      const at = cues.findIndex((cue) => cue && ["timeline","light-unplaced","light-disabled"].includes(cue.kind) && cue.id === id);
-      if (at < 0) return false;
-      const linked = window.SHOSAI_CUE_SHEET.cuePresentations(state.project).find(q => q.id === id)?.lx?.id;
-      checkpoint();
-      if (cues[at].cueType === "light") unplaceLightingMarks([cues[at]]);
-      else cues.splice(at, 1);
-      persistSoon();
-      window.dispatchEvent(new CustomEvent("stage-timeline-cues-change"));
-      return true;
+      const cue = cues.find((cue) => cue && ["timeline","light-unplaced","light-disabled"].includes(cue.kind) && cue.id === id);
+      return Boolean(cue && removeTimelineMarks(cues, [cue]));
     },
     addTimelineSceneAfter(sceneId) {
       if (!editionAllows("timeline")) return false;
@@ -49143,6 +49999,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       // 元のシーン→後半は同一状態の継続。従来の転換は後半→次シーンへ残す。
       scene.rehearsal.holdDurationSeconds = firstHold;
       scene.rehearsal.transitionToNextSeconds = 0;
+      delete scene.transitionToNext; // The cloned second half retains the original outgoing transition.
       copy.rehearsal.holdDurationSeconds = secondHold;
       copy.rehearsal.transitionToNextSeconds = oldTransition;
       if (scene.sceneAlternatives && sceneAlternatives) {
@@ -49243,6 +50100,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       selectedId = null;
       renderScenes(); renderVenueControls(); updateInspector(); render();
       persistSoon();
+      announceLoadedCueIdWarning(state.project);
       return true;
     },
     syncTimelineSceneTransition({ fromSceneId, toSceneId, durationMs, progress }) {
@@ -49317,13 +50175,13 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     },
     isEnglish() { return languageValue(() => true, () => false); },
   });
-  window.SHOSAI_STAGE_CUE_SHEET_HOST = contractBridge(window.SHOSAI_STAGE_CUE_SHEET_HOST, ["open", "close", "printOpened", "available", "choices", "readOnly", "selection", "publicationContext", "publicationSnapshot", "mount", "show", "refresh"]);
-  window.STAGE_SCENE_ALTERNATIVES_HOST = contractBridge(window.STAGE_SCENE_ALTERNATIVES_HOST, ["context", "compare"]);
+  window.SHOSAI_STAGE_CUE_SHEET_HOST = contractBridge(window.SHOSAI_STAGE_CUE_SHEET_HOST, ["open", "close", "printOpened", "available", "choices", "readOnly", "contractViewing", "selection", "cueTimingCount", "publicationContext", "publicationSnapshot", "mount", "show", "refresh"]);
+  window.STAGE_SCENE_ALTERNATIVES_HOST = contractBridge(window.STAGE_SCENE_ALTERNATIVES_HOST, ["context", "compare", "adoptedPlan", "distributionDocument", "distributionQSheet"]);
   window.GAMMA_STAGE_EDIT = contractBridge(window.GAMMA_STAGE_EDIT, ["context","currentContext","previewDirections","previewOperations"]);
   window.GAMMA_FORMATION_HOST = contractBridge(window.GAMMA_FORMATION_HOST, ["availability", "context"]);
   window.GAMMA_LIGHT_HOST = contractBridge(window.GAMMA_LIGHT_HOST, ["context", "assistReasons", "recoveryDrafts", "readRecoveryDraft", "retainDraft", "readSceneStepPrevious", "readPlaybackPreview", "openScene", "selectCue", "draftChanged", "placementChoices"]);
-  window.SHOSAI_STAGE_RUN_OF_SHOW_HOST = contractBridge(window.SHOSAI_STAGE_RUN_OF_SHOW_HOST, ["overview", "renderSceneImages", "sceneStamps", "timing", "cues", "uiLanguage", "edition", "read", "export", "exportCsv", "openScene", "save", "historyStatus"]);
-  window.SHOSAI_STAGE_SESSION_BRIDGE = contractBridge(window.SHOSAI_STAGE_SESSION_BRIDGE, ["ensureMusicCueMigration", "arrowKeysVoxOnly", "historyStatus", "transitionGeometry", "exportDocumentString", "resetVisibleStageViews", "sceneOverviewById", "sceneThumbnailById", "openSceneById", "focusTimelineScene", "setTimelineLightSchedule", "applyTimelineLightClock", "refreshTimelineLightClock", "applyTimelineLightCue", "suspendSceneDetailsForSearch", "openSceneDetailsById", "hasTimelineAudioFile", "activateTimelineAudio", "getActiveSceneId", "getTimelineAudioTrackId", "isTimelineAudioActive", "getTimelineAudioBlob", "getTimelineAudioAssignments", "pauseTimelineAudio", "getProjectScript", "syncTimelineSceneTransition", "finishTimelineSceneTransition", "finishSceneTransition", "replaySceneTransition", "isEnglish"]);
+  window.SHOSAI_STAGE_RUN_OF_SHOW_HOST = contractBridge(window.SHOSAI_STAGE_RUN_OF_SHOW_HOST, ["overview", "renderSceneImages", "sceneStamps", "timing", "cues", "cueTimingCount", "uiLanguage", "edition", "read", "export", "exportCsv", "openScene", "save", "historyStatus"]);
+  window.SHOSAI_STAGE_SESSION_BRIDGE = contractBridge(window.SHOSAI_STAGE_SESSION_BRIDGE, ["ensureMusicCueMigration", "arrowKeysVoxOnly", "historyStatus", "performerTransitionPaths", "transitionGeometry", "exportDocumentString", "renderCueTimingReview", "cueTimingDetail", "resetVisibleStageViews", "sceneOverviewById", "sceneThumbnailById", "openSceneById", "focusTimelineScene", "setTimelineLightSchedule", "applyTimelineLightClock", "refreshTimelineLightClock", "applyTimelineLightCue", "suspendSceneDetailsForSearch", "openSceneDetailsById", "hasTimelineAudioFile", "activateTimelineAudio", "getActiveSceneId", "getTimelineAudioTrackId", "isTimelineAudioActive", "getTimelineAudioBlob", "getTimelineAudioAssignments", "pauseTimelineAudio", "getProjectScript", "syncTimelineSceneTransition", "finishTimelineSceneTransition", "finishSceneTransition", "replaySceneTransition", "isEnglish"]);
   if (!STUDY_READ_ONLY) {
     window.STAGE_SAVE_LIFECYCLE.install({
       pending() {
@@ -49352,11 +50210,11 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if (fileAutosaveUi) { fileAutosaveUi.refresh(); fileAutosaveUi.render(); return; }
     const container = document.getElementById("stage-file-autosave");
     if (!container) return;
+    const summary = container.querySelector("summary");
+    if (summary) summary.textContent = tx("ショーのファイルへ自動保存（音源は入りません）");
     if (browserPreview) { container.hidden = false; return; }
     const c = fileAutosaveContext();
     container.hidden = Boolean(!c.editable || c.native || c.legacyShell || c.guest || c.readOnly || c.viewer || c.hold);
-    const summary = container.querySelector("summary");
-    if (summary) summary.textContent = tx("JSONファイルへ自動保存");
   }
   // Like the language loader, bound every request to 15 seconds. Factories are
   // initialized by the current caller only; detached late events cannot reopen UI.
@@ -49648,7 +50506,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if(driveBackupUi)return Promise.resolve(driveBackupUi);
     if(driveBackupLoad)return driveBackupLoad;
     driveBackupLoad=(async()=>{
-      await loadDeferredScript('stage-i18n.ja.js?v=20261115-v0420', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
+      await loadDeferredScript('stage-i18n.ja.js?v=20261128-int43', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
       await loadFileAutosaveUi();
       if (!window.STAGE_FILE_AUTOSAVE || !window.STAGE_FILE_AUTOSAVE_UI) throw new Error('file-autosave-load-failed');
       for (const [name, key] of [

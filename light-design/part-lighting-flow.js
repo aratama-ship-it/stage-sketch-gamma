@@ -5,6 +5,7 @@ const P=root.GAMMA_PART_LIGHTING,clone=root.GAMMA_SIMPLE_LIGHT_MODEL.clone;
 const SS='side:both',LASERS='effect:laser-both',FLOOR_FRONT='floor:front',FLOOR_BACK='floor:back';
 const floorGroup=id=>[FLOOR_FRONT,FLOOR_BACK,'floor:spot-front','floor:spot-back'].includes(id);
 function parts(rig){
+ if(P.isRoundRig(rig))return P.parts(rig).map(p=>({...p,partIds:[p.id]}));
  const raw=P.parts(rig),groups=[
   {id:LASERS,name:'レーザー',test:p=>p.patterns.includes('laser')},
   {id:SS,name:'SS',test:p=>['side:shimote','side:kamite'].includes(p.id)},
@@ -55,9 +56,9 @@ function laserSide(cue,rig){
   return fixture(a).mount.u-fixture(b).mount.u;
  });return active[0]===order[0]?'left':'right';
 }
-function compose(base,rig,dims,pieces,id,options,side=id===LASERS?laserSide(base,rig):direction(base,rig),fixtureMask=null,allowEmpty=false){
+function compose(base,rig,dims,pieces,id,options,side=id===LASERS?laserSide(base,rig):direction(base,rig),fixtureMask=null,allowEmpty=false,fixtureSelection=null){
  let cue=base;const warnings=[];
- const mask=fixtureMask||((id===SS||floorGroup(id))&&options.lampCount!=null?new Set(P.countedFixtures(P.eligibleFixtures(rig,parts(rig).find(p=>p.id===id),options),rig,dims,options).map(f=>f.id)):null);
+ const mask=fixtureMask||(!fixtureSelection&&(id===SS||floorGroup(id))&&options.lampCount!=null?new Set(P.countedFixtures(P.eligibleFixtures(rig,parts(rig).find(p=>p.id===id),options),rig,dims,options).map(f=>f.id)):null);
  for(const key of ids(rig,id)){
   const laserFixtures=id===LASERS?parts(rig).find(p=>p.id===LASERS).fixtureIds.map(fid=>rig.fixtures.find(f=>f.id===fid)):[];
   const keepLaser=id!==LASERS||P.parts(rig).find(p=>p.id===key).fixtureIds.some(fid=>P.sideIds(laserFixtures,rig,dims,side).has(fid));
@@ -68,7 +69,7 @@ function compose(base,rig,dims,pieces,id,options,side=id===LASERS?laserSide(base
   if(!P.supportsArea(rig,part,local))delete local.area;
   if(!P.supportsCross(rig,part,local))delete local.orientation;
   const fixtureMask=local.disabledFixtureIds?.length?new Set((mask?[...mask]:part.fixtureIds).filter(fid=>!local.disabledFixtureIds.includes(fid))):mask;
-  const result=P.compose(cue,rig,dims,pieces,key,local,fixtureMask);
+  const result=P.compose(cue,rig,dims,pieces,key,local,fixtureMask,patternId==='off'?null:fixtureSelection);
   // Keep extension fields on the old position metadata as well as on the cue.
   const known=new Set([...Object.keys(P.defaults()),'targetPoint','warnings','generated','gainBase','gainReference','gainApplied','detailAdjusted','side','spreadDeg','strobe','lampCount','laserSpanDeg','periodSec','flashHz','area','orientation','disabledFixtureIds']);
   const extensions=Object.fromEntries(Object.entries(cue?.simpleComposition?.parts?.[key]||{}).filter(([name])=>!known.has(name)));
@@ -78,28 +79,40 @@ function compose(base,rig,dims,pieces,id,options,side=id===LASERS?laserSide(base
  if(!allowEmpty&&options.patternId!=='off'&&!ids(rig,id).some(key=>P.parts(rig).find(p=>p.id===key)?.fixtureIds.some(fid=>cue.lights?.[fid]?.on)))throw Error('点灯する灯体がありません');
  return {cue,warnings:[...new Set(warnings)]};
 }
-function patch(base,rig,dims,pieces,id,changes){
+function patch(base,rig,dims,pieces,id,changes,fixtureSelection=null){
  if(floorGroup(id)&&mixed(base,rig,id))throw Error('転がしの設定が灯体ごとに違います。詳細で調整してください');
 
+ const keys=ids(rig,id).filter(key=>metadata(base,rig,key).patternId!=='off');
+ const members=P.parts(rig).filter(p=>keys.includes(p.id));
+ const reselect=Object.keys(changes).some(key=>['patternId','lampCount','side','area','canopyPair','searchlightForm','disabledFixtureIds'].includes(key));
+ const selection=fixtureSelection||(!reselect&&members.length?new Set(members.flatMap(p=>P.savedFixtureIds(base,p))):null);
  if(Object.keys(changes).every(key=>['spreadDeg','strobe'].includes(key))&&changes.spreadDeg!==null){
   let cue=base;const warnings=[];
-  for(const key of ids(rig,id).filter(key=>metadata(base,rig,key).patternId!=='off')){const result=P.adjust(cue,rig,key,changes);cue=result.cue;warnings.push(...result.warnings);}
+  for(const p of members){
+   const o=metadata(cue,rig,p.id),usual=P.countedFixtures(P.eligibleFixtures(rig,p,o),rig,dims,o);
+   const saved=P.savedFixtureIds(cue,p),expanded=saved.some(fid=>!usual.some(f=>f.id===fid));
+   if(expanded&&!P.detailAdjusted(cue,rig,p.id)){
+    const on=enabled(cue,rig,p.id),result=compose(cue,rig,dims,pieces,p.id,{...o,...changes},undefined,null,true,new Set(saved));
+    cue=on?result.cue:P.setEnabled(result.cue,rig,p.id,false).cue;warnings.push(...result.warnings);
+   }else{
+    const result=P.adjust(cue,rig,p.id,changes);cue=result.cue;warnings.push(...result.warnings);
+   }
+  }
   return {cue,warnings:[...new Set(warnings)]};
  }
 
  if(floorGroup(id)){
-  const on=enabled(base,rig,id),result=compose(base,rig,dims,pieces,id,{...meta(base,rig,id),...changes});
+  const on=enabled(base,rig,id),result=compose(base,rig,dims,pieces,id,{...meta(base,rig,id),...changes},undefined,null,false,selection);
   return on?result:{...result,cue:setEnabled(result.cue,rig,id,false).cue};
  }
  // Only an explicit direction edit may copy the representative side to both.
  if(![SS,LASERS].includes(id)||Object.hasOwn(changes,'side')){
-  const result=compose(base,rig,dims,pieces,id,{...meta(base,rig,id),...changes},changes.side||(id===LASERS?laserSide(base,rig):direction(base,rig)));
+  const result=compose(base,rig,dims,pieces,id,{...meta(base,rig,id),...changes},changes.side||(id===LASERS?laserSide(base,rig):direction(base,rig)),null,false,selection);
   return enabled(base,rig,id)?result:{...result,cue:setEnabled(result.cue,rig,id,false).cue};
  }
  let cue=base;const warnings=[];
- const keys=ids(rig,id).filter(key=>metadata(base,rig,key).patternId!=='off');
  let mask=null;
- if(id===SS&&(keys.some(key=>metadata(base,rig,key).lampCount!=null)||Object.hasOwn(changes,'lampCount'))){
+ if(!selection&&id===SS&&(keys.some(key=>metadata(base,rig,key).lampCount!=null)||Object.hasOwn(changes,'lampCount'))){
   if(Object.hasOwn(changes,'lampCount')){
    const fixtures=keys.flatMap(key=>P.eligibleFixtures(rig,P.parts(rig).find(p=>p.id===key),{...metadata(base,rig,key),...changes}));
    mask=new Set(P.countedFixtures(fixtures,rig,dims,{...meta(base,rig,id),...changes}).map(f=>f.id));
@@ -110,7 +123,7 @@ function patch(base,rig,dims,pieces,id,changes){
  }
  for(const key of keys){
   const wasEnabled=enabled(base,rig,key)||!metadata(base,rig,key).gainBase;
-  const result=compose(cue,rig,dims,pieces,key,{...metadata(base,rig,key),...changes},undefined,mask,true);
+  const result=compose(cue,rig,dims,pieces,key,{...metadata(base,rig,key),...changes},undefined,mask,true,selection);
   cue=result.cue;warnings.push(...result.warnings);
   // Rebuild only this side's changed attributes, retaining its saved mute.
   if(!wasEnabled)cue=P.setEnabled(cue,rig,key,false).cue;
@@ -121,8 +134,12 @@ function fixtureStates(cue,rig,dims,id){
  const part=parts(rig).find(p=>p.id===id),o=meta(cue,rig,id);
  if(!part||['mirrorball','laser','off'].includes(o.patternId)||part.fixtureIds.length<2)return [];
  const states=P.fixtureStates(rig,dims,part,o);
- const activeIds=ids(rig,id).filter(key=>metadata(cue,rig,key).patternId!=='off');
- for(const state of states)if(!activeIds.some(key=>P.parts(rig).find(p=>p.id===key)?.fixtureIds.includes(state.id))){state.available=false;state.reason='灯数・左右の選択対象外';state.on=false;}
+ const active=P.parts(rig).filter(p=>part.partIds.includes(p.id)&&metadata(cue,rig,p.id).patternId!=='off');
+ const on=new Set(active.flatMap(p=>P.savedFixtureIds(cue,p)));
+ for(const state of states){
+  if(!active.some(p=>p.fixtureIds.includes(state.id))){state.available=false;state.reason='左右の選択対象外';}
+  state.on=on.has(state.id);
+ }
  return states;
 }
 function setFixtureEnabled(base,rig,dims,pieces,id,fid,on){
@@ -132,7 +149,10 @@ function setFixtureEnabled(base,rig,dims,pieces,id,fid,on){
  if(!state?.available)throw Error(state?.reason||'灯体の選択を確認してください');
  if(!on&&state.on&&states.filter(f=>f.on).length<=1)throw Error('最後の1台は消せません。レイヤーをOFFにしてください');
  const disabled=new Set(meta(base,rig,id).disabledFixtureIds||[]);if(on)disabled.delete(fid);else disabled.add(fid);
- return patch(base,rig,dims,pieces,id,{disabledFixtureIds:[...disabled]});
+ const keys=ids(rig,id).filter(key=>metadata(base,rig,key).patternId!=='off');
+ const selection=new Set(P.parts(rig).filter(p=>keys.includes(p.id)).flatMap(p=>P.savedFixtureIds(base,p)));
+ if(on)selection.add(fid);else selection.delete(fid);
+ return patch(base,rig,dims,pieces,id,{disabledFixtureIds:[...disabled]},selection);
 }
 function setEnabled(base,rig,id,on){
  let cue=base;

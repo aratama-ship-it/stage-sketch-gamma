@@ -136,6 +136,7 @@
     show: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5h12v8.5H2z"/><path d="M2 4.5 4.2 2h7.6L14 4.5"/><path d="M5 8h6"/></svg>',
     cast: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="4.6" r="2.4"/><path d="M3.2 14c.4-3 2.3-4.6 4.8-4.6s4.4 1.6 4.8 4.6"/></svg>',
     look: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="12" height="10"/><path d="m2.5 11.5 3.4-3.6 2.4 2.4 2-2.2 3.2 3.4"/><circle cx="10.6" cy="6.1" r="1"/></svg>',
+    effects: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M8 2 9.6 6.4 14 8 9.6 9.6 8 14 6.4 9.6 2 8 6.4 6.4Z"/></svg>',
     scenes: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2" width="9.5" height="7"/><path d="M2 5.5v8.5h9.5"/><path d="M2 14 4.5 11.5"/></svg>',
     inspect: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.6"/><circle cx="8" cy="8" r="2.2"/><path d="M8 1.2v2M8 12.8v2M1.2 8h2M12.8 8h2"/></svg>',
     gear: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4.2" stroke-width="1.3"/><circle cx="8" cy="8" r="1.4" stroke-width="1.3"/><path stroke-width="2.3" d="M8 3.10V1.90M11.94 5.55l1.04-.60M11.94 10.45l1.04.60M8 12.90v1.20M4.06 10.45l-1.04.60M4.06 5.55l-1.04-.60"/></svg>',
@@ -245,14 +246,6 @@
     return { host, refresh: schedule, current: () => model.find((r) => r.open) || null, model: () => model };
   }
 
-  /* 現在のシーン名（本体が更新している既存要素を写す） */
-  function mirrorText(source, target) {
-    if (!source || !target) return;
-    const sync = () => { target.textContent = source.textContent; };
-    new MutationObserver(sync).observe(source, { childList: true, characterData: true, subtree: true });
-    sync();
-  }
-
   /* ========================================================================
      iPad PWA
      ======================================================================== */
@@ -277,7 +270,7 @@
     const identity = $(".stage-header-app-identity");
     if (identity) topLeft.append(identity);
     // Opening the drawer only exposes controls; the contract guard still checks
-    // each operation inside it (including the export-only expired show panel).
+    // each operation inside it (including opening a saved show and exporting).
     const showName = button("gm-show-name", tx("ショーの操作"), { "data-contract-view": "" });
     const showNameText = el("span", "gm-show-name-text");
     showName.append(showNameText);
@@ -381,10 +374,12 @@
     const rail = el("nav", "gm-rail", { "aria-label": tx("舞台スケッチの道具"), "data-no-i18n": "" });
     const displayExit = $("#stage-tablet-display-exit");
     if (displayExit) rail.append(displayExit);
+    const effectsPanel = $("#stage-special-effects-panel");
     const GROUPS = [
       { id: "show", ja: "ショー", icon: ICON.show, panels: ["project"] },
-      { id: "cast", ja: "出演・装置", icon: ICON.cast, panels: ["cast", "sets", "props", "stage-set", "rigs"] },
+      { id: "cast", ja: "出演・装置", icon: ICON.cast, panels: ["cast", "sets", "props", "stage-set"] },
       { id: "look", ja: "背景", icon: ICON.look, panels: ["background"] },
+      ...(effectsPanel ? [{ id: "special-effects", ja: effectsPanel.dataset.title, icon: ICON.effects, panels: ["special-effects"] }] : []),
       { id: "scenes", ja: "シーン", icon: ICON.scenes, panels: ["scenes"] },
       { id: "inspect", ja: "選んだもの", icon: ICON.inspect, panels: ["inspector"] },
       { id: "settings", ja: "設定", icon: ICON.gear, panels: [], special: true },
@@ -458,6 +453,19 @@
     let pinned = false;
     try { pinned = localStorage.getItem("gamma:gm-drawer-pinned") === "1"; } catch (_) { /* 続ける */ }
 
+    const contractMessage = $("#stage-contract-status [data-contract-message]");
+    const drawerContract = el("p", "gm-drawer-contract", { "data-no-i18n": "" });
+    function syncDrawerContract() {
+      const text = html.dataset.gammaContractState === "expired" ? contractMessage?.textContent || "" : "";
+      if (drawerContract.textContent !== text) drawerContract.textContent = text;
+      drawerContract.hidden = !text;
+    }
+    if (contractMessage) {
+      const observer = new MutationObserver(syncDrawerContract);
+      observer.observe(contractMessage, { subtree: true, childList: true, characterData: true });
+      observer.observe(html, { attributes: true, attributeFilter: ["data-gamma-contract-state"] });
+    }
+
     function pageTitleFor(panel, page, index, count) {
       const own = page.querySelector(":scope > [data-tablet-page-title]");
       if (own) return own.dataset.tabletPageTitle;
@@ -473,6 +481,10 @@
       $$(":scope > .stage-panel", drawerBody).forEach(panel => store.append(panel));
       drawerBody.replaceChildren();
       drawerTitle.textContent = tx(group.ja);
+      if (id === "show") {
+        syncDrawerContract();
+        drawerBody.append(drawerContract);
+      }
       if (group.special) {
         syncSettingsLabels();
         settingsNoteHead.textContent = tx("PCで行うもの");
@@ -498,12 +510,14 @@
             heading.hidden = true;
           });
         }
-        panel.hidden = false;
+        if (panelId !== "inspector") panel.hidden = false;
         drawerBody.append(panel);
       });
     }
 
+    const inspector = $('.stage-panel[data-panel="inspector"]');
     function syncRail() {
+      railButtons.get("inspect").b.hidden = !inspector || inspector.hidden;
       railButtons.forEach(({ b }, id) => {
         b.setAttribute("aria-pressed", String(!drawer.hidden && groupId === id));
       });
@@ -514,6 +528,7 @@
     }
 
     function openGroup(id) {
+      if (id === "inspect" && (!inspector || inspector.hidden)) return;
       if (!drawer.hidden && groupId === id) { closeDrawer(); return; }
       groupId = id;
       fillDrawer(id);
@@ -547,6 +562,10 @@
       syncRail();
       window.dispatchEvent(new Event("resize"));
     }
+    if (inspector) new MutationObserver(() => {
+      if (inspector.hidden && groupId === "inspect" && !drawer.hidden) closeDrawer();
+      else syncRail();
+    }).observe(inspector, { attributes: true, attributeFilter: ["hidden"] });
     close.addEventListener("click", closeDrawer);
     pin.addEventListener("click", () => {
       pinned = !pinned;
@@ -563,7 +582,11 @@
     /* --- 盤面: シーンの説明を上へ、シーン帯を下へ --- */
     const desc = $(".stage-scene-desc");
     const descHost = el("div", "gm-desc");
-    if (desc) descHost.append(desc);
+    if (desc) {
+      descHost.append(desc);
+      const plan = $("#stage-scene-current-plan");
+      if (plan) desc.prepend(plan);
+    }
     const strip = makeStrip({ onCurrentTap: () => openGroup("scenes") });
     grid.prepend(drawer);
     grid.prepend(rail);
@@ -621,55 +644,54 @@
     const settings = $(".stage-phone-title-settings");
     const projectName = $(".stage-phone-project");
     const version = $(".stage-phone-title-version");
+    const beta = $(".stage-phone-title-beta");
+    const viewOnly = $(".stage-phone-title-viewonly");
     const infoPanel = $(".stage-phone-info");
     const sourcePanel = $(".stage-phone-source");
     const settingsPanel = $(".stage-phone-settings");
     const memo = $(".stage-phone-memo");
     const viewSelect = $("#stage-view-select");
-    if (!load || !info || !settings || !infoPanel || !sourcePanel || !settingsPanel || !memo || !viewSelect) {
+    if (!load || !info || !prev || !next || !current || !settings || !infoPanel || !sourcePanel || !settingsPanel || !memo || !viewSelect) {
       throw new Error("phone controls missing");
     }
     const bar = el("div", "gm-phone-bar", { "data-no-i18n": "" });
     if (version) bar.append(version);
-    const showName = button("gm-show-name", tx("ショーを開く・書き出す"));
+    if (beta) bar.append(beta);
+    const showName = button("gm-show-name", tx("ショーを開く・書き出す"), { "data-contract-view": "" });
     const showNameText = el("span", "gm-show-name-text");
     showName.append(showNameText);
     showName.addEventListener("click", () => load.click());
     info.classList.add("gm-icon-btn", "gm-phone-info");
     info.innerHTML = ICON.info;
     settings.classList.add("gm-icon-btn");
-    bar.append(showName, info, settings);
+    bar.append(showName);
+    if (viewOnly) bar.append(viewOnly);
+    bar.append(info, settings);
     // Keep account identity and the existing share entry available in settings.
     [$("#stage-session-guest-badge"), $("#stage-session-whoami"), $("#stage-share-open")]
       .filter(Boolean).forEach(node => settingsPanel.append(node));
     title.replaceChildren(bar);
 
     const nav = el("div", "gm-phone-nav", { "data-no-i18n": "" });
-    if (prev) { prev.className = "gm-icon-btn gm-scene-prev"; prev.innerHTML = ICON.prev; nav.append(prev); }
-    // Phone navigation has a single current scene, opening the existing full-screen list.
-    const currentChip = button("gm-phone-current", tx("全画面のシーン一覧を開く"));
-    currentChip.setAttribute("aria-haspopup", "dialog");
-    if (current) {
-      mirrorText(current, currentChip);
-      currentChip.addEventListener("click", () => current.click());
-      current.hidden = true;
-      current.tabIndex = -1;
-      toolbar.append(current);
-    }
-    nav.append(currentChip);
-    if (next) { next.className = "gm-icon-btn gm-scene-next"; next.innerHTML = ICON.next; nav.append(next); }
+    prev.className = "gm-icon-btn gm-scene-prev";
+    next.className = "gm-icon-btn gm-scene-next";
+    prev.innerHTML = ICON.prev;
+    next.innerHTML = ICON.next;
+    // Keep the original list control and its read-only permission and ARIA state.
+    current.className = "gm-phone-current";
+    nav.append(prev, current, next);
     board.insertBefore(nav, toolbar);
     toolbar.hidden = true;
     toolbar.append(load);
 
-    const settingsLink = button("gm-phone-settings-link", tx("設定"));
+    const settingsLink = button("gm-phone-settings-link", tx("設定"), { "data-contract-view": "" });
     settingsLink.addEventListener("click", () => { settings.click(); lastTrigger = showButton; });
     sourcePanel.append(settingsLink);
     const tools = el("div", "gm-phone-tools", { "data-no-i18n": "" });
-    const viewButton = button("gm-phone-tool", tx("表示"), { "data-gm-phone-tool": "view" });
-    const infoButton = button("gm-phone-tool", tx("情報"), { "data-gm-phone-tool": "info" });
-    const memoButton = button("gm-phone-tool", tx("メモ"), { "data-gm-phone-tool": "memo" });
-    const showButton = button("gm-phone-tool", tx("ショー"), { "data-gm-phone-tool": "show" });
+    const viewButton = button("gm-phone-tool", tx("表示"), { "data-gm-phone-tool": "view", "data-contract-view": "" });
+    const infoButton = button("gm-phone-tool", tx("情報"), { "data-gm-phone-tool": "info", "data-contract-view": "" });
+    const memoButton = button("gm-phone-tool", tx("メモ"), { "data-gm-phone-tool": "memo", "data-contract-view": "" });
+    const showButton = button("gm-phone-tool", tx("ショー"), { "data-gm-phone-tool": "show", "data-contract-view": "" });
     tools.append(viewButton, infoButton, memoButton, showButton);
     board.append(tools);
     const viewPanel = el("section", "gm-phone-views");
@@ -680,7 +702,11 @@
     // Reuse the description input and its original input/undo handlers.
     const desc = $(".stage-scene-desc");
     const descHost = el("div", "gm-desc");
-    if (desc) descHost.append(desc);
+    if (desc) {
+      descHost.append(desc);
+      const plan = $("#stage-scene-current-plan");
+      if (plan) desc.prepend(plan);
+    }
     infoPanel.append(descHost);
     // The old info textarea duplicates the memo input. Keep its synchronization wired,
     // while offering the description here and the memo in its own panel.
@@ -719,7 +745,7 @@
       panel.setAttribute("role", "region");
       const head = el("header", "gm-phone-panel-head");
       const label = el("strong");
-      const close = button("gm-icon-btn", tx("閉じる"));
+      const close = button("gm-icon-btn", tx("閉じる"), { "data-contract-view": "" });
       close.innerHTML = ICON.close;
       close.addEventListener("click", () => { closePanel(panel); lastTrigger?.focus(); });
       head.append(label, close);
@@ -748,7 +774,7 @@
       if (open) { closePanel(open); lastTrigger?.focus(); }
     });
     const viewChoices = [["front", "正面図"], ["plan", "平面図"], ["both", "両方"]].map(([value, ja]) => {
-      const choice = button("gm-phone-view-choice", tx(ja), { "data-gm-phone-view": value });
+      const choice = button("gm-phone-view-choice", tx(ja), { "data-gm-phone-view": value, "data-contract-view": "" });
       choice.addEventListener("click", () => {
         setView(value);
         closePanel(viewPanel);
@@ -827,18 +853,15 @@
         else button.removeAttribute("aria-description");
       });
     }
-    // The old fold action now closes Info; reopening Info always reveals the full notice.
+    // Let the storage band handle dismissal before returning focus from Info.
     const bandFold = $("#stage-storage-band-fold");
-    if (bandFold) bandFold.addEventListener("click", event => {
-      event.stopImmediatePropagation();
+    infoPanel.addEventListener("click", event => {
+      if (!bandFold?.contains(event.target)) return;
       closePanel(infoPanel);
       infoButton.focus();
-    }, true);
+    });
     function syncPanels() {
-      if (!infoPanel.hidden) {
-        storageBand?.classList.remove("is-folded");
-        seenSignature = noticeSignature;
-      }
+      if (!infoPanel.hidden) seenSignature = noticeSignature;
       [[infoButton, infoPanel], [memoButton, memo], [showButton, sourcePanel], [viewButton, viewPanel],
         [info, infoPanel], [settings, settingsPanel]].forEach(([button, panel]) => {
         button.setAttribute("aria-expanded", String(!panel.hidden));
@@ -900,8 +923,8 @@
         ms: performance.now() - swipe.t, pointers: swipe.max, zoomed: zoomed(),
       }) : 0;
       swipe = null;
-      if (decision > 0 && next && !next.disabled) next.click();
-      else if (decision < 0 && prev && !prev.disabled) prev.click();
+      if (decision > 0 && !next.disabled) next.click();
+      else if (decision < 0 && !prev.disabled) prev.click();
     };
     stack.addEventListener("pointerup", finish, true);
     stack.addEventListener("pointercancel", finish, true);

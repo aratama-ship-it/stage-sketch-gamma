@@ -61,6 +61,8 @@
   const RECONNECT_LIMIT = 5;
   const RECONNECT_DELAY_MS = 3000;
   const MEETINGS_DISCONTINUED = true;
+  const liveChannel = els.panel.querySelector(".stage-share-live");
+  if (liveChannel) liveChannel.hidden = MEETINGS_DISCONTINUED;
   const MEETING_STOP_STATUS = "会議用のリアルタイム共有とQシートのゲスト表示は、提供を停止しました。";
   let meetingStopped = MEETINGS_DISCONTINUED;
   const ACCESS_REVOKED_STATUS = "共有の利用資格が変わったため、接続を終了しました。ページを再読み込みして、もう一度ログインしてください。";

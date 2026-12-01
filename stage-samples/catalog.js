@@ -11,8 +11,8 @@ const index = [
     "branchReason": "",
     "description": "",
     "type": "cued",
-    "rawBytes": 1005026,
-    "url": "./stage-samples/romeo-juliet-cued.json?v=20261115-v0420"
+    "rawBytes": 1005076,
+    "url": "./stage-samples/romeo-juliet-cued.json?v=20261128-int43"
   },
   {
     "id": "romeo-juliet-rj-second-v1",
@@ -24,7 +24,7 @@ const index = [
     "description": "",
     "type": "second",
     "rawBytes": 1537790,
-    "url": "./stage-samples/romeo-juliet-second.json?v=20261115-v0420"
+    "url": "./stage-samples/romeo-juliet-second.json?v=20261116-v0421"
   },
   {
     "id": "midsummer-rehearsal-v1",
@@ -36,10 +36,10 @@ const index = [
     "description": "γの機能を一通り見せる28シーン。職人たちの芝居づくり。",
     "type": "second",
     "rawBytes": 1877282,
-    "url": "./stage-samples/midsummer-rehearsal.json?v=20261115-v0420"
+    "url": "./stage-samples/midsummer-rehearsal.json?v=20261116-v0421"
   },
   {
-    "id": "gamma-feature-test-v47-retired-pose",
+    "id": "gamma-feature-test-v48-standard26",
     "title": "テスト: 全機能の試験場",
     "version": "v2",
     "scenes": 48,
@@ -47,7 +47,7 @@ const index = [
     "branchReason": "",
     "description": "",
     "type": "fixture",
-    "rawBytes": 1006802,
+    "rawBytes": 795283,
     "url": "./stage-samples/feature-test-show.json?v=20261027-v0390-print",
     "audioFiles": {
       "ft-track-b": "./stage-samples/audio/test-count-120bpm.m4a"

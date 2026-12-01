@@ -8,6 +8,7 @@
   const DAY = 86400000;
   const CLOCK_SKEW = 5 * 60000;
   const MESSAGE = '最後の控えから ○日たちました。この端末だけに入っている作品は、故障や設定で消えることがあります。';
+  const MAC_MESSAGE = '最後の控えから ○日たちました。ファイルの故障や紛失に備えて、別の場所へも控えを取ってください。';
   const stamp = (value, now) => {
     const at = typeof value === 'string' ? Date.parse(value) : NaN;
     return Number.isFinite(at) && at <= now + CLOCK_SKEW ? at : null;
@@ -73,7 +74,7 @@
       const changed = element.hidden === visible;
       element.hidden = !visible;
       if (visible) {
-        const message = tx(MESSAGE).replace('○', String(days));
+        const message = tx(c.native ? MAC_MESSAGE : MESSAGE).replace('○', String(days));
         if (text.textContent !== message) text.textContent = message;
         action.textContent = tx('いま書き出す');
         close.setAttribute('aria-label', tx('この知らせを閉じる'));

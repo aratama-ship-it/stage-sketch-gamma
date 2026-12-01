@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ja"><head>
-<script src="../../stage-runtime.js?v=20261115-v0420"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Stage Sketch γ（舞台スケッチ ガンマ）用のショー下書きプロンプトを入手し、AIが作ったJSONをブラウザ内で点検できます。"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"><link rel="canonical" href="https://aratama-ship-it.github.io/shosai-app/public/ai-json/"><meta property="og:type" content="website"><meta property="og:title" content="AI showwright for StageSketch"><meta property="og:description" content="Stage Sketch γ用のプロンプト配布とJSON点検"><meta property="og:url" content="https://aratama-ship-it.github.io/shosai-app/public/ai-json/"><title>AI showwright for StageSketch</title>
+<script src="../../stage-runtime.js?v=20261128-int43"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Stage Sketch γ（舞台スケッチ ガンマ）用のショー下書きプロンプトを入手し、AIが作ったJSONをブラウザ内で点検できます。"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"><link rel="canonical" href="https://aratama-ship-it.github.io/shosai-app/public/ai-json/"><meta property="og:type" content="website"><meta property="og:title" content="AI showwright for StageSketch"><meta property="og:description" content="Stage Sketch γ用のプロンプト配布とJSON点検"><meta property="og:url" content="https://aratama-ship-it.github.io/shosai-app/public/ai-json/"><title>AI showwright for StageSketch</title>
 <style>:root{--desk:#191512;--desk2:#201b16;--line:#382f25;--paper:#efe7d6;--paperline:#d8c9ab;--soft:#93856c;--brass:#9c823f;--rust:#df6433;--space:clamp(20px,4vw,64px)}*{box-sizing:border-box}body{margin:0;background:var(--desk);color:var(--paper);font:16px/1.8 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif}main{max-width:1000px;margin:auto;padding:var(--space)}header{border-bottom:1px solid var(--line);padding:48px 0}h1,h2{font-family:ui-serif,"Hiragino Mincho ProN",serif;letter-spacing:.04em}h1{font-size:clamp(36px,7vw,68px);line-height:1.2;margin:0 0 24px}h2{font-size:clamp(23px,4vw,32px);margin:0 0 20px}.beta-status{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 12px;max-width:720px;margin:0 0 18px;color:var(--paperline);font-size:14px}.beta-label{display:inline-block;padding:2px 8px;border:1px solid var(--brass);color:var(--brass);font-size:12px;line-height:1.5;letter-spacing:.12em;white-space:nowrap}.lead{max-width:720px;font-size:18px;color:var(--paperline)}section{border-bottom:1px solid var(--line);padding:42px 0}.privacy-warning{margin:42px 0 0;padding:24px;background:var(--desk2);border-left:3px solid var(--rust)}.privacy-warning h2{margin-bottom:12px}.privacy-warning p:last-child{margin-bottom:0}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.step{background:var(--desk2);padding:20px;border-left:3px solid var(--brass)}.num{color:var(--brass);font-size:12px;letter-spacing:.18em}button,a.download{display:inline-flex;min-height:44px;align-items:center;justify-content:center;padding:10px 16px;border:1px solid var(--rust);background:#2a1c14;color:var(--rust);font:inherit;text-decoration:none;cursor:pointer}button:hover,a.download:hover{background:#3b2519}small,.meta,.footnote{color:var(--soft)}.meta{margin:10px 0 18px}.downloads{display:flex;flex-wrap:wrap;gap:12px}.field{display:grid;gap:8px;margin:16px 0}textarea{width:100%;min-height:220px;padding:12px;border:1px solid var(--soft);background:#10100e;color:var(--paper);font:14px/1.5 ui-monospace,SFMono-Regular,monospace}input{color:var(--paper)}.results{display:grid;gap:16px;margin-top:20px}.result{background:var(--desk2);border-left:3px solid var(--soft);padding:16px}.result.figure{border-color:var(--rust)}.result.contract{border-color:var(--brass)}.result h3{margin:0 0 8px;font-size:17px}.result{overflow-wrap:anywhere}.result ul{margin:0;padding-left:20px}.ok{border-left-color:#7da778}.hidden{display:none!important}.copy-source{margin-top:12px}.footnote{font-size:14px}@media(max-width:620px){header{padding:28px 0}.privacy-warning{margin-top:30px;padding:20px}.steps{grid-template-columns:1fr}section{padding:30px 0}.downloads,button,a.download{width:100%}}@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}</style>
 </head><body><main><header><p class="num">STAGE SKETCH γ · PROMPT &amp; CHECKER</p><h1>AI showwright<br>for StageSketch</h1><p class="beta-status"><strong class="beta-label">AI showwright β</strong><strong class="beta-label">StageSketch γ</strong><span>AI showwright for StageSketchは現在β版で、この配布は舞台スケッチ γ（ガンマ）向けです。仕様や対応範囲は今後変更されることがあります。</span></p><p class="lead">AIにショーの下書きを作らせるためのプロンプトと、受け取ったJSONを点検する道具です。新しいショーの配置・照明・姿勢を、AIとの対話からJSONの下書きにできます。配置・照明・姿勢は検討用の図であり、実施可能性・安全承認を表しません。特定AIでの生成成功・秘密保持は保証せず、外部AIへ渡す素材はご自身で判断してください。共有中のホスト変更は同期されるため、私的な検討は共有終了後にしてください。</p></header>
 <aside class="privacy-warning" role="note" aria-labelledby="privacy-warning-title"><p class="num">DATA PRIVACY</p><h2 id="privacy-warning-title">機密情報をAIへ渡す前に</h2><p>このページのJSON点検はブラウザ内で完結しますが、外部のAIサービスやAIエージェントへ素材を貼り付けたり添付したりすると、そのデータは利用先へ送信されます。脚本、出演者名、連絡先、会場情報、未公開の演出案などに、機密情報・個人情報・契約上非公開の情報が含まれる場合は、そのまま送信しないでください。</p><p class="footnote">送信前に、匿名化、必要箇所だけへの削減、利用先のデータ保持・学習利用設定の確認を必ず行ってください。必要な場合は、組織が管理する閉じた環境やローカルLLMなど、データを外部へ送信しない構成を使用してください。ローカルLLMも設定や周辺ツールによって外部通信する場合があるため、実際の通信先と保存先を確認してください。</p></aside>
@@ -179,93 +179,4 @@ PCでは「ショー」パネルの「ショープロジェクトを読み込む
 </textarea></section>
 <section><h2>見本</h2><div class="downloads"><a class="download" download href="samples/sample-minimal.json">最小見本をダウンロード</a><a class="download" download href="samples/sample-standard.json">標準見本をダウンロード</a></div></section>
 <section><h2>JSON点検</h2><p>AIの自己点検とは別に、JSONの型・値・参照・上限をコードで再点検します。「確認済み」の申告は使いません。図・内容が変わる可能性と生成仕様への違反を自動分類し、JSONは変更しません。</p><p class="footnote">新規下書き専用・入力上限2 MiB。点検できない場合は合格にしません。依頼との一致や現場の安全性は判定対象外です。</p><label class="field">JSONファイルを選ぶ<input id="json-file" type="file" accept=".json,application/json"></label><label class="field">またはJSONを貼り付ける<textarea id="json-input" placeholder='{ "kind": "shosai-stage-sketch", ... }'></textarea></label><button id="check-json">点検する</button><p id="check-status" role="status" data-state="unchecked">未点検です。JSONを入力して「点検する」を押してください。</p><noscript>JavaScriptが無効のため点検できません。合格ではありません。</noscript><div id="syntax-error" class="result contract hidden" role="alert"></div><div id="check-results" class="results" aria-live="polite"></div><button id="copy-fix" class="hidden">AIに貼る修正依頼文をコピー</button><p id="fix-status" role="status"></p><textarea readonly id="fix-fallback" class="copy-source hidden" aria-label="手動コピー用の修正依頼文"></textarea></section>
-<section class="footnote">外部送信なし・ブラウザ内で完結します。既知の非対応: 既存ショー修正、Mac版AI指示、動線、γの新しい照明（機材配置・照明タブ）と独自会場。読み込み成功は意図どおりの保証ではありません。全場面を見て判断してください。</section></main><script src="ai-json-check.browser.js"></script><script>/* Inlined by the builder. Data is only rendered with textContent/value. */
-(() => {
-  "use strict";
-  const $ = id => document.getElementById(id), C = window.ShodaiAiJsonCheck;
-  const input = $("json-input"), results = $("check-results"), status = $("check-status");
-  const notice = $("syntax-error"), fix = $("copy-fix"), fallback = $("fix-fallback");
-  let revision = 0, fileTicket = 0, lastText = null, lastErrors = [];
-  const hide = el => el.classList.add("hidden");
-  const show = el => el.classList.remove("hidden");
-  function invalidate(message = "入力が変わりました。未点検です。もう一度「点検する」を押してください。") {
-    revision++; fileTicket++; lastText = null; lastErrors = [];
-    results.replaceChildren(); hide(notice); notice.textContent = "";
-    hide(fix); hide(fallback); fallback.value = ""; $("fix-status").textContent = "";
-    status.textContent = message; status.dataset.state = "unchecked";
-  }
-  function cannotCheck(message) {
-    status.textContent = "点検不能：合格ではありません。"; status.dataset.state = "uncheckable";
-    notice.textContent = message; show(notice);
-  }
-  async function copy(text, target, feedback, isCurrent = () => true) {
-    hide(target); feedback.textContent = "";
-    try {
-      await navigator.clipboard.writeText(text);
-      if (isCurrent()) feedback.textContent = "コピーしました。AIへ貼り付けてください。";
-    } catch (_) {
-      if (!isCurrent()) return;
-      target.value = text; show(target); target.focus(); target.select();
-      feedback.textContent = "自動コピーできませんでした。下の選択済みテキストを手動でコピーしてください。";
-    }
-  }
-  $("copy-manual").onclick = () => copy($("manual-fallback").value, $("manual-fallback"), $("manual-status"));
-  input.addEventListener("input", () => { $("json-file").value = ""; invalidate(); });
-  $("json-file").onchange = async event => {
-    const file = event.target.files[0];
-    if (!file) return;
-    invalidate("ファイルを読み取っています。まだ点検していません。");
-    input.value = "";
-    const ticket = fileTicket;
-    if (!C || file.size > C.rules.maxBytes) { cannotCheck("点検用定義がないか、ファイルが2 MiBを超えています。"); return; }
-    try {
-      const text = await file.text();
-      if (ticket !== fileTicket) return;
-      input.value = text;
-      status.textContent = "ファイルを読み取りました。未点検です。「点検する」を押してください。";
-    } catch (_) {
-      if (ticket === fileTicket) cannotCheck("ファイルを読み取れませんでした。iCloud等からダウンロード済みか確認し、選び直してください。");
-    }
-  };
-  $("check-json").onclick = () => {
-    const text = input.value;
-    invalidate("点検しています。");
-    let checked;
-    try {
-      if (!C || typeof C.checkJsonText !== "function") throw new Error("checker unavailable");
-      checked = C.checkJsonText(text, C.enums);
-      if (!checked || !Array.isArray(checked.errors) || !["ok", "invalid", "uncheckable"].includes(checked.status) ||
-          (checked.status === "ok" && (!checked.complete || checked.errors.length))) throw new Error("invalid result");
-    } catch (_) {
-      cannotCheck("点検処理が正常に終わりませんでした。合格ではありません。正規の点検ページを開き直してください。"); return;
-    }
-    lastText = text; lastErrors = checked.errors;
-    if (checked.status === "uncheckable") {
-      cannotCheck(checked.errors.map(e => e.path + ": " + e.message).join("\n"));
-    } else if (checked.status === "ok") {
-      status.textContent = "点検済み：この入力には、検査対象の問題は見つかりませんでした。"; status.dataset.state = "ok";
-      const d = document.createElement("div"); d.className = "result ok";
-      d.textContent = "点検OK。機械検査の対象範囲での結果です。意図との一致・実施可能性・安全承認は保証しません。入力を変えたら再点検してください。";
-      results.append(d);
-    } else {
-      status.textContent = "点検済み：修正が必要な問題があります。"; status.dataset.state = "invalid";
-      for (const [kind, label] of Object.entries(C.rules.labels)) {
-        const items = checked.errors.filter(e => e.severity === kind);
-        if (!items.length) continue;
-        const d = document.createElement("div"), h = document.createElement("h3"), ul = document.createElement("ul");
-        d.className = "result " + (kind === "changes-figure" ? "figure" : "contract");
-        h.textContent = label + "（" + items.length + "件）";
-        for (const error of items) { const li = document.createElement("li"); li.textContent = error.path + ": " + error.message; ul.append(li); }
-        d.append(h, ul); results.append(d);
-      }
-    }
-    if (lastErrors.length) show(fix);
-  };
-  fix.onclick = () => {
-    if (lastText === null || input.value !== lastText || !lastErrors.length) { invalidate(); return; }
-    const ticket = revision, text = lastText;
-    copy(C.buildFixRequest(lastErrors), fallback, $("fix-status"), () => ticket === revision && input.value === text);
-  };
-  if (!C) cannotCheck("点検プログラムを読み込めませんでした。ページと付属JSを同じフォルダに置いてください。");
-})();
-</script></body></html>
+<section class="footnote">外部送信なし・ブラウザ内で完結します。既知の非対応: 既存ショー修正、Mac版AI指示、動線、γの新しい照明（機材配置・照明タブ）と独自会場。読み込み成功は意図どおりの保証ではありません。全場面を見て判断してください。</section></main><script src="ai-json-check.browser.js"></script><script src="ai-json-page.js"></script></body></html>

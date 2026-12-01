@@ -2330,6 +2330,10 @@
     },
     isRetired: (id) => RETIRED_PRESET_IDS.has(id),
     byId: legacyVenueById,
+    previewCustomVenue: (raw) => {
+      const venue = normalizeLibraryVenue(raw);
+      return venue ? customLegacyVenue(venue) : null;
+    },
     sizeById: (venue, sizeId) => (venue.sizes.find((s) => s.id === sizeId) || venue.sizes[0]),
     seats: SEATS,
     seatsFor,

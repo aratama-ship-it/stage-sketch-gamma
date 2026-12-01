@@ -32,6 +32,18 @@
 
   const TEXT = {
 
+    "有料版（月額契約）を始めました。契約のない端末では、編集は止まり、閲覧と書き出しだけができます（作品は消えません）。旧ベータの方は、期限付きの権利で今までどおり使えます。": "The paid edition (monthly plan) has started. Devices without a plan can view and export only; editing is paused (your work is never deleted). Old-beta users keep full use under a time-limited entitlement.",
+
+    "Mac版：有料版の確認に対応しました。契約を確かめられたときだけ、AI相談役が使えます。": "Mac app: supports the paid-edition check. The AI assistant is available only after the plan is confirmed.",
+
+    "正面図で、カーテンの外に落ちる光が床まで届くようになりました。": "In the front view, light that falls outside the curtains now reaches the floor.",
+
+    "環境設定のショートカットで、キーの記録中に Esc を押すと、記録だけが取り消されます。割り当てのないキーは「−」で表示します。": "In Settings shortcuts, pressing Esc while capturing a key cancels only the capture. Unassigned keys show a dash.",
+
+    "アイコンの箱を正方形（34／44）にそろえ、プログラムの再生ボタンのマークを大きく描きました。": "Icon boxes were made square (34/44) and the program play button's glyph is drawn larger.",
+
+    "同じ期間の支払いが二重にあったとき、返金しても残りの支払いが生きている間は利用権を保ちます。": "If the same period was paid twice, a refund keeps your access as long as the other payment remains.",
+
     "保存の帯をすっきりさせました。要点は1行、くわしい説明は［詳しく］から開けます。": "The save band is simpler: one line for the key point, with details under [Details].",
 
     "ヘッダーのボタンを「編集｜ショー｜受け渡し｜アプリ」の4つのまとまりに分けました。未書き出しの変更があるときだけ、書き出しボタンに色がつきます。": "Header buttons are grouped into Edit | Show | Hand-off | App. The export button is tinted only when there are unexported changes.",
@@ -376,7 +388,7 @@
 
     "利用する端末を登録できるようにし、登録済みの端末では月額契約の更新日までオフラインでも編集できるようにしました。登録は既定で3台までで、4台目では案内を表示し、不要な端末の登録を解除すると空きができます。": "You can now register your devices and edit offline on registered devices until your monthly plan’s renewal date. The default limit is three devices, with guidance shown on a fourth device, and removing a device registration frees a place.",
 
-    "対応するブラウザでは、自分で保存先を選んで、音源本体を含まない JSON ファイルへの自動保存を有効にできるようにしました。既定では無効で、ファイルとブラウザ内の内容が一致しないときは自動保存を止めます。": "In supported browsers, you can now choose a save location to enable autosaving to a JSON file without the audio files. This is off by default, and autosaving stops if the file and the content in the browser do not match.",
+    "対応するブラウザでは、自分で保存先を選んで、ショーのファイルへの自動保存を有効にできるようにしました。音源本体は入りません。既定では無効で、ファイルとブラウザ内の内容が一致しないときは自動保存を止めます。": "In supported browsers, you can now choose a save location and turn on autosave to a show file. Audio files are not included. Autosave is off by default and stops if the file and the browser contents differ.",
     // LICENSE: monthly renewal and registered devices.
     "ライセンス": "Licence",
     "ログインと端末の管理": "Sign-in and devices",
@@ -393,6 +405,9 @@
     "次回更新: {date}": "Next renewal: {date}",
     "登録端末: {count} / {limit}": "Registered devices: {count} / {limit}",
     "端末の登録上限に達しました。不要な端末を解除して、もう一度確認してください。": "The device limit has been reached. Remove an unused device and check again.",
+    "端末の登録解除は、30日間に3回までです。": "Releasing a device is limited to 3 times per 30 days.",
+    "端末の登録解除は30日間に3回までです。しばらくたってからもう一度お試しください。": "Device release is limited to 3 times per 30 days. Please try again later.",
+    "確認の回数が多すぎます。少し待ってからもう一度お試しください。": "Too many checks. Wait a moment and try again.",
     "ライセンスの設定が未完了です。管理者に連絡してください。閲覧と書き出しは使えます。": "Licence setup is incomplete. Contact the administrator. Viewing and export remain available.",
     "この環境にはライセンスが導入されていません。": "Licensing has not been introduced in this environment.",
     "次回の月額更新日まで、オフラインでも編集できます。": "You can edit offline until the next monthly renewal.",
@@ -565,6 +580,12 @@
     "適用しないで移っても編集内容は端末に控えられ、次に照明を開いたときに戻ります。ただしショー本体にはまだ入りません。": "If you leave without applying, edits are backed up on this device and restored when you next open lighting. They are not yet part of the show.",
     "適用しないで移る": "Leave without applying",
     "適用して移る": "Apply and leave",
+    "照明の変更を保存しますか？": "Save lighting changes?",
+    "照明に未適用の変更があります。": "You have unapplied lighting changes.",
+    "新しい LX キューが 1 件できます。": "One new LX cue will be created.",
+    "破棄して移る": "Discard and Leave",
+    "照明に残る": "Stay in Lighting",
+    "保存して移る": "Save and Leave",
     "「{venue}」をショーへ反映します。": "Apply “{venue}” to the show.",
     "「{venue}」をショーへ反映します。照明機材の始め方を選んでください。": "Apply “{venue}” to the show. Choose how to start the lighting equipment.",
     "この劇場": "this theatre",
@@ -875,6 +896,7 @@
 
     "音源をプロジェクトへ保存しています…": "Saving audio to the project…",
     "音源をプロジェクトへ保存できませんでした。ショーは変更していません。": "Could not save audio to the project. The show is unchanged.",
+    "この音源は別の作品で使われています。新しく取り込んでください": "This audio is used by another show. Import it as a new track.",
     "音源をプロジェクトへ再接続しました。": "Audio reconnected to the project.",
     "プロジェクトを開く…": "Open project…",
     "プロジェクトへ変更を送りました。": "Changes sent to the project.",
@@ -973,7 +995,7 @@
     "押すと光量に始点と終点を置いて動かします": "Press to animate level between start and end values",
     "押すと広がりに始点と終点を置いて動かします": "Press to animate beam spread between start and end values",
     "固定": "Fixed",
-    "ムービング": "Moving",
+    "ムービング": "Moving head",
     "レーザー": "Laser",
     "スポット": "Spot",
     "ウォッシュ": "Wash",
@@ -1220,7 +1242,6 @@
     "紗幕とせりはここから置けます。盆・デッキ・水面は見本の複製で。": "Place scrims and stage lifts here. For revolves, decks and water surfaces, duplicate a sample.",
     "せりを置く": "Place stage lift",
     "紗幕を置く": "Place scrim",
-    "まだ残していません。並べ終えたら名前をつけて残してください。小道具や家具を一つずつ登録するのは、大道具・小道具の欄からです。": "No arrangements saved yet. Name and save the arrangement when it is ready. Add individual props or furniture from the Set pieces and Props panels.",
     "配布内容を確認": "Review distribution",
     "印刷する / PDF": "Print / PDF",
     // v0.3.35
@@ -1459,6 +1480,7 @@
     "保存容量を整理（別タブ）": "Review storage (new tab)",
     "列を選ぶ": "Select the row",
     "別案": "Alternatives",
+    "表示中の案：{name}": "Viewing plan: {name}",
     "奥行き（m）": "Depth (m)",
     "幅（m）": "Width (m)",
     "床グリッド": "Floor grid",
@@ -1693,6 +1715,7 @@
     "左パネルの幅": "Left panel width",
     "右パネルの幅": "Right panel width",
     "引き出しの幅": "Drawer width",
+    "右のパネルの幅（ダブルクリックで既定に戻す）": "Right panel width (double-click to reset)",
     "ドラッグで幅を変更。左右キーで調整、ダブルクリックまたはEnterで元に戻す": "Drag to resize. Use left/right arrows to adjust; double-click or press Enter to reset",
     "ドラッグで高さを変更。上下キーで調整、ダブルクリックまたはEnterで元に戻す": "Drag to resize. Use up/down arrows to adjust; double-click or press Enter to reset",
     "演者の一覧の高さ": "Performer list height",
@@ -1783,10 +1806,9 @@
     "端末による違い": "Differences by device",
     "ここには二つの道具があります。舞台スケッチは、これから広く使ってもらうためのアプリ。書斎は、資料棚と名簿と制作机を置いた、こちらの手元だけの机です。同じ画面から行き来できますが、配るのは舞台スケッチのほうだけです。":
       "There are two tools here. Stage Sketch is the app meant to be shared widely. The Study is our own desk \u2014 the reference shelf, the roster, and the writing desk. You can move between them from the same screen, but only Stage Sketch is handed out.",
-    "舞台を組み、光を置き、シーンを並べるための道具です。机で組み立て、稽古場へ持ち出し、現場では手元で確かめる——左から右へ、つくるが机に残り、確かめるが手元へ移ります。":
-      "A tool for building the stage, placing the light, and laying out the scenes. Assemble it at the desk, carry it to the rehearsal room, check it at hand on site \u2014 from left to right, making stays at the desk and checking moves to your hand.",
-    "舞台を組み、光を置き、シーンを並べるための一枚。これ単独で開けますので、共演者やスタッフへはこちらを渡します。机で組み立て、稽古場へ持ち出し、現場では手元で確かめる——左から右へ、つくるが机に残り、確かめるが手元へ移ります。":
-      "One sheet for building the stage, placing the light, and laying out the scenes. It opens on its own, so this is what you hand to performers and crew. Assemble it at the desk, carry it to the rehearsal room, check it at hand on site \u2014 from left to right, making stays at the desk and checking moves to your hand.",
+    "舞台を組み、光を置き、シーンを並べるための道具です。": "Use Stage Sketch to build the stage, place lights, and arrange scenes.",
+    "パソコンでショーを編集します。スマホでは受け取ったショーを開き、シーンを送って確認できます。":
+      "Edit shows on a computer. On a phone, you can open a show you received and step through its scenes.",
     "調べたショーの資料棚、アーティストと制作スタッフの名簿、企画を書く制作机。ここは配りません。舞台スケッチもこの中から使えますが、人へ渡すときは上の単独版のほうを渡します。":
       "The shelf of shows you have researched, the roster of artists and crew, and the desk where you write. This one is not handed out. Stage Sketch works in here too, but when you give it to someone, give them the standalone version above.",
     "書斎": "The Study",
@@ -1845,8 +1867,10 @@
     "言葉で指示して舞台を組み替える": "Rearrange the stage by describing it in words",
     "「AIに直させる」はMacアプリの中だけの機能です。ブラウザで開いたときは、この項目自体が現れません。":
       "\u201cHave the AI revise it\u201d works only inside the Mac app. Opened in a browser, the item does not appear at all.",
-    "タブレット版・スマホ版は、舞台スケッチをホーム画面へ追加するか、渡されたリンクを開くと使えます。":
-      "The tablet and phone editions work once you add Stage Sketch to the home screen, or open a link someone gave you.",
+    "iPad・タブレットでの編集は今後対応予定です。編集はパソコンで行ってください。": "Editing on iPad and other tablets is planned. Please use a computer to edit.",
+    "演者用リンクで閲覧や書き込みに対応する端末は、確認後にご案内します。": "We will list the devices that support viewing and annotating performer links after verification.",
+    "対応予定": "Planned",
+    "スマホは閲覧専用です。見る・シーン送り・書き出しだけできます。編集はPC・Macで行ってください。": "The phone is view-only. You can view, navigate scenes and export. Edit on a PC or Mac.",
     /* ---- 見出し・パネル ---- */
     "舞台スケッチ": "Stage Sketch",
     "β版": "Beta",
@@ -1903,7 +1927,6 @@
       "There is no stage set yet. Add stage machinery in Theatre settings.",
     "大道具を組み合わせる": "Combine set pieces",
     "組んだセットを選ぶ": "Choose a built set",
-    "大道具の並びを保存": "Save set-piece arrangement",
     "照明": "Lights",
     "照明デザイン": "Light design",
     "別バージョンとして複製": "Duplicate as another version",
@@ -2107,6 +2130,7 @@
     "自分で配置する / 導入しない": "Place them myself / none for now",
     "劇場だけを適用して舞台へ進みます。あとから機材配置でいつでも置けます。": "Applies the theatre only and goes to the stage. You can add fixtures at any time from Rigging.",
     "ショー一覧": "All shows",
+    "ショー一覧…": "Shows…",
     "新しいショー": "New show",
     "書き出す": "Export",
     "ショーを書き出す": "Export show",
@@ -2244,7 +2268,6 @@
 
     /* ---- 演者・大道具・光 ---- */
     "名前を入れて追加": "Name, then add",
-    "名前を入れて残す": "Name, then save",
     "追加": "Add",
     "残す": "Save",
     "種類": "Kind",
@@ -2414,9 +2437,6 @@
     "舞台機構パネル": "Stage machinery panel",
     "盆・可動デッキ・幕・せりなど、シーンごとに動く舞台機構を置く欄を出す":
       "Shows the panel for revolves, decks, curtains and lifts that move scene by scene",
-    "大道具の並びを保存パネル": "Saved sets panel",
-    "いまの舞台装置の並びに名前をつけて残し、別のシーンで呼び出す欄を出す":
-      "Shows the panel for naming the current set arrangement and recalling it in another scene",
     "背景パネル": "Backdrop panel",
     "背景の地の色・塗る色・筆の太さなど、背景を描く欄を出す":
       "Shows the panel for the backdrop colour, brush colour and brush size",
@@ -2448,9 +2468,7 @@
       "Places the one-column panel rail on the left or right side.",
     "通常表示に戻る": "Return to desktop",
     "iPad表示モード": "iPad display mode",
-    "iPad用の左アイコン列と引き出しで操作します。切り替え後に画面を読み込み直します。":
-      "Uses the iPad left icon rail and drawer. The page reloads after switching.",
-    "このiPad PWAでは常に有効です。": "Always on in this iPad PWA.",
+    "iPad表示モードでは、左にアイコン列と引き出しが表示されます。切り替え後に画面を読み込み直します。": "iPad display mode shows an icon rail and drawer on the left. The page reloads after switching.",
     "準備中": "Planned",
     "パネルを開く": "Open panels",
     "パネルを閉じる": "Close panels",
@@ -2591,13 +2609,10 @@
     "7. 壁を設置してください": "7. Place walls",
     "四角または丸を選び、右の平面図でドラッグしてください。高さは天井と同じです。通れない場所として扱います。": "Pick a rectangle or a circle and drag on the plan at right. Walls are as tall as the ceiling and block movement.",
     "舞台機構を追加し、シーンごとの状態をここで確認・変更します。安全計算や実際の動作は行いません。": "Add stage machinery and review or change each scene's state here. This does not calculate safety or control real machinery.",
-    "いまの舞台装置の並びに名前をつけて残します。別のシーンで呼び出したり、いまの並びへ足したりできます。演者は含みません。":
-      "Save the current set layout under a name. You can recall it in another scene, or add it to what is already there. Performers are not included.",
     "照明は、どこから出てどこへ落ちるかを持ちます。 種類ごとに仕込む場所と当てる高さの既定値が入ります。 「照明を動かす」に切り替えると、灯体の丸い印と、当たる輪をそれぞれ掴んで動かせます。動線を引くと、灯体はそのままで当たる先だけが動きます。":
       "A light holds where it comes from and where it lands. Each type starts from its usual rig position and target height. Switch to “Move lights” to drag the fixture dot and the pool ring separately. Draw a route and the fixture stays put while the target travels.",
     "照明は、どこから出てどこへ落ちるかを持ちます。 種類ごとに仕込む場所と当てる高さの既定値が入ります。 詳細な照明編集は、上部の「照明」で行います。":
       "A light holds where it comes from and where it lands. Each type starts from its usual rig position and target height. Detailed lighting edits are available in the “Lights” tab at the top.",
-    "大道具の並びの名前": "Saved set name",
 
     /* ---- 道具バー ---- */
     "操作を選ぶ": "Choose a tool",
@@ -3248,6 +3263,10 @@
     "見せる時間（秒）": "Time on this scene (seconds)",
     "次のシーンへの移動時間": "Time moving to the next scene",
     "次のシーンへの移動時間（秒）": "Time moving to the next scene (seconds)",
+    "演者の動き方": "Performer movement timing",
+    "出発も到着も同時（既定）": "Start and arrive together (default)",
+    "同じ速さで、同時に出発": "Same speed, start together",
+    "同じ速さで、同時に到着": "Same speed, arrive together",
     "秒": "sec",
     "未入力のシーンへ適用": "Apply to scenes with missing times",
     "音源": "Soundtrack",
@@ -3349,6 +3368,7 @@
     "紙吹雪": "Confetti",
     "火柱（噴出口の上）": "Flame jets (above the nozzles)",
     "装置（「大道具を追加」の「効果の装置」）を置くと、雨と雪はその幅の下に、シャボン玉は装置から出ます。火柱は噴出口の上にだけ立ちます。「シーンを動かす」が入っていると動きます。": "Place a device (Add set piece → Effect devices) and rain and snow fall under its width, bubbles come out of the machine. Flames rise only above the nozzles. They move while “Animate scenes” is on.",
+    "装置（「大道具を追加」の「効果の装置」）を置くと、雨と雪はその幅の下に、シャボン玉は装置から出ます。火柱は噴出口の上にだけ立ちます。「転換アニメーション」が入っていると動きます。": "Place a device (Add set piece → Effect devices) and rain and snow fall under its width, bubbles come out of the machine. Flames rise only above the nozzles. They move while “Transition animation” is on.",
     "バブル装置（シャボン玉）": "Bubble machine",
     "紙吹雪砲": "Confetti cannon",
     "火柱の噴出口（フレイムジェット）": "Flame jet nozzle",
@@ -3582,9 +3602,12 @@
     "追加した四角・丸はドラッグで動かせます。重なる部分は合成できます。": "Drag added rectangles and circles to move them. Overlapping parts can be merged.",
     "重なりを合成": "Merge overlaps",
     "重なりを解消します": "Resolve the overlap",
+    "{first}と{second}が重なっています。どちらを優先しますか？": "{first} and {second} overlap. Which should take priority?",
     "異なる領域が重なっています。優先する方を選んでください。": "Different areas overlap. Choose which one takes priority.",
     "選ばなかった方は、重なった部分だけを切り取ります。": "Only the overlapping part will be cut from the area you do not choose.",
     "キャンセルすると、重なりのもとになった直前の操作を取り消します。": "Cancelling undoes the change that caused the overlap.",
+    "重なりのもとになった直前の操作を取り消しました。": "Undid the change that caused the overlap.",
+    "重なりを解消できなかったため、直前の操作を取り消しました。": "Could not resolve the overlap. The last change was undone.",
     "ドラッグで回せます": "Drag to turn it",
     "自動で回ります。ドラッグでも回せます": "It turns on its own. You can drag it too",
     "この道具の見え方。ドラッグで回せます": "How this piece looks. Drag to turn it",
@@ -3600,6 +3623,7 @@
     "優先する領域": "Area to prioritize",
     "ステージを優先": "Prioritize stage",
     "客席を優先": "Prioritize audience",
+    "舞台袖を優先": "Prioritize stage wing",
     "既存の舞台につながる位置へ追加できます。合成後は一体の舞台面になり、戻すで解除できます。": "Add it where it connects to the existing stage. After merging, it becomes one stage surface; Undo restores the separate shapes.",
     "離れた位置にも、何個でも追加できます。重なる形は合成すると一体の舞台面になり、戻すで解除できます。": "You can add any number of stages, including ones apart from the existing stage. Overlapping shapes become one stage surface when merged; Undo restores the separate shapes.",
     /* ★2026-10-06（v0.3.13 下ごしらえ・D6）: 劇場設定の画面で訳が無かった文。韓・中は下訳 */
@@ -3949,6 +3973,7 @@
     "機材情報です。ムービングにした灯だけ、選択灯の動き型を使えます。DMXや実機の可否は示しません。": "Fixture information. Only lights set as moving can use selected-light movement presets. This does not indicate DMX or real-fixture availability.",
     "指定範囲の舞台図。ドラッグして照らす範囲を描く": "Stage plan for the selected area. Drag to draw the lit area",
     "指定範囲の4辺": "Four edges of the selected area",
+    "場面転換の暗転は元ショーに保持します。常時消灯には変換していません": "Transition blackouts remain in the source show. A permanent blackout requires manual setup.",
   };
 
   /* 中で組み立てる名前。id を鍵にする */
@@ -4552,7 +4577,6 @@
     [/^前のシーンの動線の先と([\d.]+)mずれています。そのままでも構いません。$/,
       "This spot is $1 m away from the route drawn in the previous scene. Fine to leave as is."],
     [/^(\d+)本の動線を引きました。$/, "Drew $1 routes."],
-    [/^名前を入れてから残してください。$/, "Enter a name before saving."],
     [/^シーンがひとつしかありません。$/, "There is only one scene."],
     [/^書き出すシーンがありません。$/, "There are no scenes to export."],
     [/^ピッチを書き出すシーンがありません。$/, "There is no scene to export for a pitch."],
@@ -4654,7 +4678,6 @@
     [/^この画像は大きすぎます。もう少し小さいものを選んでください。$/, "That image is too large. Please choose a smaller one."],
     [/^この画像は読み込めませんでした。$/, "That image could not be read."],
     [/^背景の枠内から塗り始めてください。$/, "Start painting inside the backdrop area."],
-    [/^舞台に装置がありません。$/, "There is no set on stage."],
     [/^舞台を空にしました。$/, "Stage cleared."],
     [/^読み込めませんでした。書き出したJSONファイルを選んでください。$/, "Could not import. Choose a JSON file exported from here."],
     [/^最後のシーンです。$/, "This is the last scene."],
@@ -4727,9 +4750,6 @@
     [/^(.+)の寸法に戻しました。$/, "Reset to the preset sizes of $1."],
     [/^規模を(.+)にしました。$/, "Size set to $1."],
     [/^姿勢を「(.+)」にしました。$/, "Pose set to “$1”."],
-    [/^(.+)として(\d+)点を残しました。$/, "Saved $2 pieces as $1."],
-    [/^(.+)の(\d+)点を置き換えました。$/, "Replaced the layout with the $2 pieces of $1."],
-    [/^(.+)の(\d+)点を足しました。$/, "Added the $2 pieces of $1."],
     [/^(.+)を上書きしました。$/, "Overwrote $1."],
     [/^(\d+)名（点）を動線の先へ動かしたシーンを作りました。$/, "Made the next scene with $1 pieces moved along their routes."],
     [/^(\d+)枚を書き出しました。$/, "Exported $1 images."],
@@ -5352,7 +5372,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "舞台タブの正面図・平面図の右上の × をなくしました。表示する図はツールバーのプルダウンで切り替えます。": "Removed the × at the top right of the front and plan views in the Stage tab. Choose the displayed views from the toolbar dropdown.",
   "パネルの「?」と「詳しくは「使い方をさがす」で調べられます。」の行を出さないようにしました。": "Panels no longer show the “?” or the “Find out more with Find help” line.",
   "ツールバーのプルダウンを開いたときの文字が大きくなっていたのを、閉じたときと同じ大きさにそろえました。": "Text in open toolbar dropdowns now matches the size shown when they are closed.",
-  "本番中に iPad で GO・シーン送り・メモを使う画面です。": "A screen for GO, scene navigation and notes on iPad during a performance.",
+  "本番中に GO・シーン送り・メモを使う画面です。": "A screen for GO, scene navigation and notes during a performance.",
   "現場モードを開く": "Open show mode"
 });
 
@@ -5619,11 +5639,11 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 // Browser storage reminder (approved 2026-10-14).
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "ブラウザ版のショーはこの端末のブラウザの中だけに保存されます。ブラウザの設定や長い未使用で消えることがあります。普段は Mac 版をお使いください。": "Shows in the browser version are saved only in this device’s browser. Browser settings or a long period of inactivity may erase them. Use the Mac version for everyday work.",
-  "Safari は 7 日間このサイトを操作しないと保存データをすべて削除します。ホーム画面に追加するか、控えを書き出してください。普段は Mac 版をお使いください。": "Safari deletes all saved data after 7 days without interaction with this site. Add it to your Home Screen or export a backup. Use the Mac version for everyday work.",
+  "このサイトを操作しないまま Safari を使った日が7日分に達すると、Safari の中に保存したショーが消える場合があります。iPhoneのホーム画面に追加した Web アプリの保存には、この7日の制限はかかりません。控えを書き出してください。普段は Mac 版をお使いください。": "Safari may erase saved shows after 7 days of using Safari without interacting with this site. Web apps added to the Home Screen on iPhone are exempt from this 7-day limit. Export a backup. Use the Mac version for everyday work.",
   "この端末の保存は保護されています（インストール済み）。それでも控えは取ってください。": "Storage on this device is protected (installed). Please still keep backups.",
   "控え: まだ一度も書き出していません": "Backup: never exported",
   "このショーはこのブラウザの中だけに保存されています": "This show is saved only inside this browser",
-  "Safari は 7 日間使わないと、保存したショーを消します": "Safari erases saved shows after 7 days without use",
+  "Safariを使った7日間、このサイトを操作しないと保存が消える場合があります": "Safari may erase saved shows after 7 days of Safari use without activity on this site.",
   "この端末の保存は保護されています。控えも取ってください": "Storage on this device is protected. Keep a backup too",
   "詳しく": "Details",
   "保存できていません。押すと案内を開きます": "Saving has failed. Press to open the notice.",
@@ -5640,7 +5660,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "控えを書き出してください": "Please export a backup",
   "このショーは ○日間開かれていません。ブラウザ内の保存は消えることがあります。いま控えを書き出しておくと安全です。": "This show has not been opened for ○ days. Data saved in the browser may disappear. Exporting a backup now helps keep it safe.",
   "いま書き出す": "Export now",
-  "ホーム画面に追加の手順": "How to add to Home Screen",
+  "iPhone・Macでアプリとして開く手順": "How to open as an app on iPhone or Mac",
   "Mac 版を入手": "Get the Mac version",
   "この起動中だけ忠告帯を畳む": "Collapse the reminder for this launch"
 });
@@ -6051,7 +6071,6 @@ window.SHOSAI_DRAFT_LEDGER_REPAIR_COPY["en"] = {
   "追加の途中だった音源の一時ファイルが残っていました。読み込まずに、そのまま残しています。": "Temporary audio files from an unfinished addition remain. They were left in place without being loaded.",
   "保存する内容に含まれるファイルを確かめられません。": "Could not verify the files included in the content to save.",
   "保存する内容が壊れているため、保存を止めました。ショーは開いたまま残しています。": "Saving stopped because the content is damaged. The show remains open.",
-  "音源 ID または音源の大きさが正しくありません（上限 300 MB）。": "The audio ID or size is invalid (limit: 300 MB).",
   "この音源 ID はファイル名として使えません。": "This audio ID cannot be used as a filename.",
   "音源の受け取り情報が一致しません。もう一度音源を選んでください。": "The audio transfer information does not match. Select the audio again.",
   "追加中の音源が見つかりません。前の音源はそのまま残しています。": "Could not find the audio being added. The previous audio is kept unchanged.",
@@ -6146,7 +6165,7 @@ window.SHOSAI_DRAFT_LEDGER_REPAIR_COPY["en"] = {
   "書き出しが完了しませんでした。": "Export did not finish.",
   "診断情報を書き出せません。": "Could not export diagnostics.",
   "舞台スケッチγ Mac · {version}": "Stage Sketch γ for Mac · {version}",
-  "© 2026 PYGMIX. All rights reserved.\n\n舞台スケッチは PYGMIX が提供します。改変版・なりすましの配布を禁じます。共有リンクは正規の舞台スケッチから発行されたものだけが有効です。\n\nブラウザ版のショーはお使いの端末のブラウザの中だけに保存されます。ブラウザの設定や長い未使用で消えることがあります（Safari は 7 日間の未操作で削除します）。控えの書き出しと Mac 版の利用をおすすめします。Mac 版はショーをファイルとして保存します。\n\n作品の内容・入力した文字・画面の画像（スクリーンショット）・個人を特定できる情報は収集しません。改善のため、どのタブや機能を何回使ったかの件数だけを匿名で集計します（環境設定でオフにできます）。\n\n共有機能（ログイン版）: 名簿にはユーザー名とパスワード（ハッシュ化）と契約の段だけを保存します。メールアドレス等は保存しません。\n\n公演の進行・安全に関する判断は利用者が行ってください。\n\n日本法に準拠し、紛争は PYGMIX の所在地を管轄する裁判所とする。\n\n問い合わせ先: https://pygmix.com/contact": "© 2026 PYGMIX. All rights reserved.\n\nShows in the browser edition are stored only in the browser on your device and may be deleted by browser settings or prolonged inactivity. Export backup copies; the Mac app saves shows as files.\n\nWe collect only anonymous counts of tab and feature use, which you can turn off in Settings. We do not collect show content, text you enter, screenshots or personally identifiable information.\n\nYou are responsible for decisions about running a performance and its safety.\n\nThis English text is a summary; the Japanese version takes precedence.\n\nContact: https://pygmix.com/contact",
+  "© 2026 PYGMIX. All rights reserved.\n\n舞台スケッチは PYGMIX が提供します。改変版・なりすましの配布を禁じます。共有リンクは正規の舞台スケッチから発行されたものだけが有効です。\n\nブラウザ版のショーはお使いの端末のブラウザの中だけに保存されます。ブラウザの設定や長い未使用で消えることがあります（Safari は 7 日間の未操作で削除します）。控えの書き出しと Mac 版の利用をおすすめします。Mac 版はショーをファイルとして保存します。\n\n作品の内容・入力した文字・画面の画像（スクリーンショット）・個人を特定できる情報は収集しません。改善のため、どのタブや機能を何回使ったかの件数だけを匿名で集計します（環境設定でオフにできます）。\n\nアカウント（ログイン版）: アカウント名、パスワードの照合用の値（ハッシュ化）、登録メールアドレスと言語、招待・再設定などの手続きの記録を保存します。続けての試行を防ぐため、IPアドレス・アカウント名・メールアドレスを秘密の鍵で変換した値と試行の回数を、1時間以内の期限を付けて保存し、期限を過ぎたものは次の処理の際に消します。IPアドレスそのものは保存しません。カード情報は決済サービス（Stripe）が扱い、舞台スケッチには保存しません。詳しくはプライバシーポリシー（https://stagesketch.app/privacy/）をご覧ください。\n\n公演の進行・安全に関する判断は利用者が行ってください。\n\n日本法に準拠し、紛争は PYGMIX の所在地を管轄する裁判所とする。\n\n問い合わせ先: support@stagesketch.app": "© 2026 PYGMIX. All rights reserved.\n\nShows in the browser edition are stored only in the browser on your device and may be deleted by browser settings or prolonged inactivity. Export backup copies; the Mac app saves shows as files.\n\nWe collect only anonymous counts of tab and feature use, which you can turn off in Settings. We do not collect show content, text you enter, screenshots or personally identifiable information.\n\nAccounts (sign-in version): we store your account name, a hashed password check value, your registered email address and language, and records of procedures such as invitations and resets. To prevent repeated attempts, values derived from the IP address, account name and email address with a secret key, and attempt counts, are kept with an expiry of up to one hour and removed at the next processing after they expire. The IP address itself is not stored. Card details are handled by the payment service (Stripe) and are not stored by Stage Sketch. See the Privacy Policy (https://stagesketch.app/privacy/).\n\nYou are responsible for decisions about running a performance and its safety.\n\nThis English text is a summary; the Japanese version takes precedence.\n\nContact: support@stagesketch.app",
   "設定…": "Settings…",
   "サービス": "Services",
   "舞台スケッチγを隠す": "Hide Stage Sketch γ",
@@ -6284,46 +6303,33 @@ window.SHOSAI_DRAFT_LEDGER_REPAIR_COPY["en"] = {
 
 // G129B: optional browser file autosave; Japanese is the lookup source.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "JSONファイルへ自動保存": "Autosave to a JSON file",
+  "ショーのファイルへ自動保存（音源は入りません）": "Autosave to a show file (audio not included)",
   "保存先を選ぶ": "Choose destination",
   "保存先を変更": "Change destination",
   "保存先を再許可": "Allow destination again",
   "ファイル自動保存を停止": "Stop file autosave",
-  "音源本体を含まないJSONです。専用ファイルを使い、他のアプリで同時に編集しないでください。編集後2秒、連続編集では最大10秒で保存を始めます。音源入りの控えは「書き出す」から残してください。": "This JSON does not include audio files. Use a dedicated file and do not edit it in other apps at the same time. Saving starts 2 seconds after an edit, or within 10 seconds during continuous editing. Use Export to keep a backup with audio.",
+  "このファイルには音源本体が入りません。専用ファイルを使い、他のアプリで同時に編集しないでください。編集後2秒、連続編集では最大10秒で保存を始めます。音源入りの控えは「書き出す」から残してください。": "This file does not include audio files. Use a dedicated file and do not edit it in other apps at the same time. Saving starts 2 seconds after an edit, or within 10 seconds during continuous editing. Use Export to keep a backup with audio.",
   "このブラウザではファイル自動保存を使えません。ブラウザ内保存と手動の控えを使えます。実ファイルへの自動保存にはMac版をご利用ください。": "This browser cannot autosave to a file. Browser storage and manual backups remain available. Use the Mac app for automatic saving to files.",
   "ファイル保存先は未選択です。ブラウザ内保存は従来どおり続きます。": "No file destination selected. Browser saving continues as usual.",
   "ファイル自動保存を有効にしました。": "File autosave is enabled.",
   "ブラウザ内保存済み。ファイルへの保存を待っています。": "Saved in the browser. Waiting to save the file.",
   "ブラウザ内保存済み。ファイルへ保存中です。": "Saved in the browser. Saving the file.",
-  "JSONファイルへ保存しました。音源入りの控えは別に残してください。": "Saved to the JSON file. Keep a separate backup with audio.",
+  "ショーのファイルへ保存しました。音源入りの控えは別に残してください。": "Saved to the show file. Keep a separate backup with audio.",
   "保存先の許可が必要です。「保存先を再許可」を押してください。": "Destination permission is required. Click “Allow destination again”.",
   "ファイルとブラウザ内の内容が一致しないため停止しました。現在のショーはそのままです。別の保存先を選ぶか、ファイル自動保存を停止してください。": "The file and browser contents differ, so file autosave has stopped. The current show remains open. Choose another destination or stop file autosave.",
   "ファイル自動保存を停止しました。保存先を選び直すか、手動で控えを残してください。ブラウザ内の保存結果は上の表示で確認できます。": "File autosave has stopped. Choose the destination again or export a manual backup. Check the browser save result above.",
   "ブラウザ内の保存に失敗したため、ファイル自動保存も停止しました。手動で控えを残してください。": "Browser saving failed, so file autosave has also stopped. Export a manual backup.",
-  "「{file}」には既存のJSONが入っています。現在のショーで上書きし、自動保存の専用ファイルにしますか？音源本体は入りません。": "“{file}” already contains JSON. Overwrite it with the current show and use it only for autosave? Audio files are not included.",
+  "「{file}」にはすでにショーが入っています。現在のショーで上書きし、自動保存の専用ファイルにしますか？音源本体は入りません。": "“{file}” already contains a show. Overwrite it with the current show and use it only for autosave? Audio files are not included.",
   "保存先はこのタブを閉じるまで有効です。次回は選び直してください。": "This destination is available until this tab closes. Select it again next time."
 });
 
 window.SHOSAI_I18N_PACKS["en"].text["保存先を選べませんでした。以前の保存先は変更していません。別の保存先を選んでください。"] = "Could not select the destination. The previous destination has not changed. Choose another destination.";
 
-// TRIAL7: direct dictionary entries; Japanese uses the source text.
-Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "「体験を始める」から7日間（168時間）、登録なしで使えます。期限後は閲覧と書き出しだけになり、ショーは削除しません。": "Use the app for 7 days (168 hours) from “Start trial”, without registering. After that, viewing and exporting remain available. Shows are not deleted.",
-  "期限: {date}。期限後は閲覧と書き出しだけになります。ショーは削除しません。ファイルに控えを残してください。": "Ends: {date}. After that, you can view and export. Shows are not deleted. Keep a backup in a file.",
-  "7日間の体験が終了しました。閲覧と書き出しは使えます。編集・共有・演者用リンクの発行は停止中です。ショーと期限前の入力は残しています。": "Your 7-day trial has ended. You can still view and export. Editing, sharing and issuing performer links are paused. Shows and work entered before expiry are retained.",
-  "時計が前回の記録より戻っています。端末の日時を確認してください。閲覧と書き出しは使えます。体験期間は延長しません。": "The clock is earlier than the last recorded time. Check your device’s date and time. You can still view and export. The trial period is not extended.",
-  "体験の開始記録を確認・保存できません。閲覧と書き出しは使えます。ショーは削除しません。ファイルに控えを残してください。": "The trial start record cannot be read or saved. You can still view and export. Shows are not deleted. Keep a backup in a file.",
-  "体験を始める": "Start trial",
-  "体験: 残り{days}日": "Trial: {days} days left",
-  "7日間の体験": "7-day trial",
-  "体験: 閲覧と書き出し": "Trial: view and export"
-});
-
 // Consultation trial: separate keys, no conversation storage.
 window.SHOSAI_I18N_PACKS = window.SHOSAI_I18N_PACKS || {};
 window.SHOSAI_I18N_PACKS["en"] = window.SHOSAI_I18N_PACKS["en"] || {text:{}};
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "assist.title": "Consultation (provisional)",
+  "assist.title": "AI consultation",
   "assist.badge": "Trial",
   "assist.name": "Sode",
   "assist.you": "You",
@@ -6337,7 +6343,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "assist.trialPaid": "Paid plans include more consultation requests per day.",
   "assist.remaining": "{n} left today",
   "assist.trialNotice": "This is a trial feature and may end without notice.",
-  "assist.notice": "Your text is sent to external AI (Anthropic) only to produce a reply and is not saved by Stage Sketch. Do not enter personal or confidential information. Replies may be inaccurate.",
+  "assist.notice": "We send your text to Anthropic to generate a reply. Some consultation buttons also send registered performer names. To avoid sending real names, register role names or symbols. Keep personal or confidential information out of the free-text box and notes. Stage Sketch servers do not store your conversation. History stays on this device only if you turn it on. Replies may be inaccurate.",
   "assist.thinking": "Thinking: {n}s",
   "assist.daily": "Today’s allowance is used up. Please come back tomorrow.",
   "assist.monthly": "This month’s consultation allowance is full.",
@@ -6371,9 +6377,6 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 
 // K4: scene data is sent only by the explicit check action.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "assist.check": "Check this scene",
-  "assist.checkPrompt": "Check this scene",
-  "assist.checkNotice": "Sends piece types, names (including performer names) and positions from this scene and its adjacent scenes.",
   "assist.refScene": "Checked scene: {label}",
   "assist.sceneUnavailable": "Could not read the scene. Open a scene and try again."
 });
@@ -6503,6 +6506,9 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text,{
   "パートの明かり": "Position lighting",
   "この位置の機材では利用できません": "Not available with the fixtures at this position",
   "対象の人物が不在": "Target person is missing",
+  "かんたん操作の試し表示を表示中（まだ保存していません）": "Showing the Simple lighting preview (not saved yet)",
+  "詳細の変更と、かんたんの下書きが、どちらも未保存です。この窓を閉じて、右上の「LX キューを保存」を押すと、詳細を開けます。": "Your changes in Details and your Simple draft are both unsaved. Close this window and click “Save LX cues” in the upper right to open Details.",
+  "この機材配置はかんたん操作に対応していません。未保存の照明編集があります。この窓を閉じて、右上の「LX キューを保存」を押してください。照明の調整は詳細で続けられます。": "This equipment layout does not support Simple lighting. You have unsaved lighting edits. Close this window and click “Save LX cues” in the upper right. You can continue adjusting the lighting in Details.",
   "詳細の未適用編集を先に適用してください。": "Apply the pending detailed edits first.",
   "未適用の編集を先に適用してください": "Apply pending edits first",
   "ショーが更新されています。下書きを確認してから適用してください": "The show has changed. Review the draft before applying.",
@@ -6582,14 +6588,18 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "同じ機材数で劇場寸法に合わせて配置します。": "Fit the placement to the theatre dimensions using the same fixture count."
 });
 // AB read-only consultation starters; no terms or storage changes.
-Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.quick.title":"Frequent questions","assist.quick.terms":"Look up terms","assist.quick.help":"Troubleshooting","assist.quick.cue":"Draft cue wording","assist.quick.names":"Suggest names","assist.quick.transition":"Review transition","assist.quick.script":"Plan from script","assist.quick.direction":"Compare transition","assist.quick.next":"Now → next","assist.quick.prev":"Previous → now","assist.quick.notice":"Each press uses one request. Transitions send pieces from the selected two scenes; script planning sends up to 400 characters of current-scene dialogue/directions (or notes/input) to Anthropic. Suggestions only; your show stays as it is.","assist.quick.voice":"Voice input: You can use your device’s dictation, such as Mac Dictation.","assist.quick.copy":"Copy","assist.quick.copied":"Copied","assist.quick.copyFailed":"Could not copy. Select and copy the reply text.","assist.quick.noScript":"No script or notes in this scene. Paste dialogue or directions in the input (up to 400 characters).","assist.quick.noAdjacent":"Cannot read the adjacent scene. Check the scene selection.","assist.quick.excerpt":"Script sent: {title} ({n} characters)","assist.quick.excerptShort":"Script sent: {title} (first {n} of {total} characters; the rest was not read)","assist.quick.prompt.terms":"Explain stage left, cyclorama and gobo","assist.quick.prompt.help":"What should I do if I cannot save?","assist.quick.prompt.cue":"Suggest short wording for a lighting cue memo","assist.quick.prompt.names":"Suggest scene, cue or alternative names","assist.quick.prompt.transition":"Explain moving people and objects, entrances, exits and ordering for the selected transition","assist.quick.prompt.script":"Suggest entrances, exits and transition order from this scene’s dialogue and directions"});
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.quick.help":"Troubleshooting","assist.quick.notice":"Each press uses one request. Transitions send pieces from the selected two scenes; script planning sends up to 400 characters of current-scene dialogue/directions (or notes/input) to Anthropic. Suggestions only; your show stays as it is.","assist.quick.prompt.help":"What should I do if I cannot save?"});
 
 // INFRA local archive controls; policy text remains a publication approval item.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.history.settings": "Consultation settings", "assist.history.enabled": "Keep history on this device", "assist.history.notice": "Off by default. Only questions and replies started after enabling are kept here: up to 20 exchanges, 7 days and 64 KiB. They are not saved in shows or on the server, or automatically sent with new questions. Turning this off keeps existing entries readable until deleted. History is stored in this browser in the browser edition, or inside the Mac app. Mac history is separate from Safari history and is not included in show files.", "assist.history.archive": "Saved history ({n} exchanges)", "assist.history.clear": "Delete all history", "assist.history.confirmClear": "Delete (cannot be undone)", "assist.history.cancel": "Cancel", "assist.history.cleared": "History on this device was deleted.", "assist.history.storageFailed": "History could not be saved or read. Your show and this reply are unchanged. Delete history to reset this setting.", "assist.history.notSaved": "This exchange was not saved to history.", "assist.history.policy": "Your input is sent to Anthropic to produce replies. You can choose to keep later questions and replies on this device. Conversation history is not stored on the server."});
 // CHECK: local batch results and explicit finding-only transmission.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "assist.batch.title": "AI check",
-  "assist.batch.scope": "Check scope",
+  "assist.batch.entry": "Open AI check in Consultation",
+  "assist.batch.entryPaperBlocked": "Review the edit in the run of show, then try again.",
+  "assist.batch.entryLightBlocked": "The lighting draft is still open. Review it before leaving this workspace.",
+  "assist.batch.entryFailed": "Could not open Consultation. Try again.",
+  "assist.batch.scope": "Scope",
   "assist.batch.scene": "This scene",
   "assist.batch.show": "Whole show",
   "assist.batch.notice": "Only findings (scene numbers/titles, subject names, counts and timing) go to Anthropic. One request uses one allowance. With no findings, no AI call or charge. Results are not saved.",
@@ -6687,7 +6697,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "assist.docs.ko": "Korean",
   "assist.docs.zh-Hans": "Chinese (Simplified)",
   "assist.docs.zh-Hant": "Chinese (Traditional)",
-  "assist.docs.notice": "Only the scene and part shown below are sent to Anthropic. Exclude personal or confidential information. Your show stays unchanged. Each generation uses one consultation.",
+  "assist.docs.notice": "We send Anthropic only the scene and part shown below, including the registered performer name when drafting a performer briefing. To avoid sending real names, register role names or symbols. Keep real names out of run notes and cue memos. Your show stays unchanged. Each draft uses one consultation.",
   "assist.docs.scope": "Scope: {title}, part {page}/{pages} ({total} items overall). Other parts and scenes are not read. Long labels end in … .",
   "assist.docs.page": "Part {page}/{pages}",
   "assist.docs.previous": "Previous part",
@@ -6824,7 +6834,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "パネルを上へ": "Move panel up",
   "パネルを下へ": "Move panel down"
 });
-Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.light2.button": "Adjust lighting", "assist.light2.notice": "Sends current-scene layer and fixture names and values, plus cues in the selected scope. Review, create a draft, then press Apply.", "assist.light2.review": "Proposed changes (no draft yet)", "assist.light2.stage": "Create draft", "assist.light2.cueChange": "Q{no}: name {from} → {to} / fade in {fromFadeIn}→{fadeIn}s · out {fromFadeOut}→{fadeOut}s", "assist.light2.function.spot": "Spot", "assist.light2.function.wash": "Light the floor", "assist.light2.function.background": "Background", "assist.light2.function.rim": "Rim / fill", "assist.light2.function.custom": "Adjusted in detail", "assist.light2.detailOnly": "Check detailed layers and groups in the detail screen. This proposal has not replaced their setup.", "assist.light2.fixedColor": "This fixed fixture colour affects all scenes. Change it in the detail screen.", "assist.light2.audienceRequired": "This venue has no audience area, so the searchlight form “Wander on stage and audience” cannot be used.", "assist.light2.warning": "Check the beam coverage and backdrop in the detail screen.", "assist.light2.scope": "Cues to send", "assist.light2.scopeScene": "Current scene", "assist.light2.scopeShow": "All show cues"});
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.light2.button": "Adjust lighting", "assist.light2.notice": "Sends current-scene layer and fixture names and values, plus cues in the selected scope. Review, create a draft, then press Apply.", "assist.light2.review": "Proposed changes (no draft yet)", "assist.light2.stage": "Create draft", "assist.light2.cueChange": "Q{no}: name {from} → {to} / fade in {fromFadeIn}→{fadeIn}s · out {fromFadeOut}→{fadeOut}s", "assist.light2.function.spot": "Spot", "assist.light2.function.wash": "Light the floor", "assist.light2.function.background": "Background", "assist.light2.function.rim": "Rim / fill", "assist.light2.function.canopy": "Canopy wash", "assist.light2.function.custom": "Adjusted in detail", "assist.light2.detailOnly": "Check detailed layers and groups in the detail screen. This proposal has not replaced their setup.", "assist.light2.fixedColor": "This fixed fixture colour affects all scenes. Change it in the detail screen.", "assist.light2.audienceRequired": "This venue has no audience area, so the searchlight form “Wander on stage and audience” cannot be used.", "assist.light2.warning": "Check the beam coverage and backdrop in the detail screen.", "assist.light2.scope": "Cues to send", "assist.light2.scopeScene": "Current scene", "assist.light2.scopeShow": "All show cues"});
 // G-010: independent folder backups.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "drive.title": "Back up to a folder (Google Drive, Dropbox, etc.)",
@@ -6880,7 +6890,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text,{"drive.activeFolder": "Curren
 
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text,{"drive.sourceFolder": "Choose a folder outside the original show package."});
 
-Object.assign(window.SHOSAI_I18N_PACKS["en"].text,{"drive.reserved": "This file is already used by JSON file autosave. Choose a different destination for one of them."});
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text,{"drive.reserved": "This file is already used to autosave a show. Choose a different destination for one of them."});
 
 // N2-D: retention and capacity outcomes; shared by Chrome and Mac.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
@@ -7033,7 +7043,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"パネルの並びを変更
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "標準セット": "Standard set",
   "かんたん照明は標準セットだけで使えます。": "Simple lighting is available only with the standard set.",
-  "かんたん照明は標準セットだけで使えます。保存済みの照明は詳細で編集できます。": "Simple lighting requires the standard set. Saved lighting can be edited in Detail.",
+  "かんたん照明には、対応する標準セットが必要です。「プリセット配置に整える」と、新しい版の機材配置が標準セットに置き換わり、全シーンの照明キューの明かりが要再設定になります（この変更は「元に戻す」の対象外なので、戻るときは残してある元の版を開いてください）。": "Simple lighting requires a compatible standard set. “Arrange using a rig preset” replaces the rig with the standard set in a new version, and the lighting in every scene’s cues must be set again (Undo is unavailable for this change, so reopen the retained original version to go back).",
   "フォロー": "Follow spot",
   "ストロボ": "Strobe",
   "UV": "UV (blacklight)",
@@ -7116,6 +7126,8 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "灯体": "Fixtures",
   "範囲の外": "Outside the area",
   "灯数・左右の選択対象外": "Excluded by fixture count or side",
+  "左右の選択対象外": "Excluded by side",
+  "{total} 台中 {active} 台": "{active} of {total} on",
   "固定灯の向きではこの範囲を作れません": "The fixed fixture aim cannot create this area",
   "最後の1台は消せません。レイヤーをOFFにしてください": "Keep one fixture on; use the layer power to switch all off",
   "転がし手前": "Downstage floor units",
@@ -7214,6 +7226,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "転がしスポット奥": "Upstage floor spots",
   "吊りの16°スポットで型を描きます。新しい標準セットは8灯で、選んだ位置の灯体を動かします。": "Draw a form with overhead 16° spots. The new standard set has eight; lights at the selected position move.",
   "スポットとウォッシュを短く繰り返し点滅させます。毎秒の発光回数を変えられます。": "Flash spots and washes repeatedly. Adjust the number of flashes per second.",
+  "ショーが更新されています。元のショーを開き直して最新の内容を確かめてから、もう一度『プリセット配置に整える』を押してください。": "This show has been updated. Reopen the original show to check the latest changes, then click “Arrange using a rig preset” again.",
   "標準セットを更新できなかったため、元の版を維持しています。": "The standard set could not be updated. The original version is unchanged.",
   "標準セットの更新前の版を保持": "Preserve version before standard set update",
   "標準セットを新しい版へ更新しました。元の版は控えとして残っています。UVと旧転がしの下手・上手は消灯し、ストロボはスポットの点滅へ、前明かりはムービングへ変わりました。ストロボと同じ位置のスポットを使用中だったキューはスポットを優先しました。変更したレイヤーは詳細で確認してください。": "Updated the standard set in a new version. The original version is retained as a backup. UV and the old left/right floor units are off. Strobes now use flashing spots, and front lights are moving washes. Cues already using a spot at the strobe position keep that spot instead. Check changed layers in Detail."
@@ -7278,7 +7291,9 @@ Object.assign(window.SHOSAI_I18N.text, {
 
 // ALT-PRESENT S1: local presentation, never meeting transport.
 Object.assign(window.SHOSAI_I18N.text, {
-  "発表用の表示": "Presentation view",
+  "発表用にする": "Switch to presentation",
+  "通常に戻す": "Return to normal",
+  "全画面で発表用に切り替える": "Toggle presentation in full screen",
   "Zoom・Meetなどの画面共有でお使いください。γから映像・音声・ポインタは送信されません。": "Use screen sharing in Zoom, Meet or a similar tool. Gamma does not transmit video, audio or pointer positions.",
   "案内を閉じる": "Close guide"
 });
@@ -7317,6 +7332,93 @@ Object.assign(window.SHOSAI_I18N.text, {
   "閲覧リンクを失効しました。": "The viewing link has been revoked.",
   "リンクを写しました。自分のメール・LINEで渡してください。": "Link copied. Pass it using your own email or LINE."
 });
+
+// V0416 360-A: mirror the English supplement for the actual language loader.
+
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "12 時の辺": "12 o’clock side",
+  "フォロー 1 時半": "Followspot at 1:30",
+  "レーザー 12 時の辺": "Laser, 12 o’clock side",
+  "天蓋 12 時の辺": "Canopy, 12 o’clock side",
+  "12 時の辺 1": "12 o’clock side 1",
+  "12 時の辺 2": "12 o’clock side 2",
+  "12 時の辺 3": "12 o’clock side 3",
+  "12 時の辺 4": "12 o’clock side 4",
+  "3 時の辺": "3 o’clock side",
+  "フォロー 4 時半": "Followspot at 4:30",
+  "レーザー 3 時の辺": "Laser, 3 o’clock side",
+  "天蓋 3 時の辺": "Canopy, 3 o’clock side",
+  "3 時の辺 1": "3 o’clock side 1",
+  "3 時の辺 2": "3 o’clock side 2",
+  "3 時の辺 3": "3 o’clock side 3",
+  "3 時の辺 4": "3 o’clock side 4",
+  "6 時の辺": "6 o’clock side",
+  "フォロー 7 時半": "Followspot at 7:30",
+  "レーザー 6 時の辺": "Laser, 6 o’clock side",
+  "天蓋 6 時の辺": "Canopy, 6 o’clock side",
+  "6 時の辺 1": "6 o’clock side 1",
+  "6 時の辺 2": "6 o’clock side 2",
+  "6 時の辺 3": "6 o’clock side 3",
+  "6 時の辺 4": "6 o’clock side 4",
+  "9 時の辺": "9 o’clock side",
+  "フォロー 10 時半": "Followspot at 10:30",
+  "レーザー 9 時の辺": "Laser, 9 o’clock side",
+  "天蓋 9 時の辺": "Canopy, 9 o’clock side",
+  "9 時の辺 1": "9 o’clock side 1",
+  "9 時の辺 2": "9 o’clock side 2",
+  "9 時の辺 3": "9 o’clock side 3",
+  "9 時の辺 4": "9 o’clock side 4",
+  "四隅（1 時半）": "Corner (1:30)",
+  "リングカーブ 四隅（1 時半）": "Ring curve, corner (1:30)",
+  "四隅（4 時半）": "Corner (4:30)",
+  "リングカーブ 四隅（4 時半）": "Ring curve, corner (4:30)",
+  "四隅（7 時半）": "Corner (7:30)",
+  "リングカーブ 四隅（7 時半）": "Ring curve, corner (7:30)",
+  "四隅（10 時半）": "Corner (10:30)",
+  "リングカーブ 四隅（10 時半）": "Ring curve, corner (10:30)",
+  "リングカーブ 1 時": "Ring curve, 1 o’clock",
+  "リングカーブ 2 時": "Ring curve, 2 o’clock",
+  "リングカーブ 4 時": "Ring curve, 4 o’clock",
+  "リングカーブ 5 時": "Ring curve, 5 o’clock",
+  "リングカーブ 7 時": "Ring curve, 7 o’clock",
+  "リングカーブ 8 時": "Ring curve, 8 o’clock",
+  "リングカーブ 10 時": "Ring curve, 10 o’clock",
+  "リングカーブ 11 時": "Ring curve, 11 o’clock",
+  "リングカーブ": "Ring curve",
+  "中心の空きに灯体があります（直径0.35Ø）。": "A fixture occupies the clear centre (diameter 0.35Ø).",
+  "360度の作図対応寸法は間口・奥行4〜24m、高さ3〜25mです": "360° drawing limits: width and depth 4–24 m, height 3–25 m",
+  "照明を変更先の標準セットに組み直します。灯体の番号と配置が変わります。": "Lighting will use the destination’s standard rig. Fixture numbers and positions will change.",
+  "消える灯体を使う明かりがあるため、劇場の変更を止めました。元の劇場とQを保持しています。": "Theatre change stopped: a cue or alternative uses fixtures that would be removed. The original theatre and cues are retained.",
+  "この劇場の種類は、まだかんたん照明に対応していません。": "Simple lighting is not yet available for this theatre type.",
+  "360度の照明形式を確認してください": "Check the 360° lighting format",
+  "バトンの向きを確認してください": "Check the batten axis",
+  "奥行き方向のバトンは360度の照明形式で保存してください": "Save depth-axis battens in the 360° lighting format",
+  "バトンの位置を確認してください": "Check the batten position",
+  "客席外縁のフォロー位置を確認してください": "Check the followspot position at the audience boundary"
+});
+
+// 360-B: cue direction and upward canopy wash.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "天蓋": "Canopy",
+  "天蓋染め": "Canopy wash",
+  "天蓋の対": "Canopy pair",
+  "12・6 時": "12 / 6 o’clock",
+  "3・9 時": "3 / 9 o’clock",
+  "主の向き": "Main direction",
+  "全周同じ": "Equal all round",
+  "主の向きを確認してください": "Check the main direction",
+  "詳細で変えた位置は主の向きを反映していません": "Main direction is not applied to positions edited in Detail",
+  "9 時側から見る": "View from 9 o’clock",
+  "3 時側から見る": "View from 3 o’clock",
+  "9 時側": "9 o’clock side",
+  "3 時側": "3 o’clock side",
+  "天蓋の固定灯で天井を染めます。4灯、または向かい合う2灯を選べます。": "Colour the ceiling with fixed canopy lights. Choose all four or an opposing pair.",
+  "12 時": "12 o’clock",
+  "3 時": "3 o’clock",
+  "6 時": "6 o’clock",
+  "9 時": "9 o’clock"
+});
+
 // ALT_REPLY_IMPORT_S5: default English dictionary used by the runtime.
 Object.assign(window.SHOSAI_I18N.text, {
   "受け取った返答": "Received replies",
@@ -7388,6 +7490,7 @@ Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
   "料金を見る": "View pricing",
   "体験を続ける": "Continue preview",
   "{date} から、ブラウザの体験版では保存できなくなります。いま保存している作品は、それまでに『書き出し』で控えを残してください。": "From {date}, saving will no longer be available in the browser preview. Before then, use Export to back up your saved work.",
+  "舞台スケッチはパソコンのブラウザ向けです。スマートフォンでは編集画面が正しく表示されません。": "Stage Sketch is designed for desktop browsers. The editor does not display correctly on smartphones.",
 });
 
 Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
@@ -7411,10 +7514,6 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 
 // PAIDPREP_INTEGRATION_FIX: rig and alternative attributes. Names stay unchanged.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "いまのシーンの装置を、この型にそっくり入れ替えます": "Replace all set pieces in the current scene with this preset",
-  "いまのシーンへ、この型の装置を足します": "Add this preset’s set pieces to the current scene",
-  "いまの並びで、この型を上書きします": "Overwrite this preset with the current arrangement",
-  "{name}をいまの並びで上書き": "Overwrite {name} with the current arrangement",
   "{name}を消す": "Delete {name}",
   "位置を調整": "Adjust position",
   "小さくまとめる": "Make more compact",
@@ -7588,4 +7687,352 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
   "最後の控えから ○日たちました。この端末だけに入っている作品は、故障や設定で消えることがあります。": "It has been ○ days since your last backup. Work stored only on this device can be lost because of a failure or changes to settings.",
   "控えを作る": "Create a backup",
+});
+
+// S-1 (run-of-show save confirmation): English mirror of the stage-i18n.en.js entries — the page loads only this file for English (same precedent as the J3/J5/K2 mirror above).
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "保存を取り消しました。": "Save cancelled.",
+  "保存の確認が時間内に届きませんでした。γの保存欄を確認してください。": "Save confirmation timed out. Check the save status in Stage Sketch γ.",
+  "このMac版では進行表から保存を確認できません。Mac版を更新してください。": "This Mac version cannot confirm saves from the run of show. Update the Mac app.",
+  "ショーが切り替わったため、保存の確認を終了しました。": "Stopped waiting for save confirmation because the show changed.",
+  "名前を付けてショーファイルを保存してください。": "Name and save the show file.",
+  "保存中です。完了を待ってからもう一度お試しください。": "A save is in progress. Wait for it to finish and try again.",
+  "ショーが切り替わったため、配布を中止しました。": "Distribution stopped because the show changed.",
+  "固定したHTMLのダウンロードを開始しました。": "Download started for this HTML release.",
+  "ショーを保存しました。": "Show saved."
+});
+
+// Release preview labels (mirror of stage-i18n.en.js: the English page loads only this file).
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "配布前のプレビュー": "Draft release preview",
+  "保存した版のプレビュー": "Saved release preview"
+});
+
+// stream P
+Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
+  "前回の続き（{run}・{scene}）": "Resume last run ({run} · {scene})",
+  "最新のショーで新しく稽古": "Start a new rehearsal with the latest show",
+  "全届け先向けのHTMLを保存": "Save HTML for all recipients",
+  "届け先別の変更を渡すときは、届け先ごとのHTMLを保存してください。": "Save a separate HTML file for each recipient to share their changes.",
+  "{target} 向けのHTMLを保存": "Save HTML for {target}",
+  "現在の演者Qを配布版名付きで開く": "Open the current performer Q sheet with this release label",
+  "演者Qの行を用紙に収められません。": "A row in the performer Q sheet does not fit on the page.",
+  "この行は A4 に入りきらないため、連続表で表示しています（行の高さ {height} mm／紙 {limit} mm）。": "This row does not fit on an A4 page, so the sheet is shown as a continuous table (row height {height} mm / page {limit} mm).",
+  "{performer} の立ち位置は {scenes} で変更（演者 Q を参照）": "{performer}’s position changed in {scenes} (see the performer Q sheet)",
+  "前の配布版には立ち位置の記録がないため比べられません": "The previous release has no position record to compare.",
+  "配布版の立ち位置の記録を確認できません。保存内容は変更していません。": "The release’s position record could not be verified. Saved content was kept.",
+  "配布版に保存できる立ち位置の記録は2 MiBまでです。": "A release can hold up to 2 MiB of position records.",
+  "公開結果を確認中": "Checking publication status…",
+  "公開されていません。もう一度公開し直してください": "The Q sheet was not published. Please publish it again.",
+  "別の端末かタブで公開し直されています。読み直してから公開し直してください": "The Q sheet was republished in another tab or on another device. Reload before publishing it again.",
+  "配った物との差": "Changes since distribution",
+  "最新": "Up to date",
+  "差あり": "Changes",
+  "確認中": "Checking",
+  "確認できません": "Unable to check",
+  "確認できません（最後に確認 {time}）": "Unable to check (last checked at {time})",
+  "失効": "Revoked",
+  "期限切れ": "Expired",
+  "まだ渡していない": "Not yet distributed",
+  "公開済み": "Published",
+  "{scene} の {count} 行": "{scene} ({count} rows)",
+  "渡した版 {version}・{date}": "Distributed version {version} · {date}",
+  "内容: {scenes}": "Content: {scenes}",
+  "時刻のずれ: {scenes}": "Timing shifts: {scenes}",
+  "{scene} 以降": "From {scene} onward",
+  "図: {scenes}": "Stage views: {scenes}",
+  "キュー: {scenes}": "Cues: {scenes}",
+  "その他: {scenes}": "Other: {scenes}",
+  "公開時と表示言語が違うため、差は出せません。": "Differences are unavailable because the published sheet uses a different language.",
+  "一覧": "View list",
+  "部署Qリンク": "Department Q links",
+  "進行表の配布": "Run of show distribution",
+  "演者リンク": "Performer link",
+  "演者全員": "All performers",
+  "6版目です。ショーの複製で続けてください。": "Six versions have been distributed. Duplicate the show to continue.",
+  "変更 {count} 項目": "Changed fields: {count}",
+  "紙・PDF・CSVの配布は記録されません。": "Paper, PDF and CSV distributions are untracked.",
+  "{name}のQを公開し直す": "Republish the {name} Q sheet",
+  "演者リンクを更新": "Update performer link",
+  "進行表の配布を開く": "Open run of show distribution",
+  "配った物との差: {materials}": "Changes since distribution: {materials}",
+  "この案だけ: {fields}。全案共通: {common}など。": "This plan only: {fields}. Shared by all plans: {common} and other show settings.",
+  "シーンの設定": "Scene settings",
+  "シーン相対のキュー": "Scene-relative cues",
+  "確認の返答あり": "Confirmation received",
+  "質問あり": "Question received",
+  "確認の返答あり・質問あり": "Confirmation and question received",
+  "返答なし": "No reply",
+  "{scene}を{plan}にしました。元に戻す操作で戻せます。": "Adopted {plan} for {scene}. Use Undo to restore the previous plan.",
+  "キューの変更 {count}シーン。": "Cue changes in {count} scenes.",
+  "転換の途中": "During the transition",
+  "転換の途中（{from}→{to}）": "During the transition ({from}→{to})",
+  "次のシーン {scene} の中": "In the next scene {scene}",
+  "ショーの終わりより後": "After the end of the show",
+  "尺の外のキュー {count} 件（未決）": "{count} cues outside the scene (undecided)",
+  "表示中の案で未決 {count} 件": "Unresolved in the displayed plan: {count}",
+  "{scene} の中に詰め直す": "Fit into scene {scene}",
+  "{scene} を {seconds} 秒にしたので、{counts} が尺の外に出ました": "After setting scene {scene} to {seconds} s, these cues are outside it: {counts}",
+  "{counts} が尺の外に出ました": "Cues outside their scenes: {counts}",
+  "決める": "Review",
+  "音": "Sound",
+  "鍵": "Locked",
+  "選んだキューに適用する": "Apply cue choices",
+  "時刻を外す": "Remove time",
+  "{type} {count} 件をすべて": "All {count} · {type}",
+  "今 +{seconds} 秒": "Now +{seconds} s",
+  "今 +{seconds} 秒 → 詰め直すと +{packed} 秒": "Now +{seconds} s → fitted +{packed} s",
+  "現場進行のラン・公開済みの Q リンクは古い尺のまま。新しく稽古を始めるか、公開し直してください": "Existing field runs and published Q links keep their previous timing. Start a new rehearsal or republish the link.",
+  "そのまま（{range}）": "Keep current ({range})",
+  "ほかの案では中身が違います": "This cue differs in other plans",
+  "全案で {scene} へ移す": "Move to {scene} in all plans",
+  "キュー ID の重複 {count} 件": "{count} duplicate cue IDs",
+  "未確認": "Not checked",
+  "{scene}の採用案は{plan}です。": "The adopted plan for {scene} is {plan}.",
+  "立ち位置・出ハケの変更 {count}人": "Position, entrance and exit changes ({count})",
+  "通常項目は差なし": "No changes to other fields",
+  "立ち位置・出ハケは比較不可": "Positions, entrances and exits cannot be compared",
+  "立ち位置・出ハケは未確認": "Positions, entrances and exits have not been checked"
+});
+
+/* stream U (2026-11-19) */
+Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
+  "正面の紗幕・背景の壁・客席側の視点が必要です。": "Needs a front-facing scrim, backdrop and house view.",
+  "この道具は吊物にしかなりません": "This item can only be hung.",
+  "最後の控えから ○日たちました。ファイルの故障や紛失に備えて、別の場所へも控えを取ってください。": "It has been ○ days since your last backup. Keep a copy in another location in case the file is damaged or lost.",
+  "パスワードを忘れたときのために、アカウントのページで復旧用メールを設定してください。": "Set a recovery email on your account page in case you forget your password.",
+  "席の交代（ログアウト）：共用の端末で次の人に交代するときは、ログアウトしてください。": "Handing over a seat (sign out): Sign out before handing a shared device to the next person.",
+  "この端末に残る作品：次の人がログインしても、前の人の作品はこの端末に残ります。": "Work on this device: The previous person's work stays on this device when someone else signs in.",
+  "書き出したファイル：ログアウト後も、書き出したファイルは保存先に残ります。": "Exported files: After you sign out, exported files stay where you saved them.",
+  "アカウント名": "Account name",
+  // TODO(stream T): Translate the Finder notice and About storage guidance to ko, zh-Hans and zh-Hant.
+  "古い版（{old}）が {location} に残っています。Finder で開くと古い版が開くことがあります。": "An older version ({old}) is still at {location}. Opening a file in Finder may open the older version.",
+  "場所を表示": "Show in Finder",
+  "ブラウザ版のショーはお使いの端末のブラウザの中だけに保存されます。ブラウザの設定や長い未使用で消えることがあります。このサイトを操作しないまま Safari を使った日が7日分に達すると、Safari の中に保存したショーが消える場合があります。ホーム画面に追加した Web アプリの保存には、この7日の制限はかかりません。控えの書き出しと Mac 版の利用をおすすめします。Mac 版はショーをファイルとして保存します。": "Shows in the browser edition are stored only in the browser on your device and may be deleted by browser settings or prolonged inactivity. Safari may erase saved shows after 7 days of using Safari without interacting with this site. Web apps added to the Home Screen are exempt from this 7-day limit. Export backup copies; the Mac app saves shows as files.",
+  "assist.busyKeepInput": "The service is busy. Wait a moment and try sending again. Your message is still in the input field.",
+  "assist.sendFailedKeepInput": "Could not send the message. Please try again. Your message is still in the input field.",
+  "劇場を決めました。このショーはまだファイルに保存していません。⌘S で保存先を選べます。": "The theatre is set. This show hasn’t been saved to a file yet. Press ⌘S to choose where to save it.",
+  "劇場を変えると、元のショーを残して新しい版のファイルを作ります。保存先を選んでください。": "Changing the theatre creates a new version file and keeps the original show. Choose where to save the new version."
+});
+Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
+  "assist.globalDaily": "Today’s consultation capacity is full across the service. Please try again after midnight Japan time."
+});
+/* stream U license (23-2) */
+Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
+  "アカウントとライセンス": "Account and license",
+  "端末の管理": "Manage devices",
+  "端末登録の解除は、30日間に3回までです。": "You can unregister devices up to three times every 30 days.",
+  "お名前": "Name",
+  "パスワード": "Password",
+  "ログイン": "Sign in",
+  "ログインしていません": "You are signed out.",
+  "ログアウトしました。次回更新日まではこの端末で編集できます。相談を使うときはもう一度ログインします。": "You signed out. You can edit on this device until the next renewal date. Sign in again to use the assistant.",
+  "確認しています…": "Checking…",
+  "アカウント名かパスワードが違います。現在のパスワードを確認してください。": "The account name or password is incorrect. Check your current password.",
+  "試す回数の上限に達しました。1分待ってからお試しください。": "Too many attempts. Please wait one minute before trying again.",
+  "サーバーにつながりませんでした。少し待って、もう一度お試しください。": "Could not reach the server. Please wait and try again.",
+  "アカウント名は残っています。パスワードをもう一度入力してください。": "Your account name is still filled in. Enter your password again.",
+  "ライセンスを確認": "Check license",
+});
+
+// stream A (25-4): English entry point.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "assist.questionScene": "Question about {title}",
+  "assist.opsNoSelection": "No performers are selected.",
+  "assist.opsFacingUnavailable": "Some performers have no facing direction.",
+  "assist.draftTarget": "Draft: {scene} · {plan} (being edited)",
+  "assist.targetChanged": "The scene or plan changed. Check the displayed target before sending.",
+  "assist.lightScope.scopeSingle": "This fixture only",
+  "assist.lightScope.chooseSingle": "Select fixture and Q",
+  "assist.lightScope.singleNotice": "Send one selected fixture and its selected Q.",
+  "assist.lightScope.singleTarget": "This fixture only: {fixture} · {scene} · Q{no}",
+  "assist.lightScope.singleMissing": "Select one fixture and the target Q.",
+  "assist.lightScope.sendRange": "Scope to send: {range}",
+  "assist.lightScope.sceneRange": "All Qs in {scene}",
+  "assist.lightScope.showRange": "All show Qs · fixtures and layers: {scene}",
+  "assist.lightScope.scopeMissing": "Select a scope that includes the target Q.",
+  "assist.lightScope.response": "{text}",
+  "assist.pair.button": "Two options from one request (mock)",
+  "assist.pair.original": "Original",
+  "assist.pair.option1": "Option 1",
+  "assist.pair.option2": "Option 2",
+  "assist.pair.onStage": "On stage: {role}",
+  "assist.pair.apply": "Create both alternatives",
+  "assist.pair.cancel": "Cancel",
+  "assist.pair.clarify": "Which performer should move, in which direction and by how many metres mid-transition? Should the destination stay fixed?",
+  "assist.pair.unresolved": "Specify the performer, the mid-transition distance in metres, and whether the destination stays fixed.",
+  "assist.pair.blocked": "Open an editable copy of the feature test show.",
+  "assist.pair.request": "Enter your request.",
+  "assist.pair.scope": "This mock compares paths and facings with fixed destinations in B-1, B-2 and B-4 of the feature test show.",
+  "assist.pair.target": "The named performers are missing or do not match the stage selection.",
+  "assist.pair.protected": "A performer is locked or has a prop or support relationship.",
+  "assist.pair.constraint": "The destinations, wing or allowed changes could not be verified.",
+  "assist.pair.motion": "Check the previous scene and the transition playback settings.",
+  "assist.pair.response": "Both options are required before alternatives can be created.",
+  "assist.pair.duplicate": "Both options produce the same result.",
+  "assist.pair.noChange": "One option produces the original result.",
+  "assist.pair.capacity": "There is no room for two more alternatives.",
+  "assist.pair.stale": "The source, scene or edit access changed. Start again from the current source.",
+  "assist.pair.waiting": "Preparing two mock options…",
+  "assist.pair.ready": "Review both options and the comparison question.",
+  "assist.pair.saving": "Saving both alternatives…",
+  "assist.pair.saved": "Both alternatives are saved. Try each transition in Scene alternatives.",
+  "assist.pair.savedReopen": "Both alternatives are saved. Reopen the scene to view them.",
+  "assist.pair.saveFailed": "The alternatives could not be saved. Check the original before retrying.",
+  "assist.pair.R01.title1": "Stagger departures",
+  "assist.pair.R01.description1": "Performer 09 leaves first. Performer 10 waits for one quarter of the transition.",
+  "assist.pair.R01.title2": "Change the path",
+  "assist.pair.R01.description2": "Both start together. Performer 09 curves toward the house before arriving.",
+  "assist.pair.R01.question": "When do they look away from each other, and when do they overlap from the audience's view?",
+  "assist.pair.R02.title1": "Curve upstage",
+  "assist.pair.R02.description1": "Performer 09 curves upstage before reaching the same spot in the wing.",
+  "assist.pair.R02.title2": "Curve downstage",
+  "assist.pair.R02.description2": "Performer 09 curves downstage before reaching the same spot in the wing.",
+  "assist.pair.R02.question": "Where do performers 09 and 10 come closest to each other?",
+  "assist.pair.R03.title1": "Face each other",
+  "assist.pair.R03.description1": "Performers 01 and 03 face each other on arrival.",
+  "assist.pair.R03.title2": "Face the house",
+  "assist.pair.R03.description2": "Performers 01 and 03 face the centre of the house on arrival.",
+  "assist.pair.R03.question": "Which option makes their relationship easier to read from the audience?",
+  "assist.pair.R04.title1": "Shift toward stage right",
+  "assist.pair.R04.description1": "Performer 01 shifts the specified distance toward stage right mid-transition.",
+  "assist.pair.R04.title2": "Shift toward stage left",
+  "assist.pair.R04.description2": "Performer 01 shifts the specified distance toward stage left mid-transition.",
+  "assist.pair.R04.question": "With the same destination, which option makes the spacing clearer?",
+  "assist.lightUnapplied": "Unapplied edits exist. Apply or cancel them first.",
+  "assist.lightBlocked": "Check lighting readiness, editing and playback; stop before retrying.",
+  "assist.lightStale": "The source changed after your request. Check the current scene and ask again.",
+  "assist.pair.sendPreview": "Anthropic’s AI will receive the message below, the selected performers’ starting points, destinations and facings, the stage width and depth, and the transition duration. Performer names are replaced with labels.",
+  "assist.pair.sendConfirm": "Check the details below. Remove any personal or confidential information from the message before sending.",
+  "assist.pair.sendReal": "Request two options",
+  "assist.pair.waitingReal": "Preparing two options…",
+  "assist.pair.countedFailure": "We couldn’t get the two options. This used one request. Trying again uses another request.",
+  "assist.pair.uncertainFailure": "No response arrived. One request may have been used. Trying again starts a new request.",
+  "assist.pair.userDaily": "You’ve reached your daily limit. You can request two options again at midnight Japan time.",
+  "assist.pair.globalDaily": "The service has reached its daily limit. You can request two options again at midnight Japan time.",
+  "assist.pair.inProgress": "Wait for your current request to finish.",
+  "assist.pair.interval": "Try again 10 seconds after your previous request.",
+  "assist.pair.requestDuplicate": "We’ve already received this request. To try again, review the details and send a new request.",
+  "assist.pair.aiDescription": "AI description",
+  "assist.pair.realButton": "Two options from one request",
+  "assist.pair.realUnavailable": "AI requests for two options are unavailable for this account or display language.",
+  "assist.pair.realOff": "AI requests for two options are currently turned off.",
+  "assist.pair.realAccount": "This account cannot request two options from the AI.",
+  "assist.pair.realSelection": "Select 1–8 performers on the stage or in the list of exiting performers.",
+  "assist.pair.exits": "Select exiting performers",
+  "assist.pair.realCompare": "Choose what to compare: departure order, path, or facing.",
+  "assist.pair.realNames": "A performer name couldn’t be replaced. This can happen when a name is part of another word or touches a letter or number. Reword the message or check the performer names.",
+  "assist.pair.delay": "Departure order",
+  "assist.pair.bend": "Path",
+  "assist.pair.face": "Facing",
+  "assist.pair.message": "Message: {text}",
+  "assist.pair.performer": "{k} · Start ({su}, {sv}) · Destination ({eu}, {ev}) · Facing {facing}°",
+  "assist.pair.dimensions": "Stage · Width {width} m · Depth {depth} m",
+  "assist.pair.duration": "Transition · {seconds} s",
+  "assist.pair.realRemaining": "Today’s remaining requests: {n}",
+  // A42: provisional wording (本人承認待ち).
+  "assist.pair.nameReview": "Surnames or given names used alone, nicknames, and spelling variants (including different characters or accents) may remain. Check the message below for any names before sending.",
+  "assist.pair.realRosterEmpty": "The cast roster has no performer names. Check your message for names before sending.",
+  "assist.pair.realUnregisteredNames": "Your message contains a piece name that is missing from the cast roster. A one-character name can also match part of another word. Reword the message before sending.",
+  "assist.pair.realOutsideCast": "Your message names a performer you haven’t selected. Select that performer or remove their name from the message.",
+  "assist.pair.realRosterMissing": "The cast roster couldn’t be read, so performer names can’t be checked. Reopen the show.",
+  "assist.pair.realLabelCollision": "The performer labels for this request do not include {labels}. Change that text before sending.",
+  "assist.pair.previewBlocksSend": "You’re reviewing a request for two options. Close the preview to send a regular consultation message.",
+  "assist.pair.applyEnded": "The consultation is unavailable, so the two options can’t be saved.",
+  "assist.pair.exitLabel": "Exiting performer {n}",
+  // A47: provisional wording (本人承認待ち).
+  "assist.pair.unnamedPerformer": "Performer {n}",
+  "assist.pair.realNameAdjacent": "The term “{term}” joins a performer name to a number or other character. Reword that term before sending.",
+  "assist.pair.realInvalidText": "Use up to 400 characters and remove any unsupported control characters.",
+  "assist.pair.blocksOtherSend": "Close the two-option preview or wait for the request to finish before sending another consultation.",
+  "assist.pair.creditExhausted": "The consultation service is out of credits.",
+  "assist.pair.spendLimit": "The consultation service has reached its spending limit.",
+});
+
+// stream S
+// Provisional wording pending the owner's review. Japanese is the source text.
+Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
+  "契約を確認できませんでした。ページを再読み込みしても変わらない場合は、support@stagesketch.app までご連絡ください。閲覧・書き出しと入力済みの内容は保持しています。": "We couldn't verify your subscription. If reloading the page doesn't help, contact support@stagesketch.app. Viewing, export and existing input are preserved.",
+});
+
+// renewal rejection copy
+Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
+  "この契約は停止しています（返金・解約・期限切れのいずれか）。閲覧と書き出しは使えます。編集を再開するには、お申し込みページから申し込み直してください。心当たりがない場合は support@stagesketch.app へ。": "This subscription is no longer active (refunded, cancelled or expired). Viewing and export still work. To resume editing, subscribe again from the subscription page. If this is unexpected, contact support@stagesketch.app.",
+  "お支払いと利用期間": "Payment and access period",
+  "お申し込みページ": "Subscription page",
+});
+
+// Japanese notices for the preferences and feedback dialogs available at startup.
+window.STAGE_PRIVACY_COPY_JA = Object.freeze({
+  feedback: "この画面ではグーグルのフォームを読み込みます。送信した回答はグーグルのフォームに送られます。",
+  metrics: "ブラウザ版の機能別集計では、タブや機能の識別子と利用回数、アプリの版、プランの区分、端末の種類を送ります。この集計に作品の内容、入力した文字、画面の画像、アカウント名、端末登録の識別子は含まれません。 設定はこの端末に保存します。対象の公開体験版では、この設定をオフにするとウェブ解析の送信も止まります。",
+});
+
+// #12–13: AI consultation menu and in-panel help.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "assist.menu.more": "More actions",
+  "assist.menu.inspect": "Checks and actions",
+  "assist.menu.draft": "Drafts",
+  "assist.menu.research": "Look up",
+  "assist.guide.title": "What you can do with AI consultation",
+  "assist.guide.privacy": "We send your text and the information needed for your request to Anthropic to generate a reply. Keep personal or confidential information out of the free-text box and notes.",
+  "assist.guide.askLabel": "Ask for advice",
+  "assist.guide.batchLabel": "Run an AI check on a selected scope",
+  "assist.guide.normal": "Your message and part of the recent conversation go to Anthropic, along with the current scene title and head count if selected. The reply may include references or directions to a control. Your show stays unchanged. Uses one request.",
+  "assist.guide.pairReal": "Review before sending your request, symbol-labelled performers' starting and ending positions and facings, stage dimensions, and transition duration. You get two options and a comparison question. Review and choose “Create both alternatives” to save. Uses one two-option request.",
+  "assist.guide.batchCheck": "Sends a summary of findings from this scene or the whole show. Review items are ordered by priority, with links to their scenes. Your show stays unchanged. Uses one request. With no findings, nothing is sent and no allowance is used.",
+  "assist.sendNotice": "Your message and part of the recent conversation go to an external AI (Anthropic). If selected, the current scene title and performer count go too. Keep personal or confidential information out of your message.",
+  "assist.guide.checkLabel": "Ask to check a scene",
+  "assist.guide.check": "Enter “Check this scene.” and select Send to review what will be sent. Confirm to send your request, part of the recent conversation, and piece information from the adopted scene and its neighbours. Your show stays unchanged. Uses one request.",
+  "assist.checkReview.title": "What this scene check sends",
+  "assist.checkReview.scope": "The information goes to an external AI (Anthropic). It includes piece types, registered names (including performer names), positions and facings.",
+  "assist.checkReview.readOnly": "The check leaves your show unchanged.",
+  "assist.checkReview.send": "Confirm and send",
+  "assist.checkReview.back": "Back",
+  "assist.checkReview.clarify": "Did you mean to request a scene check? To do that, enter “Check this scene.”",
+  "assist.checkReview.prev": "Previous scene — {scene}",
+  "assist.checkReview.current": "Target — {scene} (adopted plan: {plan})",
+  "assist.checkReview.next": "Next scene — {scene}",
+  "assist.checkReview.pieces": "{n} pieces",
+  "assist.checkReview.counts": "Counts by type only",
+  "assist.checkReview.messages": "Your request and {n} recent messages",
+  "assist.notConnectedKeepInput": "AI consultation is currently unavailable. Your text is still on this screen.",
+  "assist.guide.ops": "Sends your instructions and this scene's pieces, registered names, positions and stage dimensions to prepare a confirmation card. Review it and choose “Execute” to make the changes. Uses one request.",
+  "assist.guide.light2": "Sends your instructions, the current layer and fixtures, and cue names and values in the selected scope. “This fixture only” sends one fixture and one Q. Review the proposed changes, create a draft, and choose “Apply”. Uses one request.",
+  "assist.guide.docs": "Sends only the selected part of one scene, including the registered performer name for a performer briefing. Drafts organized run notes, a performer briefing, a technical handover or a translated copy. Your show stays unchanged. Uses one request per draft.",
+  "assist.guide.draft": "Sends your text, this scene's pieces, registered names and related details. Review the confirmation card and choose “Create alternative” to save. Uses one request.",
+  "assist.guide.lighting": "Sends your text and details such as fixture and performer names and positions. Preview the unapplied draft and choose “Apply” after reviewing it. Uses one request.",
+  "assist.guide.pairSend": "Shows two mock options and a comparison question for the feature test show. Review and choose “Create both alternatives” to save. Nothing is sent externally and no allowance is used.",
+  "assist.guide.help": "Sends your text or a preset question and suggests what to do. Your show stays unchanged. Uses one request.",
+  "assist.guide.settings": "Turn on history to keep subsequent questions and replies on this device. Changing the setting sends nothing externally and uses no allowance. Your show stays unchanged.",
+});
+
+// Import preview.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "ファイル:「{file}」（{version}） ／ いま開いているのは「{current}」": "File: “{file}” ({version}) — currently open: “{current}”",
+  "シーン {oldScenes}→{scenes} ／ 演者 {oldCast}→{cast} ／ セット {oldSets}→{sets} ／ 照明 {oldLights}→{lights}": "Scenes {oldScenes}→{scenes} · Cast {oldCast}→{cast} · Sets {oldSets}→{sets} · Lights {oldLights}→{lights}",
+  "旧ベータ照明の変換": "Legacy beta lighting conversion",
+  "旧ベータの照明を、γ照明デザインへ変換します": "Convert legacy beta lighting to Gamma lighting design",
+  "旧登録 {registrations}件・点灯配置 {placements}件・消灯控え {stashed}件 → γ灯体 {fixtures}灯": "Legacy registrations {registrations}, lit placements {placements}, stashed {stashed} → {fixtures} Gamma fixtures",
+  "選んだファイルと現在のショーは変更しません。変換結果は新しいショーとして開き、復元用の旧データもそのコピー内に保持します。": "The selected file and current show stay unchanged. The result opens as a new show and keeps the legacy source data for recovery.",
+  "旧「光の動き（案）」があるシーン {count}件は自動変換せず、復元用の原本にだけ保持します。": "{count} scene(s) use the legacy motion draft. It is not converted and remains only in the recovery source.",
+  "ファイル側にだけあるシーン: {scenes}": "New in file: {scenes}",
+  "いまのショーにだけあるシーン: {scenes}": "Only in the current show: {scenes}",
+  "いまのショーにだけあるシーン（置き換えると消える）: {scenes}": "Only in the current show (lost if replaced): {scenes}",
+  "変換したコピーを開く": "Open converted copy",
+  "舞台外・舞台高を超える座標をそのまま保持しました。図の範囲を確認してください": "Coordinates beyond the stage or above its height were retained. Check the drawing bounds.",
+  "色と座標を保持し、旧強さを0〜100へ比例換算します。光だまり・明るさの描き方が違うため、旧パネルとの見た目の比較が必要です": "Colours and coordinates are retained, and legacy intensity is scaled to 0–100. Compare with the legacy panel because light pools and brightness render differently.",
+  "人物・大道具・音楽参照・照明意図・会場形状などは元ショーに保持します。この確認画面では照明と舞台寸法だけを表示します。音源の実ファイルは元の端末・別の控えが必要です": "Performers, scenery, music references, lighting notes and venue geometry stay in the source show. This review shows lighting and stage dimensions. Retrieve audio files from the original device or a separate backup.",
+  "光の広がりは新モードの範囲（4〜70度）で近似します。旧直径は控えに保存します": "Beam spread is approximated within the new 4–70° range. The original diameter remains in the backup.",
+  "旧「光の動き（案）」は元ショーに保持します。新モードの動きへは自動変換していません": "The legacy motion draft remains in the source show. Movement in the new mode requires manual setup.",
+  "旧パネルの位置ロック（錠）は控えに保持します。この確認版での移動を禁止する設定には引き継いでいません": "Legacy position locks remain in the backup. Fixtures can be moved in this review copy.",
+});
+(window.SHOSAI_I18N_PACKS["en"].say ||= []).push(
+  [/^「([\s\S]*)」は保存された光源位置がないため、位置未設定で保持しました$/, "“$1” had no saved source position and remains unplaced."],
+  [/^「([\s\S]*)」は場面ごとに光源位置が異なるため (\d+) 配置に分けて保持しました$/, "“$1” used different source positions across scenes and was retained as $2 placements."],
+);
+
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "特殊舞台機構": "Stage effects",
+  "床を這う霧や雨などの効果をシーンごとに調整する": "Adjust low fog, rain and other effects for each scene",
 });

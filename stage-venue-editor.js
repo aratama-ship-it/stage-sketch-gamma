@@ -3605,14 +3605,24 @@
   restoreAudience.addEventListener("click", () => chooseAudienceReset(false));
   clearAudience.addEventListener("click", () => chooseAudienceReset(true));
 
+  function setResetButtonLabels(button, titleKey) {
+    const kind = button.dataset.venueResetKind;
+    const descriptionKey = kind === "preset" ? "劇場全体を読み込み直す"
+      : kind === "viewpoints" ? "見る位置を編集前に戻す"
+        : kind === "audience" ? "客席を戻す・削除する" : "この手順を既定に戻す";
+    const language = languageCode();
+    const numberedStep = !["lighting", "room", "lines"].includes(kind);
+    const shortLabel = numberedStep && (language === "ja" || language === "en");
+    const label = tx(shortLabel ? "リセット" : descriptionKey);
+    const description = tx(titleKey ?? descriptionKey);
+    if (button.textContent !== label) button.textContent = label;
+    button.title = description;
+    button.setAttribute("aria-label", shortLabel ? `${label} (${description})` : description);
+  }
+
   function syncResetButtonLanguage() {
     document.querySelectorAll("[data-venue-reset-kind]").forEach((button) => {
-      const kind = button.dataset.venueResetKind;
-      const label = kind === "preset" ? "劇場全体を読み込み直す"
-        : kind === "viewpoints" ? "見る位置を編集前に戻す"
-          : kind === "audience" ? "客席を戻す・削除する" : "この手順を既定に戻す";
-      button.textContent = tx(label);
-      button.title = tx(label);
+      setResetButtonLabels(button);
     });
     restoreAudience.textContent = tx("客席をプリセットに戻す");
     clearAudience.textContent = tx("客席をすべて削除する");
@@ -3632,6 +3642,7 @@
   function syncVenueEditorLanguage() {
     syncResetButtonLanguage();
     syncContextLabels();
+    if (pendingConflict) renderConflictText(pendingConflict);
     if (!els.modal.hidden) render(); // 小窓・案内文・ヒントなど、JS が組み立てている文を新しい言語で描き直す
   }
   syncResetButtonLanguage();
@@ -3646,18 +3657,22 @@
     pendingConflict = null;
   }
 
+  function renderConflictText(conflict) {
+    const priority = { stage: "ステージを優先", audience: "客席を優先", wing: "舞台袖を優先" };
+    const label = (kind) => kind === "stage" && languageCode() !== "ja" ? tx("舞台") : regionLabel(kind);
+    const labels = { first: label(conflict.first.kind), second: label(conflict.second.kind) };
+    els.conflictMessage.textContent = tx("{first}と{second}が重なっています。どちらを優先しますか？")
+      .replace(/\{(first|second)\}/g, (_, name) => labels[name]);
+    els.conflictFirst.textContent = tx(priority[conflict.first.kind]);
+    els.conflictSecond.textContent = tx(priority[conflict.second.kind]);
+    if (els.conflictCancel) els.conflictCancel.textContent = tx("キャンセル");
+  }
+
   function showConflictDialog(conflict) {
     if (!els.conflictBackdrop || !els.conflictModal || !els.conflictMessage ||
         !els.conflictFirst || !els.conflictSecond) return false;
     pendingConflict = conflict;
-    const firstLabel = regionLabel(conflict.first.kind);
-    const secondLabel = regionLabel(conflict.second.kind);
-    els.conflictMessage.textContent = isEnglish()
-      ? `${firstLabel} and ${secondLabel} overlap. Which one should take priority?`
-      : `${firstLabel}と${secondLabel}が重なっています。どちらを優先しますか？`;
-    els.conflictFirst.textContent = isEnglish() ? `Prioritize ${firstLabel}` : `${firstLabel}を優先`;
-    els.conflictSecond.textContent = isEnglish() ? `Prioritize ${secondLabel}` : `${secondLabel}を優先`;
-    if (els.conflictCancel) els.conflictCancel.textContent = tx("キャンセル");
+    renderConflictText(conflict);
     els.conflictBackdrop.hidden = false;
     els.conflictModal.hidden = false;
     window.requestAnimationFrame(() => els.conflictFirst.focus());
@@ -5968,11 +5983,7 @@
     }, 0) + 1;
   }
 
-  function saveDraft(labelOverride) {
-    if (!state.stagePresent || !validOutline(state.points) || !extensionsConnectedToMain()) {
-      els.saveStatus.textContent = state.stagePresent ? "線が交差しているため保存できません。" : "先にステージを描いてください。";
-      return null;
-    }
+  function buildLibraryDraft(labelOverride) {
     const label = typeof labelOverride === "string"
       ? labelOverride.trim()
       : (els.name ? els.name.value.trim() : "");
@@ -5981,14 +5992,16 @@
       if (els.name) els.name.focus();
       return null;
     }
-    const stored = library.list();
-    const number = nextVenueNumber(stored);
-    const venue = buildVenue(`custom-room-${number}`, label.slice(0, 100), {
+    return buildVenue(`custom-room-${nextVenueNumber(library.list())}`, label.slice(0, 100), {
       source: els.source ? els.source.value : "記憶",
       confidence: els.confidence ? els.confidence.value : "low",
       sharing: els.sharing ? els.sharing.value : "ok",
     });
-    const imported = library.importVenues([venue]);
+  }
+
+  function registerLibraryDraft(venue) {
+    const id = `custom-room-${nextVenueNumber(library.list())}`;
+    const imported = library.importVenues([{ ...venue, id }]);
     if (!imported.imported) {
       els.saveStatus.textContent = "この端末の劇場ライブラリへ保存できませんでした。";
       return null;
@@ -5997,6 +6010,15 @@
     if (els.name) els.name.value = saved.label;
     els.saveStatus.textContent = `「${saved.label}」を劇場ライブラリへ保存しました。`;
     return clone(saved);
+  }
+
+  function saveDraft(labelOverride) {
+    if (!state.stagePresent || !validOutline(state.points) || !extensionsConnectedToMain()) {
+      els.saveStatus.textContent = state.stagePresent ? "線が交差しているため保存できません。" : "先にステージを描いてください。";
+      return null;
+    }
+    const venue = buildLibraryDraft(labelOverride);
+    return venue && registerLibraryDraft(venue);
   }
 
   function defaultAppliedVenueLabel() {
@@ -6014,17 +6036,24 @@
       els.saveStatus.textContent = state.stagePresent ? "線が交差しているため適用できません。" : "先にステージを描いてください。";
       return null;
     }
-    /* 下敷きのまま（形も記載も変えていない）ならその劇場をそのまま使う。
-          プリセットを選び直して反映すればプリセットへ戻り、同じ内容の反映で
-          ショーの版も劇場ライブラリも増えない（2026-09-16 本人決定）。
-       形を変えていれば反映前に劇場ライブラリへ内部保存する。 */
-    const saved = unchangedTemplateVenue()
-      || saveDraft((els.name && els.name.value.trim()) || defaultAppliedVenueLabel());
-    if (!saved) return null;
+    // Keep the original template ID when the draft has no edits.
+    const template = unchangedTemplateVenue();
+    const draft = !template && buildLibraryDraft((els.name && els.name.value.trim()) || defaultAppliedVenueLabel());
+    const previewVenue = draft ? window.SHOSAI_VENUES.previewCustomVenue(draft) : null;
+    const venue = template || previewVenue?.venueV2;
+    if (!venue) {
+      els.saveStatus.textContent = "この端末の劇場ライブラリへ保存できませんでした。";
+      return null;
+    }
+    let registered = null;
     const templateKey = state.templateKey;
     window.dispatchEvent(new CustomEvent("stage-venue-apply-requested", {
       detail: {
-        venue: clone(saved),
+        venue: clone(venue),
+        ...(previewVenue ? {
+          previewVenue,
+          registerVenue: () => (registered ||= registerLibraryDraft(draft)),
+        } : {}),
         templateKey,
         // Only the current document's baseline carries legacy overrides.
         // Explicitly reselecting a preset uses its own dimensions instead.
@@ -6037,7 +6066,7 @@
         },
       },
     }));
-    return saved;
+    return venue;
   }
 
   function downloadLibrary() {
@@ -7385,7 +7414,7 @@
     openPlanRegionAt: (clientX, clientY) => openPlanRegion(fromEvent({ clientX, clientY })),
     viewpointPlot, setViewpointMode, addViewpointAt, renameViewpoint, setViewpointEyeHeight,
     beginViewpointTargetMove, moveViewpointTargetAt, finishViewpointTargetMove, resetViewpointTarget,
-    removeViewpoint, resetViewpoints,
+    removeViewpoint, resetViewpoints, setResetButtonLabels,
     beginViewpointMove, moveViewpointAt, finishViewpointMove,
     storageKey: library.storageKey,
     /* T-14（2026-09-18 本人要望）: 劇場設定を変更したまま別タブへ移ろうとしたら

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="../stage-runtime.js?v=20261115-v0420"></script>
+<script src="../stage-runtime.js?v=20261128-int43"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Quick Guide — Stage Sketch</title>
@@ -99,18 +99,6 @@ figcaption { font-size: 12px; color: var(--milk-dim); margin-top: 8px; letter-sp
 .list li:last-child { border-bottom: 1px solid var(--line); }
 .list b { font-family: var(--serif); font-weight: 600; letter-spacing: 0.08em; margin-right: 14px; }
 .list .only { font-size: 11px; color: var(--rust-ink); border: 1px solid var(--rust-ink); padding: 1px 7px; margin-left: 10px; letter-spacing: 0.1em; white-space: nowrap; }
-
-/* ---------- セッションパネルの再現カード（SCENE 04）
-   実物のラベル文言（リアルタイム共有／表示名／セッションを開始／招待URL／コピー）を
-   そのまま使う。URLは例示（実データは出さない）。 ---------- */
-.session-card { border: 1px solid var(--frame); background: rgba(239, 231, 214, 0.03); padding: 26px; }
-.session-card-title { font-family: var(--serif); font-size: 15px; letter-spacing: 0.08em; margin-bottom: 18px; color: var(--paper); }
-.session-card-field { display: block; }
-.session-card-field span:first-child { display: block; font-size: 11px; color: var(--milk-dim); letter-spacing: 0.14em; margin-bottom: 6px; }
-.session-card-input { display: block; border: 1px solid var(--line); padding: 9px 11px; font-size: 13px; color: var(--paper); background: rgba(0, 0, 0, 0.2); }
-.session-card-url { color: var(--milk-dim); font-size: 12px; letter-spacing: 0.02em; }
-.session-card-btn { display: inline-block; margin-top: 12px; padding: 9px 20px; background: var(--rust-deep); color: var(--paper); font-size: 13px; letter-spacing: 0.06em; }
-.session-card-btn-quiet { background: none; border: 1px solid var(--line); color: var(--milk-dim); margin-left: 10px; }
 
 /* ---------- SCENE 05 約束: 一枚だけ反転 ---------- */
 .vow { background: var(--rust-deep); }
@@ -263,24 +251,9 @@ figcaption { letter-spacing: 0.01em; }
     <p class="scene-no">SCENE 04</p><p class="scene-mark">Together</p>
     <div class="fx">
       <p class="kicker">SHARED SESSION</p>
-      <h2>Watch the same screen together.</h2>
+      <h2>Real-time meeting sharing has been discontinued.</h2>
     </div>
-    <div class="split fx" style="grid-template-columns: 1.1fr 1fr; margin-top:8px;">
-      <div>
-        <p class="lead">Open the invite link and the host&rsquo;s scene appears on your screen. Point at things with the <strong>laser pointer and arrows</strong>.</p>
-        <p class="note" style="margin-top:20px">Talk over Zoom alongside it. The host drives the scenes; your job is to point.</p>
-      </div>
-      <figure>
-        <div class="session-card">
-          <p class="session-card-title">&#12522;&#12450;&#12523;&#12479;&#12452;&#12512;&#20849;&#26377; <span style="font-size:12px; color:#b9ad97;">Live sharing</span></p>
-          <label class="session-card-field"><span>&#34920;&#31034;&#21517; &middot; Display name</span><span class="session-card-input">Director</span></label>
-          <span class="session-card-btn">&#12475;&#12483;&#12471;&#12519;&#12531;&#12434;&#38283;&#22987;</span>
-          <label class="session-card-field" style="margin-top:16px"><span>&#25307;&#24453;URL &middot; Invite URL</span><span class="session-card-input session-card-url">https://&hellip;/s/xxxxxxxx</span></label>
-          <span class="session-card-btn session-card-btn-quiet">&#12467;&#12500;&#12540;</span>
-        </div>
-        <figcaption>This panel is still Japanese-only. These are the two buttons the host presses: Start session, then Copy</figcaption>
-      </figure>
-    </div>
+    <p class="lead fx">To show scenes during a meeting, use presentation in full screen with screen sharing in Zoom, Meet or a similar tool.</p>
   </section></div>
 
   <!-- SCENE 05 The one promise -->
@@ -307,25 +280,6 @@ figcaption { letter-spacing: 0.01em; }
   </section></div>
 
 </main>
-<script>
-/* 場の入り(fade/rise)と矢印キー送り。reduced-motion時はCSS側で無効 */
-(function () {
-  "use strict";
-  const scenes = Array.from(document.querySelectorAll(".scene"));
-  const io = new IntersectionObserver((es) => {
-    es.forEach((e) => { if (e.isIntersecting) e.target.classList.add("on"); });
-  }, { threshold: 0.4 });
-  scenes.forEach((s) => io.observe(s));
-
-  const deck = document.getElementById("deck");
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowRight" && e.key !== "ArrowUp" && e.key !== "ArrowLeft") return;
-    const dir = (e.key === "ArrowDown" || e.key === "ArrowRight") ? 1 : -1;
-    const i = Math.round(deck.scrollTop / window.innerHeight) + dir;
-    const target = document.querySelectorAll(".scene-wrap")[Math.max(0, Math.min(scenes.length - 1, i))];
-    if (target) { e.preventDefault(); target.scrollIntoView({ behavior: "smooth" }); }
-  });
-})();
-</script>
+<script src="quick-en.js"></script>
 </body>
 </html>

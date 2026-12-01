@@ -48,7 +48,7 @@ html:has(body.study-tablet) { overflow: hidden; scrollbar-gutter: auto; }
 .study-tablet #study-side { display: none; }
 .study-tablet.tablet-details #study-side { display: block; position: absolute; top: 52px; right: 8px; bottom: 92px; width: min(380px, calc(100% - 16px)); max-height: none; overflow: auto; background: var(--study-bg); border: 1px solid var(--study-accent); padding: 16px; z-index: 4; }
 .study-tablet #study-side .study-controls { display: none; }
-.study-tablet .tablet-editor { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 20; padding: 12px; max-width: 580px; margin: auto; border: 2px solid var(--study-accent); background: var(--study-bg); }
+.study-tablet .tablet-editor { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 20; padding: 12px; max-width: 580px; margin: auto; border: 1px solid var(--line-dark); background: var(--study-bg); }
 .study-tablet .tablet-editor label { font-size: 14px; letter-spacing: 0; margin: 0 0 4px; }
 .study-tablet .tablet-editor textarea { font-size: var(--tablet-input); min-height: 90px; height: 110px; max-height: 25dvh; }
 .study-tablet .tablet-editor footer { display: flex; gap: 8px; align-items: center; justify-content: space-between; }

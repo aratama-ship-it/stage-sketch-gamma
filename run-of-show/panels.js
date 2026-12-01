@@ -17,6 +17,7 @@ window.ROSLeftPanels={install(band,{store,text,format,language,onLayout,onCollap
   const persist=()=>store(KEY,JSON.stringify(state));
   const cols={left:doc.createElement('div'),right:doc.createElement('div')};
   for(const [key,col] of Object.entries(cols)){col.className='ros-panel-column'+(key==='right'?' paper-panel':'');col.dataset.rosColumn=key;band.append(col);}
+  cols.right.id='ros-right-panel';
   $('preview').append(cols.right);
   fixed.classList.add('ros-display-band');band.prepend(fixed);doc.body.classList.add('ros-unified-panels');
   const entries=new Map();let applying=false;
@@ -57,7 +58,9 @@ window.ROSLeftPanels={install(band,{store,text,format,language,onLayout,onCollap
     const h=P.head(doc,{title:label,classes:'ros-side',extras:[...old.querySelectorAll('[id]')].filter(n=>n.id!=='ros-index-heading'),onToggle:event=>{event.preventDefault();if(reorder.justDragged)return;state.collapsed[id]=!state.collapsed[id];paintPanel(id);changed();},onGrip:event=>reorder.startGrip(event,id,node)});
     if(isDetails){const summary=doc.createElement('summary');summary.className=h.button.className;summary.append(...h.button.childNodes);summary.addEventListener('click',event=>{event.preventDefault();if(reorder.justDragged)return;state.collapsed[id]=!state.collapsed[id];paintPanel(id);changed();});h.button=summary;}
     if(id==='ros-index')h.name.id='ros-index-heading';
-    h.button.id=old.id||'ros-panel-head-'+id;h.name.dataset.rosText=label;h.grip.className='ros-panel-grip';h.mark.className='ros-side-disclosure';h.mark.textContent='▾';
+    h.button.id=old.id||'ros-panel-head-'+id;h.name.dataset.rosText=label;h.grip.className='ros-panel-grip';h.mark.className='ros-side-disclosure';
+    // CSS draws the triangle. Keep it after any count in the flex heading.
+    h.button.append(h.mark);
     const body=doc.createElement('div');body.className='ros-left-content';body.id='ros-panel-body-'+id;h.button.setAttribute('aria-controls',body.id);h.button.setAttribute('aria-keyshortcuts','Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight');
     // The shared body owns collapse now. Release the legacy list's hidden flag
     // before measuring it, including an initially collapsed saved list.

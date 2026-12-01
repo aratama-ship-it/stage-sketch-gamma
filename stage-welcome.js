@@ -87,8 +87,20 @@
   }
   function updateContents(box) {
     box.replaceChildren(); box.hidden = !update;
+    box.dataset.updateKind = update?.kind || '';
     if (!update) return;
     const version = update.version + (Number.isInteger(update.build) ? ' · build ' + update.build : '');
+    if (update.kind === 'olderCopy') {
+      const values = {old: version, location: update.location};
+      const message = tx('古い版（{old}）が {location} に残っています。Finder で開くと古い版が開くことがあります。')
+        .replace(/\{(old|location)\}/g, (_, key) => values[key]);
+      const dismiss = button('dismissUpdate', '閉じる');
+      dismiss.setAttribute('aria-label', tx('閉じる'));
+      dismiss.querySelector('span').textContent = '×';
+      dismiss.onclick = () => { if (action('dismissUpdate')) nativeUpdate(null); };
+      box.append(el('p', '', message), button('openUpdate', '場所を表示'), dismiss);
+      return;
+    }
     const withdrawn = update.kind === 'withdrawn';
     box.append(el('p', '', tx(withdrawn ? '配布中の版: {version}' : '最新版 {version} があります').replace('{version}', version)), button('openUpdate', withdrawn ? '配布の案内を開く' : '更新の案内を開く'), button('dismissUpdate', 'あとで'));
   }
@@ -190,7 +202,10 @@
   }
   function nativeUpdate(value) {
     locale = document.documentElement.lang || locale;
-    update = value && typeof value.version === 'string' ? {...value} : null; renderUpdate();
+    update = value && typeof value.version === 'string'
+      && (value.kind !== 'olderCopy' || typeof value.location === 'string' && value.location)
+      ? {...value} : null;
+    renderUpdate();
   }
   // A focused welcome surface must not trigger editor shortcuts. Meta commands
   // pass untouched to AppKit; we never preventDefault or dispatch them in JS.

@@ -30,8 +30,8 @@
 .stage-venue-gallery-blank canvas { background:var(--desk-2,#201b16); border:2px dashed var(--milk-dim,#bdb3a4); }
 .venue-room-settings { --room-gap:8px; --room-control-height:44px; display:grid; gap:var(--room-gap); padding:10px; border:1px solid var(--line-dark,#382f25); }
 .venue-room-settings[hidden] { display:none; }
-.venue-room-settings h3, .venue-room-settings p { margin:0; }
-.venue-room-settings h3 { font-size:13px; }
+.venue-room-settings h4, .venue-room-settings p { margin:0; }
+.venue-room-settings h4 { font-size:13px; }
 #gamma-venue-workspace .venue-room-settings .stage-profile-hint { color:var(--milk-dim,#bdb3a4); opacity:1; font-size:11px; line-height:1.5; }
 .venue-room-dimensions { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--room-gap); }
 .venue-room-dimensions label { min-width:0; font-size:12px; }
@@ -150,16 +150,8 @@ html[data-stage-skin] #gamma-venue-workspace .stage-venue-editor-menu .gamma-sho
 }
 #gamma-venue-workspace .venue-live-layout .stage-venue-editor-zoom { grid-template-columns:var(--gamma-icon-box); }
 
-/* U1: the existing accordion/settings nodes flank the plan; no model migration. */
+/* The theatre steps share one settings column to the left of the plan. */
 #gamma-venue-workspace .stage-venue-editor-workspace[data-venue-panels] { column-gap:var(--gamma-gap); }
-#gamma-venue-workspace .stage-venue-editor-workspace[data-venue-panels=split] { grid-template-columns:minmax(220px,min(var(--venue-menu-width),28%)) minmax(0,1fr) minmax(220px,min(var(--venue-menu-width),28%)); }
 #gamma-venue-workspace .stage-venue-editor-workspace[data-venue-panels] > .stage-venue-editor-left { grid-column:1; grid-row:1; }
 #gamma-venue-workspace .stage-venue-editor-workspace[data-venue-panels] > .stage-venue-editor-panel { grid-column:2; grid-row:1; }
-#gamma-venue-workspace .venue-panel-right { grid-column:3; grid-row:1; width:100%; min-width:0; height:100%; overflow:auto; border:0; }
-#gamma-venue-workspace .venue-panel-right[hidden] { display:none; }
-#gamma-venue-workspace .stage-venue-editor-workspace[data-venue-panels=single][data-venue-side=right] { grid-template-columns:minmax(0,1fr) var(--venue-menu-width,320px); }
-#gamma-venue-workspace .stage-venue-editor-workspace[data-venue-panels=single][data-venue-side=right] > .stage-venue-editor-left { grid-column:2; }
-#gamma-venue-workspace .stage-venue-editor-workspace[data-venue-panels=single][data-venue-side=right] > .stage-venue-editor-panel { grid-column:1; }
-#gamma-venue-workspace .venue-panel-tools { display:flex; flex:0 0 auto; gap:var(--gamma-gap); }
-#gamma-venue-workspace .stage-venue-editor-workspace[data-venue-side=right][data-venue-panels=single] > #venue-menu-width-handle { left:auto; right:var(--venue-menu-width); }
 @media(max-width:900px) { #gamma-venue-workspace .stage-venue-editor-workspace[data-venue-panels] { grid-template-columns:minmax(220px,35%) minmax(0,1fr); } }

@@ -260,15 +260,32 @@
   // Keep offline status outside the show JSON and existing shelf/audio keys.
   // It belongs to the imported copy; a shared track's original Blob stays intact.
   function offlineRegistry(storage) {
-    const key = "gamma:project-file-offline-v1", map = new Map();
-    try {
-      const entries = JSON.parse(storage.getItem(key) || "[]");
+    const key = "gamma:project-file-offline-v1";
+    function read() {
+      const raw = storage.getItem(key), rows = new Map();
+      let entries;
+      try { entries = JSON.parse(raw || "[]"); }
+      catch (_) { return rows; /* A damaged auxiliary record must not stop opening a show. */ }
       if (Array.isArray(entries)) for (const pair of entries) {
-        if (Array.isArray(pair) && typeof pair[0] === "string" && Array.isArray(pair[1])) map.set(pair[0], new Set(pair[1].filter(trackOK)));
+        if (Array.isArray(pair) && typeof pair[0] === "string" && Array.isArray(pair[1])) rows.set(pair[0], new Set(pair[1].filter(trackOK)));
       }
-    } catch (_) { /* A damaged auxiliary record must not stop opening a show. */ }
-    function save() { try { storage.setItem(key, JSON.stringify([...map].map(([id,ids]) => [id,[...ids]]))); return true; } catch (_) { return false; } }
-    function set(id,ids) { map.set(id,new Set(ids)); return save(); }
+      return rows;
+    }
+    let map = new Map();
+    try { map = read(); } catch (_) { /* Storage is unavailable. */ }
+    function update(id, change) {
+      let rows;
+      try { rows = read(); } catch (_) { /* Keep the local row when storage is unavailable. */ }
+      const ids = change(rows?.get(id) ?? map.get(id));
+      if (ids) map.set(id, ids);
+      if (!rows) return false;
+      if (ids) rows.set(id, ids);
+      try {
+        storage.setItem(key, JSON.stringify([...rows].map(([id,ids]) => [id,[...ids]])));
+        return true;
+      } catch (_) { return false; }
+    }
+    function set(id,ids) { return update(id, () => new Set(ids)); }
     return Object.freeze({has:id=>map.has(id), get:id=>map.get(id),
       set,
       copy(sourceId,targetId) {
@@ -280,7 +297,14 @@
         if (previous) map.set(targetId,previous); else map.delete(targetId);
         return false;
       },
-      reconnect(id,trackId) { map.get(id)?.delete(trackId); return save(); },
+      reconnect(id,trackId) {
+        return update(id, ids => {
+          if (!ids) return undefined;
+          const remaining = new Set(ids);
+          remaining.delete(trackId);
+          return remaining;
+        });
+      },
     });
   }
   // Atomic insert preserves user audio, including a reconnect in another tab.

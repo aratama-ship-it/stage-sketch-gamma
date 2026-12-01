@@ -68,12 +68,15 @@
   }
   // Explicit scene-check snapshots only. Original IDs, notes, cues and the show body never leave here.
   const clip = (value, max) => [...String(value || '')].slice(0,max).join('');
-  function buildSceneSnapshot(documentString, activeId, adjacent = 'both') {
+  function buildSceneSnapshot(documentString, activeId, adjacent = 'both', target) {
     const project=JSON.parse(documentString).project;
     const scenes=project?.scenes;
     if(!Array.isArray(scenes))throw new Error('scene unavailable');
     const index=scenes.findIndex(s=>s.id===activeId && s.kind!=='section');
     if(index<0)throw new Error('scene unavailable');
+    if(target&&(project.id!==target.showId||activeId!==target.sceneId||
+      (scenes[index].adoptedSceneAlternativeLabel||'A案')!==target.label||clip(scenes[index].title,80)!==target.title))
+      throw Error('targetChanged');
     const actual=scenes.filter(s=>s.kind!=='section');
     const pos=actual.indexOf(scenes[index]);
     const cast=new Map((project.cast||[]).map(p=>[p.id,p.name]));
@@ -121,12 +124,37 @@
     if(JSON.stringify(scene).length>8000)throw new Error('scene unavailable');
     return scene;
   }
-  function sceneCheckText(prompt, note) {
-    const prefix=clip(prompt,400),extra=String(note||'').trim();
-    return prefix+(extra?'\n'+clip(extra,Math.max(0,400-[...prefix].length-1)):'');
+  function chatIntent(value, language) {
+    const text=value.normalize('NFKC').trim().replace(/\s+/g,' ');
+    if (language==='ja') {
+      if (/^このシーン(?:の点検をしてください|を点検して(?:ください)?)[。.]?$/.test(text)) return 'check';
+      if (/^点検のやり方を教えて(?:ください)?[。?]?$/.test(text)) return 'normal';
+      if (/^この点検結果について、対処の案を教えて: /.test(text)) return 'normal'; // the panel's own Ask AI follow-up
+      if (/点検|チェック/.test(text)) return 'clarify';
+    }
+    if (language==='en') {
+      if (/^(?:please )?check this scene[.!]?$/i.test(text)) return 'check';
+      if (/^how do i check a scene\??$/i.test(text)) return 'normal';
+      if (/\b(?:check(?:s|ing|ed)?|inspect(?:ion|ing|ed|s)?)\b/i.test(text)) return 'clarify';
+    }
+    return 'normal';
   }
-  function buildEditSnapshot(context, title) {
+  function questionScene(payload, bridge, lightingSceneId) {
+    if (payload.scene?.title) return payload.scene.title;
+    try {
+      if (lightingSceneId) {
+        const title = bridge?.sceneOverviewById?.(lightingSceneId)?.name;
+        if (title) return title;
+      }
+      return payload.context?.sceneTitle || bridge?.sceneOverviewById?.(bridge?.getActiveSceneId?.())?.name || '';
+    } catch {
+      return payload.context?.sceneTitle || '';
+    }
+  }
+  function buildEditSnapshot(context, title = context?.title, target) {
     if (!context?.editable || !Array.isArray(context.pieces) || context.pieces.length>80) throw Error('blocked');
+    if(target&&(context.projectId!==target.showId||context.sceneId!==target.sceneId||context.alternativeId!==target.id||
+      clip(context.title,80)!==target.title))throw Error('targetChanged');
     const expected=Object.fromEntries(['projectId','sceneId','alternativeId','generation','basis'].map(k=>[k,context[k]]));
     const cast=new Map(context.cast.map(p=>[p.castId,p.name])),sets=new Map(context.sets.map(p=>[p.setId,p.name]));
     const scene={title:clip(title,80),pieces:context.pieces.map((p,i)=>{
@@ -136,6 +164,14 @@
     if(JSON.stringify(scene).length>8000)throw Error('scene too large');
     const edit={cast:context.cast.map(p=>({name:clip(p.name,40)})),sets:context.sets.map(p=>({name:clip(p.name,40),kind:p.kind}))};
     return {expected,scene,edit,bindings:context.pieces.map(p=>({pieceId:p.id,name:p.castId?cast.get(p.castId):sets.get(p.setId)||p.name})),cast:context.cast,sets:context.sets};
+  }
+  function planTarget(context,mode) {
+    if(!context?.showId||!context.sceneId)return null;
+    const data=context.data;
+    const id=data?(mode==='check'?data.adoptedId:context.currentId):null;
+    const item=id&&Array.isArray(data?.items)?data.items.find(row=>row?.id===id):null;
+    if(data&&!item)return null;
+    return {showId:context.showId,sceneId:context.sceneId,id,label:item?.label||'A案',title:clip(context.title,80)};
   }
   function resolveEditOps(ops, draft) {
     if(!Array.isArray(ops)||!ops.length||ops.length>80)throw Error('invalid ops');
@@ -157,7 +193,10 @@
     });
   }
   // γ facing: 0 faces the house, 90 上手 (stage left), 180 upstage, 270 下手 (stage right).
-  const facingWord=(d,t)=>t(['faceHouse','stageLeft','faceBack','stageRight'][Math.round((((d%360)+360)%360)/90)%4]);
+  const facingWord=(d,t)=>[
+    ['faceHouse'],['faceHouse','stageLeft'],['stageLeft'],['backStage','stageLeft'],
+    ['faceBack'],['backStage','stageRight'],['stageRight'],['faceHouse','stageRight']
+  ][Math.round((((d%360)+360)%360)/45)%8].map(key=>t(key)).join(' / ');
   function editOpText(op,draft,t) {
     const name=op.op==='place'?(op.name||op.setName):(draft.bindings[Number(op.k.slice(1))-1]?.name||op.k);
     if(op.op==='remove')return t('opRemove',{name});
@@ -167,7 +206,8 @@
   }
   function buildLightingSnapshot(c, owner) {
     if(!c?.ready||c.fixtures.length>256||c.performers.length>80)throw Error('blocked');
-    const lighting={simple:{available:c.simple.available,...(c.simple.reason?{reason:c.simple.reason}:{}),presets:c.simple.presets.map(p=>({id:p.id,spots:p.spots}))},
+    const single=c.light2?.scope==='single';
+    const lighting={...(!single?{simple:{available:c.simple.available,...(c.simple.reason?{reason:c.simple.reason}:{}),presets:c.simple.presets.map(p=>({id:p.id,spots:p.spots}))}}:{}),
       fixtures:c.fixtures.map((f,i)=>({k:'f'+(i+1),name:clip(f.name,40),type:clip(f.type,40),mount:clip(Object.entries(f.mount||{}).filter(([k])=>['type','side','u','v','h','ahead'].includes(k)).map(([k,v])=>k+':'+v).join(' '),200),fixed:f.fixed,level:f.level,color:f.color})),
       performers:c.performers.map((p,i)=>({k:'p'+(i+1),name:clip(p.name,40),u:Math.round(p.u*100)/100,v:Math.round(p.v*100)/100}))};
     if(c.light2){
@@ -199,6 +239,7 @@
   function resolveLight2Op(ops,draft){
     if(!draft.lighting.v2||!Array.isArray(ops)||ops.length!==1)throw Error('invalid');
     const op=ops[0],own=(o,fields)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).every(k=>fields.includes(k));
+    if(draft.lighting.v2.scope==='single'&&op?.op!=='one')throw Error('scope');
     if(op?.op==='layer'&&own(op,['op','layer','function','level','color'])){
       const i=draft.lighting.v2.layers.findIndex(l=>l.k===op.layer);if(i<0)throw Error('layer');
       return {kind:'layer',id:draft.context.light2.layers[i].id,function:op.function,...(Object.hasOwn(op,'level')?{level:op.level}:{}),...(Object.hasOwn(op,'color')?{color:op.color}:{})};
@@ -226,6 +267,13 @@
     const destination=matches.length===1?decodeDestination(matches[0].id):null;
     return {text:text.replace(/\[GO:[^\]\n]*\]/g,'').trim(),destination};
   }
+  function opsRejectionText(data, request, t) {
+    if (data.ops?.length || !data.rejected?.length) return '';
+    const reasons = data.rejected.map(item => item?.reason);
+    if (!request.selected?.length && reasons.includes('selected-scope-required')) return t('opsNoSelection');
+    if (reasons.includes('facing-unavailable')) return t('opsFacingUnavailable');
+    return '';
+  }
   function decodeDestination(id) {
     if(typeof id!=='string')return null;
     const m=/^(stage|light-design):(normal|venue-setup|light-placement|light-design|script|3d|run-of-show|rehearsal):(id|panel|field):([a-zA-Z0-9_-]+)$/.exec(id);
@@ -235,7 +283,7 @@
     if(kind==='field'&&!['level','colour','aim','beam','gobo','shutter'].includes(key))return null;
     return {doc,tab,kind,key,selector:kind==='field'?`#insp [data-assist-field="${key}"]`:kind==='panel'?`section.stage-panel[data-panel="${key}"]`:'#'+key};
   }
-  const model = {isNative, nativeAssistBridge, nativeLicensed, nativeStatusKey, nativeChat, eligible, trialEligible, assistTransport, requestHistory, referenceHref, splitGuidance, decodeDestination, buildSceneSnapshot, sceneCheckText, buildEditSnapshot, resolveEditOps, editOpText, buildLightingSnapshot, resolveLightingOps, resolveLight2Op};
+  const model = {isNative, nativeAssistBridge, nativeLicensed, nativeStatusKey, nativeChat, eligible, trialEligible, assistTransport, requestHistory, referenceHref, splitGuidance, opsRejectionText, decodeDestination, buildSceneSnapshot, questionScene, buildEditSnapshot, planTarget, facingWord, resolveEditOps, editOpText, buildLightingSnapshot, resolveLightingOps, resolveLight2Op};
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
   if (!root.document) return;
   const panel = document.querySelector('[data-panel="assist"]');
@@ -269,42 +317,83 @@
     } catch {}
   });
   const trial = trialEligible();
-  panel.innerHTML = `<div class="stage-panel-body">
+  const modeGroups = [
+    ['inspect', [['batchCheck','guide.batchLabel'],['ops','ops'],['light2','light2.button']]],
+    ['draft', [['draft','draft'],['lighting','lighting'],['docs','docs.title'],['pairSend','pair.button']]],
+    ['research', [['help','quick.help']]]
+  ];
+  const helpRow = ([key,label]) => `<li><strong data-assist-text="${label}"></strong> <span data-assist-text="guide.${key}"></span></li>`;
+  panel.innerHTML = `<div id="assist-panel-body" class="stage-panel-body">
+              <section id="assist-panel-help" class="assist-help" aria-labelledby="assist-panel-help-title" hidden>
+                <h3 id="assist-panel-help-title" data-assist-text="guide.title"></h3>
+                <p data-assist-text="guide.privacy"></p>
+                <ul>${[['normal','guide.askLabel'],['check','guide.checkLabel'],['pairReal','pair.realButton']].map(helpRow).join('')}</ul>
+                ${modeGroups.map(([group,modes])=>`<details><summary data-assist-text="menu.${group}"></summary><ul>${modes.map(helpRow).join('')}${group==='research'?helpRow(['settings','history.settings']):''}</ul></details>`).join('')}
+              </section>
               <form class="assist-form" data-assist="form" autocomplete="off">
-                <textarea data-assist="input" rows="3" maxlength="400" autocomplete="off" data-1p-ignore></textarea>
-                <div class="assist-actions"><button class="assist-send" data-assist="send" type="submit" data-assist-text="send" disabled></button></div>
-                <label class="assist-context"><input type="checkbox" data-assist="context"><span data-assist-text="context"></span></label>
+                <textarea data-assist="input" rows="3" maxlength="400" autocomplete="off" aria-describedby="assist-normal-notice" data-1p-ignore></textarea>
+                <p id="assist-normal-notice" class="assist-notice" data-assist-text="sendNotice"></p>
+                <div class="assist-actions">
+                  <button class="assist-send" data-assist="send" type="submit" data-assist-text="send" aria-describedby="assist-normal-notice" disabled></button>
+                  <label class="assist-context"><input type="checkbox" data-assist="context"><span data-assist-text="context"></span></label>
+                </div>
+                <section class="assist-confirm assist-check-confirm" data-assist="checkConfirmation" aria-labelledby="assist-check-title" hidden>
+                  <strong id="assist-check-title" data-assist-text="checkReview.title"></strong>
+                  <p data-assist-text="checkReview.scope"></p>
+                  <ul data-assist="checkSummary"></ul>
+                  <p data-assist-text="checkReview.readOnly"></p>
+                  <div class="assist-scene-actions">
+                    <button class="assist-draft" data-assist="confirmCheck" type="button" data-assist-text="checkReview.send"></button>
+                    <button class="assist-draft" data-assist="cancelCheck" type="button" data-assist-text="checkReview.back"></button>
+                  </div>
+                </section>
                 <p class="assist-status" data-assist="status" role="status"></p>
               </form>
-              <div class="assist-scene-actions assist-modes" data-assist="modes">
-                <button class="assist-check" data-assist="check" type="button" data-assist-text="check" aria-describedby="assist-check-notice"></button>
-                <button class="assist-draft" data-assist="draft" type="button" data-assist-text="draft" aria-describedby="assist-draft-reason"></button>
+              <div class="assist-primary" data-assist="primary"></div>
+              <details class="assist-menu" data-assist="otherModes">
+                <summary><span data-assist-text="menu.more"></span></summary>
+                <div class="assist-menu-groups">
+                  ${modeGroups.map(([group,modes])=>`<div class="assist-menu-group" role="group" aria-labelledby="assist-menu-${group}">
+                    <p id="assist-menu-${group}" class="assist-notice" data-assist-text="menu.${group}"></p>
+                    ${modes.map(([key,label])=>`<button class="assist-draft" type="button" data-assist-choice="${key}" data-assist-text="${label}" aria-controls="assist-operation-${key}" aria-pressed="false" hidden></button>`).join('')}
+                  </div>`).join('')}
+                </div>
+                <div class="assist-operations" data-assist="operations" hidden>
+                  ${modeGroups.flatMap(([,modes])=>modes.map(([key])=>`<div id="assist-operation-${key}" class="assist-operation" hidden></div>`)).join('')}
+                </div>
+              </details>
+              <div class="assist-scene-actions" data-assist="modes" hidden>
+                <button class="assist-draft" data-assist="draft" type="button" data-assist-text="draft" aria-describedby="assist-draft-reason assist-draft-target"></button>
                 <button class="assist-draft" data-assist="lighting" type="button" data-assist-text="lighting" aria-describedby="assist-light-reason"></button>
               </div>
-              <div class="assist-mode-notices" data-assist="modeNotices" aria-live="polite">
-                <p id="assist-normal-notice" class="assist-notice" data-assist-text="notice"></p>
+              <div hidden>
                 <p id="assist-light-reason" class="assist-notice" data-assist="lightReason"></p>
                 <p id="assist-draft-reason" class="assist-notice" data-assist="draftReason"></p>
-                <p id="assist-check-notice" class="assist-notice" data-assist-text="checkNotice"></p>
+                <p id="assist-draft-target" class="assist-notice assist-target" data-assist="draftTarget" hidden></p>
+                <p id="assist-light2-target" class="assist-notice assist-target" data-assist="light2Target" hidden></p>
               </div>
               <div class="assist-figure" data-assist="figure" aria-hidden="true"></div>
               <div class="assist-log" data-assist="log" role="log" aria-live="polite"></div>
               <div class="assist-footer" data-assist="footer">
-                <span class="assist-badge" data-assist-text="badge"></span>
-                <p class="assist-notice" data-assist-text="trialNotice"></p>
                 <span class="assist-remaining" data-assist="remaining"></span>
+                <div data-assist="settings"></div>
+                <div class="assist-trial-label">
+                  <span class="assist-badge" data-assist-text="badge"></span>
+                  <p class="assist-notice" data-assist-text="trialNotice"></p>
+                </div>
               </div>
             </div>`;
-  const style = document.createElement("link"); style.rel="stylesheet"; style.href="gamma-assist.css?v=20261115-v0420"; document.head.append(style);
+  const style = document.createElement("link"); style.rel="stylesheet"; style.href="gamma-assist.css?v=20261128-int43"; document.head.append(style);
   const $ = key => panel.querySelector('[data-assist="'+key+'"]');
   const light2Button=document.createElement('button');light2Button.type='button';light2Button.className='assist-draft';
-  light2Button.dataset.assist='light2';light2Button.dataset.assistText='light2.button';light2Button.disabled=true;
-  light2Button.setAttribute('aria-describedby','assist-light2-reason');$('lighting').after(light2Button);
-  const light2Reason=document.createElement('p');light2Reason.id='assist-light2-reason';light2Reason.className='assist-notice';light2Reason.dataset.assistText='light2.notice';$('lightReason').after(light2Reason);
+  light2Button.dataset.assist='light2';light2Button.disabled=true;
+  const light2Label=document.createTextNode('');light2Button.append(light2Label);
+  light2Button.setAttribute('aria-describedby','assist-light2-reason assist-light2-target');$('lighting').after(light2Button);
+  const light2Reason=document.createElement('p');light2Reason.id='assist-light2-reason';light2Reason.className='assist-notice';$('lightReason').after(light2Reason);
   const light2ScopeLabel=document.createElement('label');light2ScopeLabel.className='assist-context';
   const scopeText=document.createElement('span');scopeText.dataset.assistText='light2.scope';
   const light2Scope=document.createElement('select');light2Scope.className='assist-back';light2Scope.dataset.assist='light2Scope';
-  for(const [value,key]of [['scene','scopeScene'],['show','scopeShow']]){const option=document.createElement('option');option.value=value;option.dataset.assistText='light2.'+key;light2Scope.append(option);}
+  for(const [value,key]of [['scene','light2.scopeScene'],['show','light2.scopeShow'],['single','lightScope.scopeSingle']]){const option=document.createElement('option');option.value=value;option.dataset.assistText=key;light2Scope.append(option);}
   light2ScopeLabel.append(scopeText,light2Scope);light2Reason.before(light2ScopeLabel);
 
 
@@ -321,6 +410,10 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let state = 'idle', elapsed = 0, timer = null, inView = false, busy = false, ended = false, talkTimer = null;
   let pendingDraft = null, editAllowed = false, quick = null, archive = null, batch = null, docs = null;
+  let pair = null, pairAllowed = false;
+  const targets={draft:null};
+  let pendingCheck=null, composing=false;
+  let singlePicker=null, light2Target=null;
   let history = [], remaining = null, statusKey = '', seconds = 0;
   const lang = () => document.documentElement.lang || 'ja';
   const t = (key, values = {}) => {
@@ -328,68 +421,71 @@
       || root.SHOSAI_I18N_PACKS?.en?.text?.['assist.'+key] || '';
     return text.replace(/\{(\w+)\}/g, (_,k) => values[k] ?? '');
   };
-  // Mounts keep their original controls, selectors and request handlers. Only their
-  // placement and the currently read explanation are shared here (PANEL).
-  const modeNotices = new Map();
-  let selectedNotice = 'normal';
-  function showModeNotice(key) {
-    selectedNotice = key;
-    for (const [name, box] of modeNotices) {
-      box.hidden = name !== key;
-      box.setAttribute('aria-hidden',String(box.hidden));
-    }
+  // Mounts keep their controls and request handlers. Menu choices only reveal them.
+  const choices = new Map([...panel.querySelectorAll('[data-assist-choice]')].map(choice=>[choice.dataset.assistChoice,{
+    choice, slot:panel.querySelector('#'+choice.getAttribute('aria-controls')), control:null,
+  }]));
+  const find = selector => panel.querySelector(selector);
+  const quickControl = key => find(`[data-assist-quick="${key}"]`);
+  let selectedMode = '';
+  function place(node, host, before = null) {
+    if (node && node.parentNode !== host) host.insertBefore(node,before);
   }
   function organizeModes() {
-    const group=$('modes'), notices=$('modeNotices');
-    const definitions=[
-      ['normal',['#assist-normal-notice']],
-      ['check',['#assist-check-notice']],
-      ['draft',['#assist-draft-reason']],
-      ['lighting',['#assist-light-reason']],
-      ['ops',['#assist-ops-reason']],
-      ['batchCheck',['#assist-batch-notice','[data-assist-text="batch.summaryNotice"]']],
-      ['docs',['#assist-docs-notice']],
-      ['quick',['#assist-quick-notice']]
-    ];
-    for (const [key,selectors] of definitions) {
-      if(modeNotices.has(key))continue;
-      const paragraphs=selectors.map(selector=>panel.querySelector(selector)).filter(Boolean);
-      if(!paragraphs.length)continue;
-      const box=document.createElement('div');box.className='assist-mode-description';box.dataset.assistDescription=key;
-      box.append(...paragraphs);notices.append(box);modeNotices.set(key,box);
+    const primary=$('primary');
+    place($('pairStatus'),primary);
+    place($('pairReal'),primary,primary.firstChild);
+    place(find('.assist-history'),$('settings'));
+    const notes = {
+      ops:[$('opsReason')],
+      light2:[light2ScopeLabel,light2Reason,$('light2Target')],
+      draft:[$('draftReason'),$('draftTarget')], lighting:[$('lightReason')],
+    };
+    for (const [key,entry] of choices) {
+      entry.control = key==='batchCheck' ? find('.assist-batch') : key==='docs' ? find('.assist-docs') : $(key) || quickControl(key);
+      for (const node of notes[key] || []) place(node,entry.slot);
+      place(entry.control,entry.slot);
     }
-    const batchBox=panel.querySelector('.assist-batch'), docsBox=panel.querySelector('.assist-docs'), quickBox=panel.querySelector('.assist-quick');
-    // OPS2 deliberately shares the guarded OPS request button in this checkout.
-    const entries=[batchBox,$('check'),$('ops'),docsBox,$('draft'),$('lighting'),
-      ...['transition','script','terms','help','names','cue'].map(mode=>panel.querySelector('[data-assist-quick="'+mode+'"]')),quickBox].filter(Boolean);
-    for(const entry of entries)group.append(entry);
-    // The OS voice-input hint belongs to the optional questions disclosure, not
-    // between the textarea and Send. Keep its original node and translated copy.
-    const voice=panel.querySelector('[data-assist-text="quick.voice"]');
-    if(quickBox&&voice)quickBox.append(voice);
-    // Optional settings mount last; trial text and remaining count stay below it.
-    panel.querySelector('.stage-panel-body').append($('footer'));
-    // Async mounts previously inserted before textarea. Restore the composer first.
-    panel.querySelector('.stage-panel-body').prepend($('form'));
-    showModeNotice(selectedNotice);
+    // A single existing explanation is shared by the quick operations.
+    place(find('#assist-quick-notice'),$('operations'));
+    refreshModeChoices();
   }
-  function noticeFor(target) {
-    if(target.closest('[data-assist="send"]'))return 'normal';
-    if(target.closest('[data-assist-batch="run"],[data-assist-batch="scope"]'))return 'batchCheck';
-    if(target.closest('.assist-docs'))return 'docs';
-    if(target.closest('[data-assist-quick],.assist-quick'))return 'quick';
-    const button=target.closest('[data-assist="check"],[data-assist="draft"],[data-assist="lighting"],[data-assist="ops"]');
-    return button?.dataset.assist;
+  function refreshModeChoices() {
+    for (const [key,{choice,slot,control}] of choices) {
+      const available=!!control && !control.hidden;
+      if (!available && selectedMode===key) selectedMode='';
+      const active=available && selectedMode===key;
+      choice.hidden=!available;
+      if (choice.getAttribute('aria-pressed')!==String(active)) choice.setAttribute('aria-pressed',String(active));
+      slot.hidden=!active;
+      if (key==='docs' && control && control.open!==active) control.open=active;
+    }
+    $('operations').hidden=!selectedMode;
+    const note=find('#assist-quick-notice');
+    if (note) note.hidden=!quickControl(selectedMode);
+  }
+  $('otherModes').addEventListener('click',event=>{
+    const choice=event.target.closest('[data-assist-choice]');
+    if (!choice || choice.hidden) return;
+    openMode(choice.dataset.assistChoice);
+  });
+  function openMode(key) {
+    if (!choices.get(key)?.control) return;
+    $('otherModes').open=true;
+    selectedMode=key;
+    refreshModeChoices();
+  }
+  // Keep the batch disclosure beside its controls when they are used.
+  function showBatchNotice(show) {
+    for (const selector of ['#assist-batch-notice','[data-assist-text="batch.summaryNotice"]']) {
+      const note=find(selector);
+      if (note) note.hidden=!show;
+    }
   }
   for(const name of ['focusin','pointerover','click'])panel.addEventListener(name,event=>{
-    const key=noticeFor(event.target);if(key)showModeNotice(key);
+    if (event.target.closest('.assist-batch-bar')) showBatchNotice(true);
+    else if (event.target.closest('.assist-form,.assist-menu,.assist-operations,[data-assist="pairReal"]')) showBatchNotice(false);
   },true);
-  // Existing aria-describedby values remain intact; summaries gain the same link.
-  function connectModeSummaries() {
-    for(const [selector,id] of [['.assist-docs > summary','assist-docs-notice'],['.assist-quick > summary','assist-quick-notice']])
-      panel.querySelector(selector)?.setAttribute('aria-describedby',id);
-  }
-  organizeModes();
   // A small part of the conversation remains reachable when the normal workspace
   // (and its independent consultation panel) is hidden by a destination tab.
   const guide=document.createElement('aside');guide.className='assist-guide';guide.hidden=true;
@@ -408,6 +504,7 @@
   function stopGuidance(hide=true){
     if(guidance){guidance.abort.abort();clearTimeout(guidance.watchTimer);guidance.observer?.disconnect();cancelAnimationFrame(guidance.raf);guidance.ring?.remove();}
     guidance=null;
+    singlePicker=null;
     if(hide){guide.hidden=true;guideKey='';guideChanges.replaceChildren();guide.classList.remove('has-lighting');}
   }
   back.addEventListener('click',()=>{const original=guidance?.original;stopGuidance();if(original?.isConnected&&!original.disabled&&currentTab()!==original)original.click();});
@@ -453,15 +550,23 @@
       run.raf=requestAnimationFrame(position);
     };position();
   }
-  async function startGuidance(destination){
+  async function startGuidance(destination,{reviewScene}={}){
     stopGuidance();
     const button=tabOf(destination.tab),original=currentTab();
     if(!button||button.disabled||!onScreen(button))return;
     const run={destination,original,abort:new AbortController(),switching:true};guidance=run;
     guide.hidden=false;guideKey='opening';guideValues={};guideLabel();
     if(button!==original)button.click();run.switching=false;
+    // The light tab may still be waiting for its lazy assets after the click.
+    const timeout=reviewScene?25000:undefined;
     try {
-      if(!await until(()=>tabActive(button),run)){if(guidance===run)stopGuidance();return;}
+      if(!await until(()=>tabActive(button),run,timeout)){
+        if(guidance===run){
+          if(!reviewScene)stopGuidance();
+          else {guideKey='lightBlocked';guideLabel();}
+        }
+        return;
+      }
       // Only say the tab was opened when it actually changed.
       if(button!==original){guideKey='opened';guideValues={name:button.textContent.trim()};guideLabel();}
       if(destination.doc==='stage'){
@@ -481,15 +586,31 @@
         else if(guidance===run&&button===original)stopGuidance(); // nothing to show and no tab to return from
         return;
       }
-      const frame=document.getElementById('gamma-light-frame');
-      if(!await until(()=>{try{const status=frame?.contentWindow?.GAMMA_LIGHT_EDITOR?.status();return status?.active&&!status.busy&&!!frame.contentDocument?.getElementById('list');}catch{return false;}},run))return;
+      let frame;
+      if(!await until(()=>{
+        try {
+          frame=document.getElementById('gamma-light-frame');
+          const win=frame?.contentWindow,status=win?.GAMMA_LIGHT_EDITOR?.status();
+          return status?.active&&!status.busy&&!!frame.contentDocument?.getElementById('list')
+            &&(!reviewScene||(!frame.hidden&&!!win.GAMMA_LIGHT_ASSIST&&win.__RIG?.hooks.scene()?.id===reviewScene));
+        }catch{return false;}
+      },run,timeout)){
+        if(reviewScene&&guidance===run){guideKey='lightBlocked';guideLabel();}
+        return;
+      }
       // Simple lighting hides the detail list/inspector with CSS. Use the existing
       // display switch before locating them; never stage a user's pending preview.
       const simple=frame.contentWindow?.GAMMA_SIMPLE_LIGHT_UI;
       if(simple?.active()&&!destination.keepSimple){
         const status=simple.status?.();
-        if(!status||status.busy||status.preview)return;
+        if(!status||status.busy||status.preview){
+          if(reviewScene){guideKey=status?.preview?'lightUnapplied':'lightBlocked';guideLabel();}
+          return;
+        }
         simple.detailForAssist();
+      }
+      if(reviewScene&&!destination.keepSimple&&simple?.active()){
+        guideKey='lightUnapplied';guideLabel();return;
       }
       const doc=frame.contentDocument;
       const locate=()=>{
@@ -497,8 +618,9 @@
         lightOpen(target);return onScreen(target)?target:null;
       };
       const target=locate();
-      if(target){showRing(target,frame,run);guideKey='located';guideValues={name:t('field.'+destination.key)||target.querySelector('.ptitle')?.textContent||button.textContent.trim()};guideLabel();return;}
-      if(destination.kind!=='field')return;
+      if(target){showRing(target,frame,run);guideKey='located';guideValues={name:t('field.'+destination.key)||target.querySelector('.ptitle')?.textContent||button.textContent.trim()};guideLabel();return frame;}
+      // A folded panel can hide the highlighted control without blocking selection.
+      if(destination.kind!=='field')return frame;
       const list=doc.getElementById('list');if(!onScreen(list))return;
       showRing(list,frame,run);guideKey='needsFixture';guideValues={name:t('field.'+destination.key)};guideLabel();
       // Observe existing UI changes; never select a fixture or edit a cue ourselves.
@@ -510,7 +632,7 @@
       });
       run.observer.observe(doc.getElementById('insp'),{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','class','data-assist-field']});
       run.watchTimer=setTimeout(()=>{run.observer?.disconnect();},20000);
-    }catch{if(guidance===run){guideKey='opened';guideValues={name:button.textContent.trim()};guideLabel();}}
+    }catch{if(guidance===run){guideKey=reviewScene?'lightBlocked':'opened';guideValues={name:button.textContent.trim()};guideLabel();}}
   }
   function paint() {
     panel.dataset.assistState = state;
@@ -550,40 +672,56 @@
   new MutationObserver(schedule).observe(panel,{attributes:true,attributeFilter:['hidden','class']});
   document.addEventListener('visibilitychange',schedule);
   reduced.addEventListener('change',() => {paint(); schedule();});
+  function setAssistLabel(node, text) {
+    // The appearance pass may have wrapped this text for button layout.
+    const label = node.querySelector(':scope > .gamma-control-text') || node;
+    if (label.textContent === text) return;
+    const child = label.firstChild;
+    if (child?.nodeType === 3 && child === label.lastChild) child.nodeValue = text;
+    else label.textContent = text;
+  }
   function relabel() {
     guideLabel();
     quick?.refresh(busy,ended); docs?.refresh(busy,ended);
     archive?.refresh(busy);
     batch?.refresh(busy,ended);
+    for (const node of panel.querySelectorAll('[data-assist-text]')) setAssistLabel(node,t(node.dataset.assistText));
     refreshEditAvailability();
-    for (const node of panel.querySelectorAll('[data-assist-text]')) node.textContent = t(node.dataset.assistText);
     panel.dataset.title = t('title');
     const title = panel.querySelector('.stage-panel-title'); if (title) title.textContent = t('title');
+    const help = $('helpToggle'); if (help) help.setAttribute('aria-label',t('guide.title'));
     $('input').placeholder = t('placeholder'); $('input').setAttribute('aria-label',t('input'));
     $('remaining').textContent = remaining === null ? (trial ? t('trialAllowance') : '') : t('remaining',{n:remaining});
-    trialPaid.hidden = !trial || remaining !== 0;
+    trialPaid.hidden = !trial || remaining !== 0 || statusKey === 'trialGlobalDaily';
     trialPaid.textContent = trialPaid.hidden ? '' : t('trialPaid');
     $('status').textContent = statusKey ? t(statusKey,{n:seconds}) : '';
     for (const ref of panel.querySelectorAll('[data-ref-kind]')) {
       if (ref.dataset.refKind !== 'manual') ref.textContent = t(ref.dataset.refKind === 'scene' ? 'refScene' : ref.dataset.refKind === 'work' ? 'refWork' : 'refShosai',{label:ref.dataset.refLabel,source:ref.dataset.refSource});
     }
-    for (const name of panel.querySelectorAll('[data-assist-name]')) name.textContent = t(name.dataset.assistName);
+    for (const name of panel.querySelectorAll('[data-assist-name]')) {
+      const source = name.dataset.assistSource;
+      name.textContent = t(name.dataset.assistName) + (source ? ' · ' + t('questionScene',{title:source}) : '');
+    }
   }
   let japaneseCopy;
   async function ensureCopy() {
     if (lang() === 'ja' && !root.SHOSAI_I18N_PACKS?.ja?.text?.['assist.title']) {
       japaneseCopy ||= new Promise((resolve,reject) => {
-        const script=document.createElement('script');script.src='stage-i18n.ja.js?v=20261115-v0420';
+        const script=document.createElement('script');script.src='stage-i18n.ja.js?v=20261128-int43';
         script.onload=resolve;script.onerror=reject;document.head.append(script);
       });
       await japaneseCopy;
     }
     relabel();
   }
-  new MutationObserver(() => {ensureCopy().catch(()=>{});}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-  function addMessage(role, text, refs = []) {
+  new MutationObserver(() => {closeCheck(true);ensureCopy().catch(()=>{});}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  function addMessage(role, text, refs = [], source = '') {
     const row = document.createElement('div'); row.className = 'assist-message assist-'+role;
     const name = document.createElement('div'); name.className='assist-name'; name.dataset.assistName = role === 'user' ? 'you' : 'name'; name.textContent=t(name.dataset.assistName);
+    if (source) {
+      name.dataset.assistSource = source;
+      name.textContent += ' · ' + t('questionScene',{title:source});
+    }
     const content = document.createElement('div'); content.textContent=text;
     row.append(name,content);
     if (role === 'assistant' && Array.isArray(refs)) {
@@ -614,17 +752,34 @@
     if (!scene) throw new Error('scene unavailable');
     return {sceneTitle:[...String(scene.title || '')].slice(0,400).join(''),castCount:(scene.pieces || []).filter(p => p.type === 'performer').length};
   }
-  const currentOps=trial ? null : root.GAMMA_ASSIST_OPS?.attach({panel,t,send,isBusy:()=>busy||ended,buildEditSnapshot,resolveEditOps,sceneContext,addMessage});
+  const currentOps=trial ? null : root.GAMMA_ASSIST_OPS?.attach({panel,t,send,isBusy:()=>busy||ended,buildEditSnapshot,resolveEditOps,facingWord,addMessage});
   organizeModes();
   function editContext() {try{return root.GAMMA_STAGE_EDIT?.context();}catch{return null;}}
+  function alternativesContext() {try{return root.STAGE_SCENE_ALTERNATIVES_HOST?.context();}catch{return null;}}
+  function refreshPlanTargets(context) {
+    if(pendingCheck && JSON.stringify(planTarget(context,'check'))!==JSON.stringify(pendingCheck.plan)){
+      closeCheck();
+      setCheckStatus('targetChanged');
+    }
+    const node=$('draftTarget'),target=targets.draft=planTarget(context,'draft');
+    node.hidden=!target?.title||trial;
+    const plan=target&&(root.STAGE_SCENE_ALTERNATIVES_UI?.displayLabel(target.label)||target.label);
+    const label=node.hidden?'':t('draftTarget',{scene:target.title,plan});
+    if(node.textContent!==label)node.textContent=label;
+  }
   function refreshEditAvailability() {
-    refreshLightAvailability(); currentOps?.refresh();
-    if(trial){$('draft').hidden=true;$('draft').disabled=true;$('draftReason').hidden=true;return;}
+    const context=alternativesContext();refreshPlanTargets(context);
+    refreshLightAvailability(context); currentOps?.refresh();
+    if(trial){$('draft').hidden=true;$('draft').disabled=true;$('draftReason').hidden=true;}
+    refreshModeChoices();
+    if(trial)return;
     if(busy||ended){$('draft').disabled=true;return;}
     const c=editContext(),reasons=c?.reasons||['unavailable'];editAllowed=!!c?.editable;
     $('draft').disabled=busy||ended||!c?.editable||!$('input').value.trim();
-    const reason=c?.editable?'draftInput':reasons.includes('shared')?'draftShared':reasons.includes('lite')?'draftLite':reasons.includes('storage')?'draftStorage':'draftBlocked';
-    $('draftReason').textContent=reason?t(reason):'';
+    const reason=editAllowed ? (targets.draft?'draftInput':'sceneUnavailable')
+      : reasons.includes('shared')?'draftShared':reasons.includes('lite')?'draftLite':reasons.includes('storage')?'draftStorage'
+      : targets.draft?'draftBlocked':'sceneUnavailable';
+    $('draftReason').textContent=t(reason);
     $('draft').title=$('draftReason').textContent;
   }
   const lightFrame=()=>document.getElementById('gamma-light-frame');
@@ -632,27 +787,81 @@
   const lightOwner=()=>{const s=lightFrame()?.contentWindow?.GAMMA_LIGHT_EDITOR?.status();return s?JSON.stringify([s.showId,s.documentSessionId,s.pageGeneration,s.deliveryGeneration,s.contextGeneration,s.baseBasis,s.alternativeVector]):'';};
   function lightReasons(){try{return root.GAMMA_LIGHT_HOST?.assistReasons?.()||['unavailable'];}catch{return ['unavailable'];}}
   function lightReasonKey(reasons){const map={'detail-required':'light2.detailOnly','fixed-color':'light2.fixedColor','audience-required':'light2.audienceRequired',shared:'lightShared',lite:'lightLite',unapplied:'lightUnapplied','common-rig-required':'lightCommon','proscenium-required':'lightTheatre',stale:'lightStale','changed-elsewhere':'lightStale','read-only':'lightReadOnly','contract-read-only':'lightReadOnly',playing:'lightPlaying',preview:'lightPlaying',rehearsal:'lightRehearsal',field:'lightField'};return reasons.map(r=>map[r]).find(Boolean)||'lightBlocked';}
-  function refreshLightAvailability(){
-    if(trial){for(const node of [$('lighting'),$('lightReason'),light2Button,light2Reason,light2ScopeLabel])node.hidden=true;$('lighting').disabled=true;light2Button.disabled=true;return;}
+  function refreshLightAvailability(context=alternativesContext()){
+    const scope=light2Scope.value,node=$('light2Target');
+    if(trial){for(const el of [$('lighting'),$('lightReason'),light2Button,light2Reason,light2ScopeLabel,node])el.hidden=true;$('lighting').disabled=true;light2Button.disabled=true;return;}
     const reasons=lightReasons();
     try {if(lightAPI()){const s=lightFrame().contentWindow.GAMMA_LIGHT_EDITOR.status();if(s.active)reasons.push(...lightAPI().context().reasons);else if(s.dirty||s.hasUnappliedDrafts)reasons.push('unapplied');}}catch{reasons.push('unavailable');}
     $('lighting').disabled=busy||ended||reasons.length>0||!$('input').value.trim();
     const reviewReasons=[...reasons,...(root.GAMMA_STAGE_EDIT?.currentContext?.().reasons||['unavailable'])];
     light2Button.disabled=busy||ended||reviewReasons.length>0||!$('input').value.trim();
     light2Button.hidden=reviewReasons.some(r=>['shared','read-only','contract-read-only','lite','trial','native'].includes(r));light2Reason.hidden=light2Button.hidden;light2ScopeLabel.hidden=light2Button.hidden;light2Scope.disabled=busy||ended;
-    light2Button.title=reviewReasons.length?t(lightReasonKey(reviewReasons)):t('light2.notice');
+    light2Target=context?.sceneId?{scope,sceneId:context.sceneId,scene:clip(context.title,80)}:null;
+    node.hidden=light2Button.hidden||!light2Target;
+    const label=node.hidden?'':scope==='single'?t('lightScope.singleMissing'):t('lightScope.sendRange',{range:t(scope==='show'?'lightScope.showRange':'lightScope.sceneRange',light2Target)});
+    if(node.textContent!==label)node.textContent=label;
+    // A focusout refresh can run between pointerdown and click. Keep the
+    // label node gamma-appearance wrapped under the pointer attached.
+    const buttonLabel=t(scope==='single'?'lightScope.chooseSingle':'light2.button');
+    if(light2Label.data!==buttonLabel)light2Label.data=buttonLabel;
+    const notice=t(scope==='single'?'lightScope.singleNotice':'light2.notice');
+    if(light2Reason.textContent!==notice)light2Reason.textContent=notice;
+    light2Button.title=reviewReasons.length?t(lightReasonKey(reviewReasons)):light2Reason.textContent;
     $('lightReason').textContent=t(reasons.length?lightReasonKey(reasons):'lightInput');$('lighting').title=$('lightReason').textContent;
+    singlePicker?.refresh(reviewReasons);
   }
-  async function prepareLighting(review=false){
+  async function prepareLighting(review=false, target=null, single=null){
     if(lightReasons().length)throw Error('blocked');
     // K3 owns the tab switch, bounded readiness wait, cancellation and return.
     // LIGHT2 v2 (N3): a review proposal becomes a per-position draft inside Easy lighting, so when Easy lighting is
     // active the guidance stays there and points at its own Apply; the detail switch is only for legacy proposals.
     const simpleActive=!!lightFrame()?.contentWindow?.GAMMA_SIMPLE_LIGHT_UI?.active?.();
-    await startGuidance(review&&simpleActive?{doc:'light-design',tab:'light-design',kind:'id',key:'apply',selector:'#simple-adopt',keepSimple:true}:{doc:'light-design',tab:'light-design',kind:'id',key:'apply',selector:'#apply'});
+    if(!single){
+      const destination=review&&simpleActive?{doc:'light-design',tab:'light-design',kind:'id',key:'apply',selector:'#simple-adopt',keepSimple:true}:{doc:'light-design',tab:'light-design',kind:'id',key:'apply',selector:'#apply'};
+      const frame=await startGuidance(destination,{reviewScene:review?target?.sceneId:undefined});
+      if(review&&!frame)throw Error(guidance?.destination===destination&&guideKey==='lightUnapplied'?'lightUnapplied':'preparing');
+    }
     const api=lightAPI();if(!api||!tabActive(tabOf('light-design')))throw Error('preparing');
-    const c=review?api.reviewContext(light2Scope.value):api.context();if(!c.ready)throw Error(lightReasonKey(c.reasons));
+    const c=review?api.reviewContext(target?.scope):api.context();if(!c.ready)throw Error(lightReasonKey(c.reasons));
+    if(review&&(!target||!single&&c.sceneId!==target.sceneId||single&&JSON.stringify(c.single)!==JSON.stringify(single)))throw Error('lightStale');
     return buildLightingSnapshot(c,lightOwner());
+  }
+  async function openSingleLighting(){
+    const reviewScene=light2Target?.sceneId;
+    if(!reviewScene)return;
+    const opening=startGuidance({doc:'light-design',tab:'light-design',kind:'id',key:'list',selector:'#list'},{reviewScene});
+    const run=guidance;
+    const frame=await opening,api=lightAPI();
+    if(!frame||guidance!==run||lightFrame()!==frame||!api||!tabActive(tabOf('light-design')))return;
+    const card=document.createElement('section');card.className='assist-confirm';card.dataset.assist='singleLightPicker';
+    const target=document.createElement('p'),sendButton=document.createElement('button');
+    target.id='assist-single-light-target';target.setAttribute('role','status');
+    sendButton.className='assist-back';sendButton.type='button';sendButton.dataset.assist='singleLightSend';
+    sendButton.setAttribute('aria-describedby',target.id);
+    const sendLabel=document.createTextNode(t('send'));sendButton.append(sendLabel);
+    card.append(target,sendButton);guideChanges.replaceChildren(card);guide.classList.add('has-lighting');
+    guideKey='lightScope.singleNotice';guideLabel();
+    let shown=null;
+    function refresh(reasons){
+      const selected=lightAPI()===api?api.singleTarget():null;
+      shown=selected?.sceneId===reviewScene?selected:null;
+      const label=reasons.length?t(lightReasonKey(reasons)):shown?t('lightScope.singleTarget',shown):t('lightScope.singleMissing');
+      if(target.textContent!==label)target.textContent=label;
+      const sendText=t('send');
+      if(sendLabel.data!==sendText)sendLabel.data=sendText;
+      sendButton.disabled=busy||ended||!shown||reasons.length>0||!$('input').value.trim();
+    }
+    singlePicker={refresh};
+    const list=frame.contentDocument.getElementById('list');
+    if(list){
+      const selectionObserver=new MutationObserver(refreshSoon);
+      selectionObserver.observe(list,{childList:true});
+      run.abort.signal.addEventListener('abort',()=>selectionObserver.disconnect(),{once:true});
+    }
+    for(const name of ['gamma-light-edit','gamma-light-cue-view'])
+      frame.contentWindow.addEventListener(name,refreshSoon,{signal:run.abort.signal});
+    sendButton.onclick=()=>{if(guidance===run&&shown&&!sendButton.disabled)void send('light2',{single:shown});};
+    refreshLightAvailability();
   }
   function lightChangeText(change,result,draft){
     if(result.kind==='simple'){
@@ -747,52 +956,144 @@
       finally{busy=false;relabel();}
     });
   }
-  $('input').addEventListener('input',() => {if (!busy && !ended) restingState(); $('send').disabled=busy || ended || !$('input').value.trim();$('draft').disabled=busy||ended||!editAllowed||!$('input').value.trim();if(editAllowed)$('draftReason').textContent=t('draftInput');refreshLightAvailability();});
-  $('form').addEventListener('submit',event => {event.preventDefault();showModeNotice('normal');send('normal');});
-  $('check').addEventListener('click',()=>send('check'));
+  function checkSnapshot(plan=planTarget(alternativesContext(),'check')) {
+    if(!plan) throw Error('sceneUnavailable');
+    const b=root.SHOSAI_STAGE_SESSION_BRIDGE;
+    const text=$('input').value.trim();
+    const scene=buildSceneSnapshot(b.exportDocumentString(),b.getActiveSceneId(),'both',plan);
+    return {plan,payload:{lang:lang(),persona:'a',messages:requestHistory(history,text),scene}};
+  }
+  function setCheckStatus(key) {
+    statusKey=key;
+    $('status').classList.toggle('is-error',!!key);
+    $('status').textContent=t(key);
+  }
+  function closeCheck(restoreFocus=false) {
+    if(!pendingCheck)return;
+    pendingCheck=null;
+    $('checkConfirmation').hidden=true;
+    $('checkSummary').replaceChildren();
+    if(restoreFocus)$('input').focus();
+  }
+  function showCheck() {
+    try { pendingCheck=checkSnapshot(); }
+    catch { setCheckStatus('sceneUnavailable'); return; }
+    const {plan,payload}=pendingCheck;
+    const label=root.STAGE_SCENE_ALTERNATIVES_UI?.displayLabel(plan.label)||plan.label;
+    const scene=payload.scene;
+    const rows=[
+      ...[['prev',scene.prev],['current',scene],['next',scene.next]].filter(([,part])=>part).map(([role,part])=>
+        t('checkReview.'+role,{scene:part.title,plan:label})+' '+t(part.truncated?'checkReview.counts':'checkReview.pieces',{n:part.pieces.length})),
+      t('checkReview.messages',{n:payload.messages.length-1}),
+    ];
+    $('checkSummary').replaceChildren(...rows.map(text=>{
+      const row=document.createElement('li');row.textContent=text;return row;
+    }));
+    $('checkConfirmation').hidden=false;
+    $('confirmCheck').focus();
+  }
+  function submitQuestion() {
+    if(busy||ended||composing||!$('input').value.trim())return;
+    const intent=chatIntent($('input').value,lang());
+    if(intent==='normal')return send('normal');
+    if(pair?.blockOtherSend())return;
+    setCheckStatus('');
+    if(intent==='clarify'){closeCheck();setCheckStatus('checkReview.clarify');return;}
+    if(!pendingCheck)showCheck();
+    else $('confirmCheck').focus();
+  }
+  $('input').addEventListener('compositionstart',()=>{composing=true;});
+  $('input').addEventListener('compositionend',()=>{composing=false;});
+  $('input').addEventListener('input',()=>{
+    closeCheck();
+    if(statusKey==='checkReview.clarify'||statusKey==='targetChanged')setCheckStatus('');
+  });
+  $('checkConfirmation').addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.stopPropagation();closeCheck(true);}
+  });
+  $('cancelCheck').addEventListener('click',()=>closeCheck(true));
+  $('confirmCheck').addEventListener('click',()=>send('check'));
+  root.addEventListener('gamma-license-change',()=>closeCheck());
+  root.addEventListener('gamma-workspace-change',()=>closeCheck());
+  $('input').addEventListener('input',() => {if (!busy && !ended) restingState(); $('send').disabled=busy || ended || !$('input').value.trim();$('draft').disabled=busy||ended||!editAllowed||!$('input').value.trim();refreshLightAvailability();});
+  $('form').addEventListener('submit',event => {event.preventDefault();showBatchNotice(false);submitQuestion();});
   $('draft').addEventListener('click',()=>send('draft'));
   $('lighting').addEventListener('click',()=>send('lighting'));
-  light2Button.addEventListener('click',()=>send('light2'));
-  async function send(mode) {
+  light2Scope.addEventListener('change',()=>refreshLightAvailability());
+  light2Button.addEventListener('click',()=>{
+    if (light2Scope.value !== 'single') return send('light2');
+    if (!pair?.blockOtherSend()) openSingleLighting();
+  });
+  async function send(mode,{single}={}) {
+    if (pair?.blockOtherSend()) return;
     const checkScene=mode==='check',editing=mode==='draft',lighting=mode==='lighting'||mode==='light2',reviewLight=mode==='light2',operating=mode==='ops';
     const extension=docs?.isMode(mode)?docs:quick;
     const quickMode=extension?.isMode(mode),docsMode=docs?.isMode(mode), batchMode=mode==='batchCheck';
-    const text = batchMode ? t('batch.prompt') : quickMode ? extension.text(mode,$('input').value) : checkScene ? sceneCheckText(t('checkPrompt'),$('input').value) : $('input').value.trim();
+    const inputBeforeSend = $('input').value;
+    const text = batchMode ? t('batch.prompt') : quickMode ? extension.text(mode,inputBeforeSend) : checkScene ? pendingCheck?.payload.messages.at(-1).text : inputBeforeSend.trim();
     if (busy || ended || !text || [...text].length > 400) return;
     // Mac: every relayed request (and its quota) starts from a user's press, never a script.
     if (nativeBridge && typeof navigator!=='undefined' && navigator.userActivation && !navigator.userActivation.isActive) return;
     if (trial && (editing || lighting || operating)) return;
     if(operating&&!currentOps?.allowed()){currentOps?.refresh();return;}
+    const targetMode=editing?'draft':null;
+    const plan=targetMode?targets[targetMode]:null, lightTarget=reviewLight?light2Target:null;
+    if(targetMode){
+      const currentPlan=planTarget(alternativesContext(),targetMode);
+      if(!plan||!currentPlan||JSON.stringify(plan)!==JSON.stringify(currentPlan)){
+        statusKey=plan&&currentPlan?'targetChanged':'sceneUnavailable';
+        $('status').classList.add('is-error');
+        relabel();
+        return;
+      }
+    }
+    const confirmed=checkScene?pendingCheck:null;
+    if(confirmed){
+      let current;
+      try {current=checkSnapshot();}catch {}
+      if(JSON.stringify(confirmed)!==JSON.stringify(current)){
+        closeCheck(true);setCheckStatus('targetChanged');return;
+      }
+    }
+    closeCheck();
     if(editing&&!editContext()?.editable){refreshEditAvailability();return;}
-    stopGuidance();cancelDraft();
-    busy=true; clearTimeout(talkTimer); $('input').disabled=true; $('send').disabled=true; $('context').disabled=true; $('check').disabled=true; $('draft').disabled=true; $('lighting').disabled=true;if($('light2'))$('light2').disabled=true;
+    if(!single)stopGuidance();
+    cancelDraft();
+    busy=true; clearTimeout(talkTimer); $('input').disabled=true; $('send').disabled=true; $('context').disabled=true; $('draft').disabled=true; $('lighting').disabled=true;if($('light2'))$('light2').disabled=true;
     statusKey='thinking'; seconds=0; $('status').classList.remove('is-error'); relabel(); setState('thinking');
     const count = setInterval(() => {seconds++; relabel();},1000);
     const archiveTicket=archive?.ticket();
-    const controller = new AbortController(), timeout = setTimeout(() => controller.abort(),25000);
+    const controller = new AbortController();
+    let timeout = reviewLight ? null : setTimeout(() => controller.abort(),25000);
     try {
-      const messages=(batchMode||docsMode)?[{role:'user',text}]:requestHistory(history,text);
-      const payload={lang:lang(),persona:'a',messages};
+      const messages=confirmed?.payload.messages ?? ((batchMode||docsMode||single)?[{role:'user',text}]:requestHistory(history,text));
+      const payload=confirmed?.payload ?? {lang:lang(),persona:'a',messages};
       let draft,lightDraft;
       if(operating){draft=currentOps.prepare();payload.scene=draft.scene;payload.opsRequest=draft.opsRequest;}
-      if(lighting){try{lightDraft=await prepareLighting(reviewLight);payload.lighting=lightDraft.lighting;}catch(e){statusKey=['lightUnapplied','lightBlocked'].includes(e.message)?e.message:'lightBlocked';throw e;}}
+      if(lighting){try{lightDraft=await prepareLighting(reviewLight,lightTarget,single);payload.lighting=lightDraft.lighting;}catch(e){statusKey=['lightUnapplied','lightStale','lightScope.singleMissing'].includes(e.message)?e.message:'lightBlocked';throw e;}}
       if(editing){
-        try{draft=buildEditSnapshot(editContext(),sceneContext().sceneTitle);payload.scene=draft.scene;payload.edit=draft.edit;}
-        catch{statusKey='draftBlocked';throw Error('blocked');}
-      }
-      if (checkScene) {
-        const b=root.SHOSAI_STAGE_SESSION_BRIDGE;
-        try {payload.scene=buildSceneSnapshot(b.exportDocumentString(),b.getActiveSceneId());}
-        catch {statusKey='sceneUnavailable';throw new Error('scene unavailable');}
+        try{draft=buildEditSnapshot(editContext(),undefined,plan);payload.scene=draft.scene;payload.edit=draft.edit;}
+        catch(e){statusKey=e.message==='targetChanged'?'targetChanged':'draftBlocked';throw e;}
       }
       if(batchMode){const prepared=await batch?.prepare();if(!prepared){statusKey='';restingState();return;}Object.assign(payload,prepared);}
       if(quickMode)Object.assign(payload,await extension.prepare(mode));
-      if (!batchMode && !quickMode && !reviewLight && $('context').checked) payload.context=sceneContext();
+      if (!batchMode && !quickMode && !reviewLight && !payload.scene && $('context').checked) payload.context=sceneContext();
+      // The label follows the sent snapshot, not the scene open when the reply arrives.
+      // Normal chat without scene context uses the current title locally only.
+      const sourceScene=docsMode||batchMode?'':questionScene(payload,
+        quickMode?undefined:root.SHOSAI_STAGE_SESSION_BRIDGE,lightDraft?.context.sceneId);
       const documentAtSend=nativeBridge?editContext()?.expected?.projectId:undefined;
+      if(reviewLight&&(!tabActive(tabOf('light-design'))||lightOwner()!==lightDraft.owner||!lightAPI()?.reviewMatches(lightDraft.context))){
+        statusKey='lightStale';throw Error(statusKey);
+      }
       const transport=assistTransport();
+      if(reviewLight)timeout=setTimeout(() => controller.abort(),25000);
       const response=nativeBridge?await nativeChat(nativeBridge,payload,controller.signal)
         :await fetch(transport.url,{method:'POST',credentials:transport.credentials,cache:'no-store',signal:controller.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-      const data=nativeBridge?response.data:await response.json();
+      const data=nativeBridge?response.data:await response.json().catch(error=>{
+        if(response.ok)throw error;
+        return null;
+      });
       if (response.native) {
         statusKey=nativeStatusKey(response.native);
         // Signed out or another account: the mounted history and edit gate belong to the old identity.
@@ -802,65 +1103,105 @@
       // A reply for a show that is no longer open is dropped with its cards (Mac document switch).
       if (nativeBridge&&editContext()?.expected?.projectId!==documentAtSend) {statusKey='';throw new Error('stale');}
       if (!response.ok) {
-        const keys={'trial-user-daily':'trialDaily','trial-global-daily':'trialGlobalDaily','ended':'ended','user-daily':'daily','global-daily':'daily','quota-month':'monthly','upstream-busy':'busy','authentication':nativeBridge?'authExpired':'auth','plan-required':'auth'};
-        if(trial && Number.isInteger(data.remaining))remaining=data.remaining;
-        if(trial && data.reason==='trial-user-daily')remaining=0;
-        statusKey=keys[data.reason] || 'unavailable';
-        ended=[404,429,503].includes(response.status); if (ended) setState('off');
+        const reason=data?.reason;
+        const keys={'trial-user-daily':'trialDaily','trial-global-daily':'trialGlobalDaily','ended':'ended','suspended':'suspended','user-daily':'daily','global-daily':'globalDaily','quota-month':'monthly','credit-exhausted':'pair.creditExhausted','spend-limit':'pair.spendLimit','authentication':nativeBridge?'authExpired':'auth','plan-required':'auth'};
+        const knownStatus=Object.hasOwn(keys,reason)?keys[reason]:'';
+        const overloaded=!knownStatus&&[429,503].includes(response.status);
+        if(Number.isInteger(data?.remaining))remaining=data.remaining;
+        if(['trial-user-daily','trial-global-daily','user-daily'].includes(reason))remaining=0;
+        if(reason==='global-daily')remaining=null;
+        statusKey=knownStatus||(overloaded?'busyKeepInput':response.status===404?(reason?'unavailable':'notConnectedKeepInput'):'sendFailedKeepInput');
+        ended=!overloaded&&[404,429,503].includes(response.status); if (ended) setState('off');
         throw new Error('response');
       }
-      if (typeof data.text !== 'string' || !Number.isInteger(data.remaining)) throw new Error('payload');
+      if (typeof data?.text !== 'string' || !Number.isInteger(data.remaining)) throw new Error('payload');
       const reply=docsMode?{text:data.text}:splitGuidance(data.text,data.refs);
+      if (operating && !data.ops?.length && data.rejected?.length) {
+        reply.text = opsRejectionText(data, payload.opsRequest, t) || reply.text
+          || t('draftRejected', {n:data.rejected.length});
+      }
       if(!reply.text&&!(editing&&Array.isArray(data.ops)))throw new Error('payload');
       if(editing&&!reply.text)reply.text=t('draftReady');
-      if(lighting&&data.ops?.length){const result=reviewLight?showLight2(data.ops,lightDraft):showLighting(data.ops,lightDraft);if(!result.ok)reply.text=t('lightFailed')+' '+t(lightReasonKey(result.reasons||[]));}
-      else if(lighting&&data.rejected?.length)reply.text=t('draftRejected',{n:data.rejected.length});
+      if(lighting&&data.ops?.length){
+        const result=reviewLight?showLight2(data.ops,lightDraft):showLighting(data.ops,lightDraft);
+        if(!result.ok)reply.text=t('lightFailed')+' '+t(lightReasonKey(result.reasons||[]));
+        else if(reviewLight)singlePicker=null;
+      } else if(lighting&&data.rejected?.length)reply.text=data.rejected.some(item=>item.reason==='missing-lighting-q')?t('lightScope.scopeMissing'):t('draftRejected',{n:data.rejected.length});
+      if(reviewLight&&guidance&&!guideChanges.querySelector('[data-assist=light2Review]')){
+        guideKey='lightScope.response';guideValues={text:reply.text};guideLabel();
+      }
       if(batchMode)batch.after(reply.text);
       else {
       if(!docsMode)history=[...messages,{role:'assistant',text:reply.text}].slice(-12);
-      addMessage('user',text); addMessage('assistant',reply.text,data.refs);
+      addMessage('user',text,[],sourceScene); addMessage('assistant',reply.text,data.refs);
       archive?.record(archiveTicket,text,reply.text);
-      if(quickMode)extension.after(mode,reply.text);
+      if(docsMode)extension.after(mode,reply.text);
       if(lighting){const changes=panel.querySelector('[data-assist=lightChanges]');if(changes)$('log').append(changes);}
       if(operating&&data.ops?.length)currentOps.show(data.ops,draft,data.rejected);
       if(!trial&&!quickMode&&!operating&&!editing&&!lighting&&reply.destination)startGuidance(reply.destination);
       if(editing&&data.ops?.length)showDraft(data.ops,draft,data.rejected);
       else if(editing&&data.rejected?.length)addMessage('assistant',t('draftRejected',{n:data.rejected.length}));
       }
-      remaining=data.remaining; if(!batchMode)$('input').value=''; statusKey=trial&&remaining===0?'trialDaily':''; if(trial&&remaining===0)ended=true; setState('talking');
+      remaining=data.remaining; if(!batchMode&&(!reviewLight||guideChanges.querySelector('[data-assist=light2Review]')))$('input').value=''; statusKey=trial&&remaining===0?'trialDaily':''; if(trial&&remaining===0)ended=true; setState('talking');
       talkTimer=setTimeout(restingState,3000);
     } catch {
+      if(!batchMode)$('input').value=inputBeforeSend;
       if(batchMode)batch?.failure();
-      if (statusKey === 'thinking') statusKey='unavailable';
+      if (statusKey === 'thinking') statusKey='sendFailedKeepInput';
       $('status').classList.add('is-error'); if (!ended) restingState();
+      if(reviewLight&&guidance){guideKey=statusKey;guideValues={};guideLabel();}
     } finally {
       clearInterval(count); clearTimeout(timeout); busy=false;
-      $('input').disabled=ended; $('context').disabled=ended; $('check').disabled=ended; $('send').disabled=ended || !$('input').value.trim(); relabel();
+      $('input').disabled=ended; $('context').disabled=ended; $('send').disabled=ended || !$('input').value.trim(); relabel();
     }
   }
   // v1 uses independent placement and collapse controls by owner decision.
   // It is intentionally outside the core panel ordering and visibility registry.
   if (!panel.querySelector('.stage-panel-head')) {
-    const head=document.createElement('button'); head.type='button'; head.className='stage-panel-head';
-    const title=document.createElement('span');title.className='stage-panel-title';head.append(title);
-    panel.prepend(head);
+    const {button:head}=root.GAMMA_PANELS.head(document,{title:panel.dataset.title,onToggle:toggle});
+    const body=find('#assist-panel-body'), help=find('#assist-panel-help');
+    const header=document.createElement('div');header.className='assist-head';
+    const helpToggle=document.createElement('button');helpToggle.type='button';helpToggle.className='stage-panel-help';
+    helpToggle.dataset.assist='helpToggle';helpToggle.textContent='?';
+    head.setAttribute('aria-controls',body.id);
+    helpToggle.setAttribute('aria-controls',help.id);
+    header.append(head,helpToggle);panel.prepend(header);
+    function showHelp(open) {
+      help.hidden=!open;
+      if (!open) for (const section of help.querySelectorAll('details[open]')) section.open=false;
+      helpToggle.setAttribute('aria-expanded',String(open));
+      helpToggle.setAttribute('aria-pressed',String(open));
+    }
+    showHelp(false);
+    helpToggle.addEventListener('click',()=>{
+      if (body.hidden) setCollapsed(false);
+      showHelp(help.hidden);
+    });
     function collapse(collapsed) {
       panel.classList.toggle('is-collapsed',collapsed);
       head.setAttribute('aria-expanded',String(!collapsed));
-      panel.querySelector('.stage-panel-body').hidden=collapsed;
+      body.hidden=collapsed;
+      if (collapsed) {
+        showHelp(false);
+        closeCheck();
+        $('otherModes').open=false;
+      }
       schedule();
     }
     let collapsed=true;
     try { collapsed=root.localStorage.getItem(COLLAPSED_KEY) !== 'false'; } catch {}
     collapse(collapsed);
-    head.addEventListener('click',() => {
-      const next=!panel.classList.contains('is-collapsed');
+    function setCollapsed(next) {
       collapse(next);
+      try { root.localStorage.setItem(COLLAPSED_KEY,String(next)); } catch {}
+    }
+    function toggle() {
+      const next=!panel.classList.contains('is-collapsed');
+      setCollapsed(next);
       // The panel sits at the end of its column; bring the opened body into view so the
       // input and send are visible without scrolling past a tall list of modes.
       if (!next) $('form').scrollIntoView({block:'start',inline:'nearest'});
-      try { root.localStorage.setItem(COLLAPSED_KEY,String(next)); } catch {}
-    });
+    }
   }
   function placePanel() {
     // A late layout callback must never reattach a panel rejected by identity.
@@ -884,8 +1225,17 @@
   waitingForGrid.observe(document.body,{childList:true,subtree:true});
   attachPlacement();
   Promise.all([import('./gamma-assist-check.js'),import('./gamma-assist-check-core.js')]).then(([m,core])=>{batch=m.mount({panel,t,send,bridge:()=>root.SHOSAI_STAGE_SESSION_BRIDGE,...core});organizeModes();relabel();}).catch(()=>{});
-  import('./gamma-assist-docs.js').then(m=>{docs=m.mount({panel,t,send,bridge:()=>root.SHOSAI_STAGE_SESSION_BRIDGE});organizeModes();connectModeSummaries();relabel();}).catch(()=>{});
-  import('./gamma-assist-quick.js').then(m=>{quick=m.mount({panel,t,send,buildSceneSnapshot,bridge:()=>root.SHOSAI_STAGE_SESSION_BRIDGE});organizeModes();connectModeSummaries();relabel();}).catch(()=>{});
+  import('./gamma-assist-docs.js').then(m=>{docs=m.mount({panel,t,send,bridge:()=>root.SHOSAI_STAGE_SESSION_BRIDGE});organizeModes();relabel();}).catch(()=>{});
+  import('./gamma-assist-quick.js').then(m=>{
+    quick=m.mount({panel,t,send});
+    organizeModes();relabel();
+  }).catch(()=>{});
+  if (!trial && !isNative() && root.GAMMA_ASSIST_PAIR) import('./gamma-assist-pair-ui.js').then(m=>{
+    pair=m.mount({panel,t,lang,setAssistLabel,allowed:()=>pairAllowed&&!panelRemoved,
+      isBusy:()=>busy,isEnded:()=>ended,organizeModes,
+      reveal:()=>startGuidance(decodeDestination('stage:normal:panel:alternatives')),
+    });
+  }).catch(()=>{});
   relabel(); paint();
   (async () => {
     // Trial never probes paid identity and never mounts the optional persistent archive.
@@ -926,6 +1276,8 @@
       await ensureCopy();
       try {archive=await (await import('./gamma-assist-history.js')).mount({panel,t,identity});organizeModes();} catch { /* Optional archive cannot hide the consultation. */ }
       panel.dataset.assistAvailable='true'; panel.hidden=false;
+      pairAllowed=!nativeBridge && identity.assistPair === true
+        && ['studio','company'].includes(root.GAMMA_EDITIONS.normalizePlan(identity.plan));
       root.dispatchEvent(new CustomEvent('gamma-assist-availability'));
     } catch { removePanel(); }
     }

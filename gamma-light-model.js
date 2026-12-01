@@ -175,12 +175,13 @@
   }
   const positionLayout=Object.freeze({limits:positionLimits,validateDims:layoutDims,segment:layoutSegment,world:positionWorld,withProscenium:layoutProscenium,bind:bindPosition,unbind:unbindPosition,nearestT:nearestPositionT});
 
+  const supportedDesign = design => !!design && design.format==='shosai.light-design' && [1,2,3,4].includes(design.version);
   function validate(design, expectedSceneIds) {
-    if (!object(design) || design.format !== 'shosai.light-design' || ![1,2,3].includes(design.version)) throw Error('対応していない照明デザイン形式です。原本は変更していません');
+    if (!object(design) || design.format !== 'shosai.light-design' || ![1,2,3,4].includes(design.version)) throw Error('対応していない照明デザイン形式です。原本は変更していません');
     if (JSON.stringify(design).length > 4 * 1024 * 1024) throw Error('照明データが大きすぎます');
     /* version 2 は旧ベータ照明からのコピー変換専用。復元用の原本と記録が
        欠けた v2 を通常デザインとして受け入れない。 */
-    if (design.version === 2 || (design.version === 3 && design.migration !== undefined)) {
+    if (design.version === 2 || ([3,4].includes(design.version) && design.migration !== undefined)) {
       const migration = design.migration;
       if (!object(migration) || migration.migrator !== 'stage-light-panel-v1' || migration.version !== 1
           || !object(migration.originalDocument) || !object(migration.originalDocument.project)
@@ -198,13 +199,21 @@
     } else if (design.migration !== undefined) {
       throw Error('旧照明の移行記録と形式の版が一致しません');
     }
-    if(design.version===3){
+    if(design.version===3 || (design.version===4 && design.positionLayoutRollback!==undefined)){
       const backup=design.positionLayoutRollback;
       if(!object(backup)||backup.version!==1||!object(backup.originalDesign)||![1,2].includes(backup.originalDesign.version))throw Error('配置前の照明の控えを確認できません');
       validate(backup.originalDesign);
     }
     if (!object(design.stage) || ['W','D','H'].some(k=>!Number.isFinite(design.stage[k]) || design.stage[k]<=0 || design.stage[k]>300)) throw Error('舞台寸法を確認してください');
     if (!object(design.rig)) throw Error('仕込みがありません');
+    if(design.version===4 && (!['arena','in-the-round','dome-show'].includes(design.rig.simpleLighting?.venueType)
+        || design.rig.simpleLighting?.presetId!=='round44' || !Number.isInteger(design.rig.simpleLighting?.roundRigRevision) || design.rig.simpleLighting.roundRigRevision<1))throw Error('360度の照明形式を確認してください');
+    for(const t of design.rig.trusses||[]) {
+      if(t.axis!==undefined && !['width','depth'].includes(t.axis))throw Error('バトンの向きを確認してください');
+      if(t.axis==='depth' && (design.version!==4 || !finiteBetween(t.u,0,1)))throw Error('奥行き方向のバトンは360度の照明形式で保存してください');
+      if(design.version===4 && (!finiteBetween(t.v,0,1)||!finiteBetween(t.h,0,design.stage.H)
+        || t.span!==undefined && (!Array.isArray(t.span)||t.span.length!==2||t.span.some(v=>!finiteBetween(v,0,1)))))throw Error('バトンの位置を確認してください');
+    }
     validatePositionNames(design.rig);
     const fixtures=ids(design.rig.fixtures,'灯体'),trusses=ids(design.rig.trusses,'バトン'),scenes=ids(design.scenes,'シーン');
     if (!scenes.size || fixtures.size>1000 || trusses.size>200 || scenes.size>2000) throw Error('仕込み・シーンの件数を確認してください');
@@ -352,8 +361,15 @@
   const PASSTHROUGH_KEYS = Object.freeze(['plans', 'activePlanRef']);
   /* Generated plans share one physical setup per fixed fixture. Brightness remains
      cue-specific. Work on a copy so imported originals and rollback remain intact. */
+  function upgradeRoundRig(design) {
+    const next=clone(design);
+    if(supportedDesign(next)&&next.version===4&&next.rig?.simpleLighting?.presetId==='round44'&&next.rig.simpleLighting.roundRigRevision===1)
+      next.rig.simpleLighting.roundRigRevision=2;
+    return next;
+  }
   function normalizeFixedSetup(design) {
-    const next = clone(design);
+    const next = upgradeRoundRig(design);
+    if(!supportedDesign(design))return next; // Unknown lighting remains opaque, including fixedSetup extensions.
     const cues = (next.scenes || []).flatMap(scene => [scene.cue, ...(scene.lxq || []).map(q => q.cue)]).filter(Boolean);
     for (const fixture of next.rig?.fixtures || []) {
       if (fixture.kind !== 'fixed') continue;
@@ -390,18 +406,21 @@
       if (piece.type === 'performer' && legacyName(piece.name, names.get(piece.castId))) piece.name = names.get(piece.castId);
     }
     if (project.script == null && bundled.script?.lines?.length) {
-      const sceneIds = new Set((project.scenes || []).map(scene => scene.id));
+      const scenesById = new Map((project.scenes || []).map(scene => [scene.id, scene]));
       const cueIds = new Set((project.cues || []).filter(cue => cue.cueType === 'dialogue').map(cue => cue.id));
       const castIds = new Set((project.cast || []).map(member => member.id));
       project.script = clone(bundled.script);
       for (const line of project.script.lines) {
-        if (!sceneIds.has(line.sceneId)) line.sceneId = null;
-        if (!cueIds.has(line.cueId)) line.cueId = null;
+        const scene = scenesById.get(line.sceneId);
+        if (!scene) line.sceneId = null;
+        const alternativeHasCue = typeof line.cueId === 'string' && scene?.sceneAlternatives?.items?.some(item =>
+          item.cues.some(cue => cue?.cueType === 'dialogue' && cue.id === line.cueId));
+        if (!cueIds.has(line.cueId) && !alternativeHasCue) line.cueId = null;
         if (line.castId && !castIds.has(line.castId)) { line.speaker = names.get(line.castId) || line.speaker; line.castId = null; }
       }
     }
     const saved = project.lightingDesign, source = bundled.lightingDesign;
-    if (saved?.rig?.fixtures && saved.scenes && source?.rig?.fixtures) {
+    if (supportedDesign(saved) && saved?.rig?.fixtures && saved.scenes && source?.rig?.fixtures) {
       const sourceFixtures = new Map(source.rig.fixtures.map(fixture => [fixture.id, fixture]));
       for (const fixture of saved.rig.fixtures) {
         const setup = sourceFixtures.get(fixture.id)?.fixedSetup;
@@ -547,5 +566,5 @@
     }
     return next;
   }
-  root.GAMMA_LIGHT_MODEL=Object.freeze({fixedSetupDelta,patchFixedSetup,removeFixtureReferences,fixtureAlternativeEdits,clone,validate,empty,reconcile,stripPassthrough,restoreDraft,normalizeFixedSetup,upgradeRjSecond,rjSecondLightingFingerprint,RJ_SECOND_MACHINE_LIGHTING,adoptRjSecondStandardRig,positionNames,positionLayout});
+  root.GAMMA_LIGHT_MODEL=Object.freeze({upgradeRoundRig,supportedDesign,fixedSetupDelta,patchFixedSetup,removeFixtureReferences,fixtureAlternativeEdits,clone,validate,empty,reconcile,stripPassthrough,restoreDraft,normalizeFixedSetup,upgradeRjSecond,rjSecondLightingFingerprint,RJ_SECOND_MACHINE_LIGHTING,adoptRjSecondStandardRig,positionNames,positionLayout});
 })(typeof window==='undefined'?globalThis:window);

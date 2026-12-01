@@ -985,6 +985,7 @@
      ★高さは見ない。舞台の光は上から来るので、床で当たっていれば立っている物にも当たる。 */
   /* その点（足元）が光だまりの中なら強さ 0〜1、外なら 0。litLevelAt と litColorAt が共に使う */
   function poolLevelAt(pool, point, marginM) {
+    if(pool?.surface==='ceiling')return 0; // Upward washes do not light performers standing below.
     if (!pool || !pool.c || !pool.ea || !pool.eb) return 0;
     const level = clamp(finite(pool.level, 0), 0, 100) / 100;
     if (!(level > 0)) return 0;

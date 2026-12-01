@@ -30,10 +30,10 @@ window.ROSPages = (() => {
     }
     return copy;
   }
-  function blocks(cell, rowId) {
+  function blocks(cell, rowId, cuePreview) {
     return Array.from(cell.childNodes).filter(n => (n.nodeType === 1 || n.textContent.length) && !(n.nodeType===1&&n.hasAttribute("data-screen-only"))).map((n, i) => {
       const node = n.nodeType === 1 ? clone(n) : make("span", "", n.textContent);
-      const text = node.textContent, atomic = node.tagName === "FIGURE";
+      const text = node.textContent, atomic = node.tagName === "FIGURE" || (cuePreview && node.matches("[data-cue-link]"));
       const ends = [0];
       if (!atomic) {
         if (typeof Intl.Segmenter === "function") {
@@ -61,6 +61,7 @@ window.ROSPages = (() => {
     }));
     const rows = Array.from(table.querySelectorAll("tbody tr"));
     const pages = [];
+    const cuePreview = mount.hasAttribute("data-cue-preview");
     mount.replaceChildren(); mount.hidden = false; mount.dataset.portrait = String(portrait);
     let weights = columns.map(c => `${parseFloat(c.width)}fr`).join(" ");
     function newPage() {
@@ -98,6 +99,14 @@ window.ROSPages = (() => {
         page.content.append(label);
         let width=label.offsetWidth+2;
         label.remove();
+        if (col.id === "cues" && cuePreview) {
+          probe.dataset.columnId = col.id;
+          token.replaceChildren(...Array.from(table.querySelectorAll("[data-cue-link]"), link => {
+            const copy = clone(link); copy.style.display = "flex"; copy.style.width = "max-content"; return copy;
+          }));
+          width = Math.max(width, probe.offsetWidth + 2);
+          token.replaceChildren();
+        }
         if (!["no", "tc", "start", "duration"].includes(col.id)) return width;
         probe.dataset.columnId = col.id;
         for (const row of rows) {
@@ -174,7 +183,7 @@ window.ROSPages = (() => {
           page.count++;lastHead=head;continue;
         }
         const visible = Array.from(row.cells).filter(c => !c.hidden), no = visible.find(c => c.dataset.columnId === "no")?.textContent || String(index + 1);
-        const queues = new Map(visible.map(cell => [cell.dataset.columnId, blocks(cell, id)]));
+        const queues = new Map(visible.map(cell => [cell.dataset.columnId, blocks(cell, id, cuePreview)]));
         let part = 1, firstPage = page.number;
         let shell = rowShell(id, part, firstPage, no, row);
         for (const [colId, queue] of queues) for (const block of queue) shell.cells.get(colId).append(output(block));

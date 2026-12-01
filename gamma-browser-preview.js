@@ -139,16 +139,20 @@
     };
     return Object.freeze(session);
   }
-  function mountNotice(win,date){
-    if(!date||win.GAMMA_BROWSER_PREVIEW?.active)return;
-    const key='gamma:preview-notice-dismissed:'+date;
-    try{if(win.localStorage.getItem(key)==='1')return;}catch(_){}
+  function mountNotice(win,{id='gamma-preview-notice',messageKey=NOTICE,date,storageKey,parent,dismissIcon=false}){
+    if(storageKey)try{if(win.localStorage.getItem(storageKey)==='1')return;}catch(_){}
     ready(win,()=>{
-      const doc=win.document;if(doc.getElementById('gamma-preview-notice'))return;
-      const notice=element(doc,'div',{id:'gamma-preview-notice',class:'gamma-preview-notice','data-no-i18n':''}),message=element(doc,'span'),close=element(doc,'button',{type:'button',class:'btn-quiet'});
-      const render=()=>{message.textContent=tx(win,NOTICE).replace('{date}',date);close.textContent=tx(win,'この知らせを閉じる');};
-      render();notice.append(message,close);doc.body.prepend(notice);
-      close.addEventListener('click',()=>{notice.hidden=true;try{win.localStorage.setItem(key,'1');}catch(_){}});
+      const doc=win.document;if(doc.getElementById(id))return;
+      const notice=element(doc,'div',{id,class:'gamma-preview-notice','data-no-i18n':''}),message=element(doc,'span'),close=element(doc,'button',{type:'button',class:'btn-quiet'});
+      if(dismissIcon)close.setAttribute('data-contract-view','');
+      const render=()=>{
+        const copy=tx(win,messageKey),closeLabel=tx(win,'この知らせを閉じる');
+        message.textContent=date?copy.replace('{date}',date):copy;
+        close.textContent=dismissIcon?'×':closeLabel;
+        if(dismissIcon)close.setAttribute('aria-label',closeLabel);
+      };
+      render();notice.append(message,close);(parent??doc.body).prepend(notice);
+      close.addEventListener('click',()=>{notice.hidden=true;if(storageKey)try{win.localStorage.setItem(storageKey,'1');}catch(_){}});
       if(win.MutationObserver)new win.MutationObserver(render).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
     });
   }
@@ -165,9 +169,12 @@
     if(!applies(target))return;
     if(config?.RELEASE_FEATURES.browserPreview===true){
       if(!win.GAMMA_BROWSER_PREVIEW?.active)createSession({pricingUrl:config.PREVIEW_PRICING_URL||PRICING}).install(win);
-    }else if(!recovery)mountNotice(win,config?.PREVIEW_NOTICE_FROM);
+    }else if(!recovery&&config?.PREVIEW_NOTICE_FROM&&!win.GAMMA_BROWSER_PREVIEW?.active){
+      const date=config.PREVIEW_NOTICE_FROM;
+      mountNotice(win,{date,storageKey:'gamma:preview-notice-dismissed:'+date});
+    }
   }
-  const api=Object.freeze({LABEL,TITLE,MESSAGE,NOTICE,applies,memoryStorage,createSession,initialize,outputControl});
+  const api=Object.freeze({LABEL,TITLE,MESSAGE,NOTICE,applies,memoryStorage,createSession,initialize,mountNotice,outputControl});
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.GAMMA_BROWSER_PREVIEW_MODEL=api;
 })(globalThis);

@@ -247,6 +247,55 @@
     const scene = children.find(s => seconds < s.end) || children.at(-1);
     return scene ? { sceneId: scene.sceneId, seconds } : null;
   }
+  function isSceneRelativeCue(cue) {
+    return !!cue?.sceneId && !cue.sectionId && !cue.positionUnspecified
+      && num(cue.offsetSeconds, NaN) >= 0;
+  }
+  function cueRange(domain, cue) {
+    const scene = isSceneRelativeCue(cue) && domain.byId.get(cue.sceneId);
+    if (!scene) return 'in-scene';
+    const offset = num(cue.offsetSeconds);
+    if (offset < scene.sceneEnd - scene.start - 1e-9) return 'in-scene';
+    if (offset >= domain.duration - scene.start - 1e-9) return 'beyond';
+    return offset < scene.end - scene.start - 1e-9 ? 'in-transition' : 'next-scene';
+  }
+  function cueRangeText(domain, cue, numbers, translate = tx) {
+    const range = cueRange(domain, cue);
+    if (range === 'in-scene') return '';
+    if (range === 'beyond') return translate('ショーの終わりより後');
+    const scene = domain.byId.get(cue.sceneId), seconds = scene.start + num(cue.offsetSeconds);
+    const label = item => numbers.get(item.id) || item.title;
+    if (range === 'in-transition') {
+      const following = domain.scenes[domain.scenes.indexOf(scene) + 1];
+      if (!following) return translate('転換の途中');
+      return translate('転換の途中（{from}→{to}）')
+        .replace('{from}', label(scene)).replace('{to}', label(following));
+    }
+    const target = domain.scenes.find(item => seconds < item.end - 1e-9) || domain.scenes.at(-1);
+    return translate('次のシーン {scene} の中').replace('{scene}', label(target));
+  }
+  function cueTimingChanges(before, project, sceneIds, cues = list(project.cues)) {
+    const old = resolve(before), current = resolve(project), targets = new Set(sceneIds);
+    const oldCues = new Map(list(before.cues).map(cue => [cue.id, cue]));
+    return cues.flatMap(cue => {
+      if (!targets.has(cue.sceneId) || !['timeline', 'light-disabled'].includes(cue.kind)
+          || !['light', 'music', 'dialogue'].includes(cue.cueType) || !isSceneRelativeCue(cue)) return [];
+      const original = oldCues.get(cue.id), scene = old.byId.get(cue.sceneId);
+      if (!scene || !isSceneRelativeCue(original) || original.sceneId !== cue.sceneId
+          || cueRange(old, original) !== 'in-scene' || cueRange(current, cue) === 'in-scene') return [];
+      return [{ id: cue.id, sceneId: cue.sceneId, previousHold: scene.sceneEnd - scene.start }];
+    });
+  }
+  function packedCueOffset(domain, cue, previousHold) {
+    if (!isSceneRelativeCue(cue)) return null;
+    const scene = domain.byId.get(cue.sceneId);
+    if (!scene) return null;
+    const hold = scene.sceneEnd - scene.start, offset = num(cue.offsetSeconds);
+    if (hold <= 1e-9) return null;
+    const before = Math.max(previousHold || 0, offset);
+    const scaled = before > 0 ? Math.round(offset / before * hold * 10) : 0;
+    return Math.min(scaled, Math.ceil(hold * 10 - 1e-8) - 1) / 10;
+  }
   // Formation keeps its media/count clock. A constant offset is only valid when
   // all linked scene boundaries agree; disagreement is visible and blocks TC use.
   function timelineOffset(domain, timeline) {
@@ -344,7 +393,7 @@
     for (const section of project.scenes.filter(s => s.kind === 'section')) section.timelineDurationSeconds = sectionScenes(project, section.id).reduce((n,s) => n + duration(s), 0);
     return true;
   }
-  function refreshCueAnchors(project) {
+  function refreshCueAnchors(project, { preservePositions = false } = {}) {
     if (project?.timecode?.version !== 1) return;
     const domain = resolve(project), anchors = { ...project.timecode.cueAnchors };
     for (const cue of list(project.cues)) {
@@ -352,7 +401,7 @@
       const section = domain.sections.get(cue.sectionId);
       if (!section || formationTimelines(project, section.row).length) continue;
       const saved = anchors[cue.id];
-      if (saved && saved.lastAtSeconds === cue.atSeconds && saved.sectionId === cue.sectionId) {
+      if (!preservePositions && saved && saved.lastAtSeconds === cue.atSeconds && saved.sectionId === cue.sectionId) {
         const scene = domain.byId.get(saved.sceneId);
         if (scene && sectionScenes(project, cue.sectionId).some(s => s.id === scene.id)) {
           const next = Math.round((scene.start - section.start + saved.offsetSeconds) * 10) / 10;
@@ -379,7 +428,7 @@
     const positive = (v, fallback) => num(v, 0) > 0 ? Number(v) : fallback;
     return { walk: positive(raw?.walk, 1.4), jog: positive(raw?.jog, 3) };
   }
-  function transitionFeasibility(project, transition, geometry, settings) {
+  function transitionFeasibility(project, transition, geometry, settings, resolvePerformerPaths) {
     const limits = transitionSpeedSettings(settings);
     const scenes = list(project?.scenes);
     const source = scenes.find(s => s.id === transition.sourceSceneId);
@@ -395,6 +444,8 @@
     const point = p => p && valid(p.u) && valid(p.v) ? { u: Number(p.u), v: Number(p.v) } : null;
     const metric = geometry && num(geometry.width, 0) > 0 && num(geometry.depth, 0) > 0;
     const seconds = valid(transition.start) && valid(transition.end) ? Number(transition.end) - Number(transition.start) : NaN;
+    const timed = metric && seconds > 0 && source.transitionToNext
+      ? resolvePerformerPaths?.(project, source, target, seconds) : null;
     const rows = [];
     function assess(p, from, to) {
       const member = list(project.cast).find(c => c.id === p.castId);
@@ -402,6 +453,14 @@
       const name = member?.name || item?.name || p.name || p.id;
       const gait = p.type === 'performer' && p.transitionGait === 'jog' ? 'jog' : 'walk';
       const row = { pieceId: p.id, name, type: p.type, gait, limit: limits[gait], seconds };
+      const timedDistance = timed?.lengths.get(p);
+      if (timedDistance > 0) {
+        const speed = timed.longest / timed.seconds;
+        const travelSeconds = timed.seconds * (timedDistance / timed.longest);
+        rows.push({ ...row, distance: timedDistance, seconds: travelSeconds, speed,
+          status: speed > row.limit + 1e-9 ? 'warning' : 'ok', reason: '' });
+        return;
+      }
       if (!from || !to) { rows.push({ ...row, status: 'review', reason: '舞台外の経路を要確認' }); return; }
       const a = point(from), b = point(to);
       if (!a || !b || !metric) { rows.push({ ...row, status: 'review', reason: '距離を要確認' }); return; }
@@ -428,7 +487,7 @@
     before.forEach(p => { if (!twin(p, after)) assess(p, p, null); });
     return rows;
   }
-  const api = { TRANSITION_SPEED_DEFAULTS, transitionSpeedSettings, transitionFeasibility, effectiveTimecode, fromEffectiveTimecode, timecodeText, errorText, refreshCueAnchors, formationTimingProposal, applyFormationTiming, formationTimelines, anchorsFor, countToSec, duration, sectionScenes, resolve, clock, durationText, dateText, parseClock, toDisplay, fromDisplay, cuePosition, timelineOffset, resolveMedia, mediaAt, showTimeline, remapPlacements, mapOrigin };
+  const api = { TRANSITION_SPEED_DEFAULTS, transitionSpeedSettings, transitionFeasibility, effectiveTimecode, fromEffectiveTimecode, timecodeText, errorText, refreshCueAnchors, formationTimingProposal, applyFormationTiming, formationTimelines, anchorsFor, countToSec, duration, sectionScenes, resolve, clock, durationText, dateText, parseClock, toDisplay, fromDisplay, cuePosition, cueRange, cueRangeText, cueTimingChanges, packedCueOffset, timelineOffset, resolveMedia, mediaAt, showTimeline, remapPlacements, mapOrigin };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.STAGE_TIME_DOMAIN = api;
 })(typeof window === 'undefined' ? globalThis : window);

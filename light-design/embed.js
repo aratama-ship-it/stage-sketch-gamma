@@ -4,7 +4,7 @@
   const rig=window.__RIG, model=window.GAMMA_LIGHT_MODEL, state=rig.state, hooks=rig.hooks;
   const hasDraft=()=>{hooks.refreshApplyState();return state.dirty || Boolean(window.GAMMA_SIMPLE_LIGHT_UI?.hasPending?.());};
   let context=null, loading=false, active=false, changedElsewhere=false, appliedExtras={};
-  let draftTimer=0, lastScene='', playbackPreview=false;
+  let draftTimer=0, lastScene='', playbackPreview=false, detailLocked=false;
   let timelineFollowing=false, timelineFrameRaf=0, cuePanelStamp='';
   // The workspace preview uses a 33ms gate. Keep the exact 30/s ceiling here
   // too (33ms alone could reach 30.3/s on a high-refresh display).
@@ -39,7 +39,7 @@
   }
   function paintHostPlaybackFrame(at,entering=false) {
     timelineFrameRaf=0;
-    if(!active || playbackPreview || document.hidden || state.mode!=='move'
+    if(!active || playbackPreview || window.GAMMA_SIMPLE_LIGHT_UI?.detailPreview?.() || document.hidden || state.mode!=='move'
       || (!entering && parent.document.body.dataset.stageWorkspaceMode!=='light-design')) return;
     if(at-timelineFrameLast<hostFrameIntervalMs) {
       timelineFrameRaf=requestAnimationFrame(paintHostPlaybackFrame);return;
@@ -99,8 +99,14 @@
   let placementUnderlaySnapshot=null;
   const vector=value=>JSON.stringify(value?.alternativeVector || []);
   const basis=value=>value?.baseBasis || value?.basis;
+  function draftMatchesBasis(draft,next) {
+    return (draft.baseBasis ? draft.baseBasis===basis(next) : draft.basis===next.basis)
+      && (!draft.alternativeVector || JSON.stringify(draft.alternativeVector)===vector(next));
+  }
   const runtimeKey=value=>JSON.stringify([value?.documentSessionId || value?.showId,vector(value)]);
   const drafts=new Map();
+  const adoptedBrowserDrafts=new Map(),discardedBrowserDraftKeys=new Set();
+  let assistApply=null;
   let contextGeneration=0, recoveredWithoutHistory=false, recoveryReturn=null, recoveryNotice=null;
   const ownerOf=value=>value?.documentSessionId ? {
     alternativeVector:value.alternativeVector,
@@ -126,7 +132,7 @@
   function stash() {
     if(!context || loading)return;
     drafts.set(runtimeKey(context),{baseBasis:basis(context),contextGeneration,context:structuredClone(context),
-      raw:hasDraft() ? draftRecordRaw() : null,editor:hooks.captureDocumentState(),appliedExtras:structuredClone(appliedExtras),changedElsewhere,
+      raw:hasDraft() ? draftRecordRaw() : null,assistApply,editor:hooks.captureDocumentState(),appliedExtras:structuredClone(appliedExtras),changedElsewhere,
       draftState,applyError,appliedNotice,recoveredWithoutHistory,draftRedo,simple:window.GAMMA_SIMPLE_LIGHT_UI?.captureRuntime?.()});
   }
   let applyRequest=null,applyTask=null,draftTask=Promise.resolve(true),draftWriteSequence=0;
@@ -209,7 +215,14 @@
     const draft=JSON.parse(raw),design=model.restoreDraft(draft.design,context);
     window.GAMMA_LIGHT_EDITOR.validateImport(design);
     hooks.applyDesign(design,{fixtureAlternatives:draft.fixtureAlternatives || context.fixtureAlternatives});
-    appliedExtras=model.clone(design);applyError='';appliedNotice='';saveDraft();return true;
+    if(draftMatchesBasis(draft,context))restoreAssistApply(draft);
+    else assistApply=null;
+    appliedExtras=model.clone(design);applyError='';appliedNotice='';
+    if(!context.nativeDocument)try {
+      for(const draftKey of [key(context),'gamma:lighting-draft-v1:'+context.showId])
+        if(localStorage.getItem(draftKey)===raw)adoptedBrowserDrafts.set(draftKey,raw);
+    } catch(_) { /* The normal draft write below reports storage failure. */ }
+    saveDraft();return true;
   }
   // A durable draft contains design data, never a previous page's Undo bank.
   // Keep this explanation beside the recovery action until applied or discarded.
@@ -218,27 +231,42 @@
     hooks.dialog('<p data-no-i18n>'+copy.returnConfirm+'</p>',[[copy.keepEditing,null,'quiet'],
       [copy.returnSaved,()=>returnToSaved(owner,generation),'primary']]);
   }
-  async function returnToSaved(owner,generation) {
-    const current=()=>generation===contextGeneration && sameOwner(owner,context) && hostOwns(owner)
-      && context.draftOwnerId===owner.draftOwnerId && parent.GAMMA_LIGHT_HOST.context().draftOwnerId===owner.draftOwnerId;
-    if(!current() || !recoveredWithoutHistory || applying || changedElsewhere || context.readOnly)return false;
+  function ownsBrowserDraft(owner,draftKey,raw,includeAdopted=true) {
+    if(raw===null)return false;
+    if(includeAdopted && adoptedBrowserDrafts.get(draftKey)===raw)return true;
+    try {return Boolean(owner.documentSessionId && JSON.parse(raw)?.documentSessionId===owner.documentSessionId);}
+    catch(_) {return false;}
+  }
+  async function returnToSaved(owner,generation,forLeave=false) {
+    const current=()=>{
+      if(generation!==contextGeneration || !sameOwner(owner,context) || key(context)!==key(owner))return false;
+      const host=parent.GAMMA_LIGHT_HOST.context();
+      return sameOwner(owner,host) && key(host)===key(owner);
+    };
+    const conflict=changedElsewhere;
+    if(!current() || !hasDraft() || applying || (conflict && owner.nativeDocument) || context.readOnly)return false;
     clearTimeout(draftTimer);draftTimer=0;
     applying=true;renderSaveStatus();
     let nativeArchiveAttempted=false,completed=false,rollbackRaw=null;
     try {
       const next=parent.GAMMA_LIGHT_HOST.context();
-      if(basis(next)!==basis(owner))throw Error('host basis changed');
+      if(next.readOnly || (!conflict && basis(next)!==basis(owner)))throw Error('host basis changed');
       const design=model.reconcile(next.design,next),raw=draftRecordRaw(),draftKey=key(owner);
       const previousRaw=localStorage.getItem(draftKey);
+      const browserDeparture=forLeave && !owner.nativeDocument;
+      // Draft-only writes use a shared key and do not flag a show conflict.
+      const ownsActiveRecord=browserDeparture || conflict
+        ? ownsBrowserDraft(owner,draftKey,previousRaw,browserDeparture) : true;
       rollbackRaw=raw;
       const unchanged=()=>{
-        if(stableDraftValue(JSON.parse(draftRecordRaw()))!==stableDraftValue(JSON.parse(raw))
-          || localStorage.getItem(draftKey)!==previousRaw || basis(parent.GAMMA_LIGHT_HOST.context())!==basis(owner))throw Error('draft changed');
+        if(changedElsewhere!==conflict || stableDraftValue(JSON.parse(draftRecordRaw()))!==stableDraftValue(JSON.parse(raw))
+          || localStorage.getItem(draftKey)!==previousRaw || basis(parent.GAMMA_LIGHT_HOST.context())!==basis(next))throw Error('draft changed');
       };
       window.GAMMA_LIGHT_EDITOR.validateImport(design);
       // Archive/read back before removing the active record. Native nil archives
       // the original in its private ledger; neither path edits the saved show.
       const archiveKey=draftKey+':conflict:'+Date.now();
+      if(conflict && localStorage.getItem(archiveKey)!==null)throw Error('archive already exists');
       localStorage.setItem(archiveKey,raw);
       if(localStorage.getItem(archiveKey)!==raw)throw Error('archive readback');
       if(!await retainNative(raw,owner))throw Error('native draft checkpoint');
@@ -249,17 +277,27 @@
       if(!await retainNative(null,owner))throw Error('native archive');
       if(!current())return false;
       unchanged();
-      markLegacyConsumed();localStorage.removeItem(draftKey);
+      if(!conflict) {
+        if(!browserDeparture)markLegacyConsumed();
+        else if(!owner.browserDraftScope) {
+          const legacyKey='gamma:lighting-draft-v1:'+owner.showId,legacyRaw=localStorage.getItem(legacyKey);
+          if(ownsBrowserDraft(owner,legacyKey,legacyRaw))archiveLegacyDraft(legacyRaw,owner);
+        }
+      }
+      if(ownsActiveRecord){localStorage.removeItem(draftKey);adoptedBrowserDrafts.delete(draftKey);}
       loading=true;
+      rig.detailPreview.close();
       hooks.applyDesign(design,{host:true,fixtureAlternatives:next.fixtureAlternatives || []});
-      hooks.markApplied();appliedExtras=model.clone(design);context=next;
+      hooks.markApplied();appliedExtras=model.clone(design);context=next;assistApply=null;draftRedo=false;
       drafts.delete(runtimeKey(next));recoveredWithoutHistory=false;
-      changedElsewhere=false;applyError='';appliedNotice='';draftState='none';
+      // Keep the conflict guard active until reload, including during suspend.
+      applyError='';appliedNotice='';draftState='none';
       synchronizePieces(next);synchronizeVenueMask(next);synchronizeFrontSeats(next);
-      window.GAMMA_SIMPLE_LIGHT_UI?.onContext(next);clearRecoveryMessage();hooks.renderAll();completed=true;
+      window.GAMMA_SIMPLE_LIGHT_UI?.discardDraft(next);clearRecoveryMessage();hooks.renderAll();completed=true;
+      if(browserDeparture)discardedBrowserDraftKeys.add(draftKey);
       // Only prune this owner/vector after its new archive was read back and
       // return succeeded. Saved shows, active drafts and the native ledger stay out.
-      try {parent.GAMMA_WORKSPACE.trimConflicts(draftKey,2);} catch(_) {}
+      if(!conflict)try {parent.GAMMA_WORKSPACE.trimConflicts(draftKey,2);} catch(_) {}
       return true;
     } catch(_) {
       if(current())message(recoveryCopy().returnFailed);
@@ -277,18 +315,23 @@
   function renderSaveStatus() {
     window.dispatchEvent(new Event("gamma-light-history-change"));
     if(!saveStatus) return;
+    const unapplied=hasDraft();
     const draftText=draftState==='saved'?(context?.nativeDocument?'この Mac に控え保存済み':'このブラウザに控え保存済み'):draftState==='failed'?'控えを保存できません。控え・書き出しからファイルへ残してください':'控えを保存中…';
     /* 2026-10-06 本人指示: 普段の案内文「ショーの照明を表示中。編集後は…」と「控え・書き出し」ボタンは出さない（上下幅を詰める）。
        ふだん（言うことが無いとき）は行ごと隠す。★ただし警告（保存できない・別のタブで更新・適用できない）の文は
        「控え・書き出しから残してください」と案内するので、警告のときだけボタンも出す＝データを失う場面の逃げ道を残す。 */
     let text='', level='info';
-    if(context && recoveryRecords().length && !hasDraft() && !applyError && !changedElsewhere) {
+    if(context && recoveryRecords().length && !unapplied && !applyError && !changedElsewhere) {
       text=recoveryCopy()?.note || '';level='warn';
     }
     if(applying) text='ショーへ適用中…';
     else if(changedElsewhere) {text='ショーが別のタブで更新されています。照明を控え・書き出しから残し、読み直してください。';level='warn';}
-    else if(applyError) {text='適用できませんでした: '+applyError+' · '+draftText;level='warn';}
-    else if(hasDraft()) {text='未適用 · '+draftText+'。「照明デザイン」の「LX キューを保存」でショーへ適用します。';level=draftState==='failed'?'warn':'info';}
+    else if(applyError) {
+      text='適用できませんでした: '+applyError;
+      if(draftState!=='saved'||!rig.detailPreview.hasRejectedEdits())text+=' · '+draftText;
+      level='warn';
+    }
+    else if(unapplied) {text='未適用 · '+draftText+'。「照明デザイン」の「LX キューを保存」でショーへ適用します。';level=draftState==='failed'?'warn':'info';}
     else if(appliedNotice) {text=appliedNotice;level=appliedNotice.includes('できません')||appliedNotice.includes('整理')?'warn':'info';}
     const recoveryWarning=context?.nativeDocument && context.draftRecoveryUnavailable
       ? '照明の控えの記録を読めません。記録の中身は書き換えていません。' : '';
@@ -297,8 +340,8 @@
     if(recoveryRepair){recoveryRepair.hidden=!repairVisible;recoveryRepair.textContent=repairCopy?.rebuild || '';}
     if(recoveryReveal){recoveryReveal.hidden=!repairVisible;recoveryReveal.textContent=repairCopy?.reveal || '';}
     if(recoveryWarning)level='warn';
-    if(recoveryNotice){recoveryNotice.hidden=!(recoveredWithoutHistory && hasDraft());recoveryNotice.textContent=recoveryCopy().restored;}
-    if(recoveryReturn){recoveryReturn.hidden=!(recoveredWithoutHistory && hasDraft());recoveryReturn.textContent=recoveryCopy().returnSaved;recoveryReturn.disabled=applying || changedElsewhere || !!context?.readOnly;}
+    if(recoveryNotice){recoveryNotice.hidden=!(recoveredWithoutHistory && unapplied);recoveryNotice.textContent=recoveryCopy().restored;}
+    if(recoveryReturn){recoveryReturn.hidden=!(recoveredWithoutHistory && unapplied);recoveryReturn.textContent=recoveryCopy().returnSaved;recoveryReturn.disabled=applying || changedElsewhere || !!context?.readOnly;}
     const statusText=[text,recoveryWarning].filter(Boolean).join(' · ');
     if(saveStatus.textContent!==statusText) {
       // Keep existing phrases in separate text nodes so the existing DOM
@@ -309,6 +352,19 @@
     saveStatus.dataset.level=level;
     if(saveRow) saveRow.hidden=!statusText;
     if(saveControls) saveControls.hidden=level!=='warn';
+    const previewActive=rig.detailPreview.active();
+    if(saveRow?.isConnected) {
+      const simple=(statusText || previewActive) && window.GAMMA_SIMPLE_LIGHT_UI?.active();
+      const simplePanel=document.getElementById('simple-lighting');
+      const unavailable=document.getElementById('simple-unavailable');
+      const showUnavailable=unavailable && !unavailable.hidden && unavailable.parentElement===simplePanel?.parentElement;
+      const anchor=simple || showUnavailable ? simplePanel : document.getElementById('insp-log');
+      if(anchor && saveRow.nextElementSibling!==anchor)anchor.before(saveRow);
+    }
+    const preview=document.getElementById('gamma-light-simple-draft-preview');
+    if(!preview) return;
+    preview.hidden=!previewActive;
+    if(!preview.hidden)saveRow.hidden=false;
   }
   new MutationObserver(()=>renderSaveStatus()).observe(parent.document.documentElement,{attributes:true,attributeFilter:['lang']});
   function arrangeEmbeddedToolbar() {
@@ -343,7 +399,10 @@
     recoveryReveal=document.createElement('button');recoveryReveal.type='button';recoveryReveal.className='btn small';
     recoveryReveal.id='gamma-light-reveal-ledger';recoveryReveal.setAttribute('data-no-i18n','');
     recoveryReveal.onclick=()=>parent.stageSketchProject?.repairDraftRecovery?.('reveal');
-    row.append(saveStatus,controls,recoveryRepair,recoveryReveal,recoveryNotice,recoveryReturn);
+    const preview=document.createElement('p');preview.id='gamma-light-simple-draft-preview';
+    preview.hidden=true;preview.setAttribute('role','status');
+    preview.textContent='かんたん操作の試し表示を表示中（まだ保存していません）';
+    row.append(preview,saveStatus,controls,recoveryRepair,recoveryReveal,recoveryNotice,recoveryReturn);
     const log=document.getElementById('insp-log');
     if(log) log.before(row); else bar.after(row);
     renderSaveStatus();
@@ -422,11 +481,13 @@
       release=window.GAMMA_UI.containDialog(box,{returnFocus:trigger,onCancel:()=>{dialog.hidden=true;}});
     }).observe(dialog,{attributes:true,attributeFilter:['hidden'],childList:true});
   }
-  function build() {
-    const next={...appliedExtras,...hooks.buildDesign(state.designName || context.title)};
-    if(next.version!==3)delete next.positionLayoutRollback;
+  function build() {return rig.detailPreview.without(()=>buildCandidate(false));}
+  function buildCandidate(detail) {
+    const design=hooks.buildDesign(state.designName || context.title);
+    const next={...appliedExtras,...design};
+    if(!design.positionLayoutRollback)delete next.positionLayoutRollback;
     if(next.version===1)delete next.migration;
-    return window.GAMMA_SIMPLE_LIGHT_UI?.decorateDesign?.(next) || next;
+    return window.GAMMA_SIMPLE_LIGHT_UI?.decorateDesign?.(next,detail) || next;
   }
   const legacyConsumedKey=value=>'gamma:lighting-legacy-consumed-v1:'+value.showId;
   const rawFingerprint=text=>{let h=0x811c9dc5;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),0x01000193);return text.length+':'+(h>>>0).toString(16);};
@@ -446,14 +507,16 @@
   function draftRecordRaw() {
     const candidate={version:1,showId:context.showId,...ownerOf(context),draftOwnerId:context.draftOwnerId,
       alternativeVector:context.alternativeVector,browserDraftScope:context.browserDraftScope,baseBasis:basis(context),contextGeneration,basis:context.basis,
-      fixtureAlternatives:state.fixtureAlternatives,design:model.stripPassthrough(build())};
+      fixtureAlternatives:state.fixtureAlternatives,design:model.stripPassthrough(build()),
+      ...(currentAssistApply() ? {assistFixture:assistApply.target} : {})};
     const existing=localStorage.getItem(key(context));
     if(existing)try {
       const old=JSON.parse(existing);
       if(old.baseBasis===candidate.baseBasis && old.draftOwnerId===candidate.draftOwnerId
         && (old.browserDraftScope || '')===(candidate.browserDraftScope || '')
         && stableDraftValue(old.design)===stableDraftValue(candidate.design)
-        && stableDraftValue(old.fixtureAlternatives)===stableDraftValue(candidate.fixtureAlternatives))return existing;
+        && stableDraftValue(old.fixtureAlternatives)===stableDraftValue(candidate.fixtureAlternatives)
+        && stableDraftValue(old.assistFixture)===stableDraftValue(candidate.assistFixture))return existing;
     } catch(_) {}
     return JSON.stringify(candidate);
   }
@@ -497,10 +560,12 @@
     if(!context || loading || applying || changedElsewhere || !hostOwns(context)
       || basis(parent.GAMMA_LIGHT_HOST.context())!==basis(context)
       || (context.nativeDocument && context.draftRecoveryUnavailable))return;
+    // The suspend() that follows an explicit discard must respect its check.
+    if(!context.nativeDocument && context.documentSessionId && discardedBrowserDraftKeys.has(key(context)))return;
     clearTimeout(draftTimer);draftTimer=0;
     try {
       const retained=localStorage.getItem(key(context))!==null || context.draftRecords?.[vector(context)];
-      markLegacyConsumed();localStorage.removeItem(key(context));if(retained)retainNative(null);draftState='none';
+      markLegacyConsumed();localStorage.removeItem(key(context));if(retained)retainNative(null);draftState='none';assistApply=null;
     } catch(_) { /* The previous draft remains recoverable. */ }
     renderSaveStatus();
   }
@@ -520,6 +585,7 @@
       const raw=draftRecordRaw();
       localStorage.setItem(key(context),raw);
       if(localStorage.getItem(key(context))!==raw) throw Error('Draft write was not retained');
+      if(!context.nativeDocument && ownsBrowserDraft(context,key(context),raw))discardedBrowserDraftKeys.delete(key(context));
       retainNative(raw);draftState='saved';saved=true;
     }
     catch(error) { draftState='failed';message('編集内容の控えを保存できません。照明をファイルへ書き出してください'); }
@@ -537,6 +603,7 @@
   }
   function setMode(mode) {
     const nextMode=mode==='light-placement'?'place':'move';
+    if(nextMode==='place')window.GAMMA_SIMPLE_LIGHT_UI?.leaveDetail();
     if(state.mode!==nextMode) document.getElementById('dialog').hidden=true;
     state.mode=mode==='light-placement'?'place':'move';
     setPlacementUnderlay(state.mode==='place');
@@ -588,18 +655,6 @@
       && record.raw===raw).sort((a,b)=>b.contextGeneration-a.contextGeneration)[0] || null;
   }
   let draftRedo=false;
-  // A restored draft stays unapplied, but leaving asks only about this visit.
-  // Compare content rather than edit counters so Undo/value reversion is quiet.
-  let visitBaseline = null;
-  function visitFingerprint() {
-    const ui=window.GAMMA_SIMPLE_LIGHT_UI;
-    const pending=ui?.hasPending?.() ? ui.captureRuntime() : null;
-    return JSON.stringify([hooks.applyFingerprint(),hooks.appliedContentFingerprint(), pending &&
-      [pending.sceneId,pending.targetId,pending.draft,pending.timeEdited ? pending.fade : null]],
-      (_key,value)=>value && typeof value==='object' && !Array.isArray(value)
-        ? Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]])) : value);
-  }
-  function hasVisitEdits() { return hasDraft() && visitFingerprint()!==visitBaseline; }
   // View-only, one-visit return position. Never put this in the saved draft or
   // document history. The host opens simple mode first, even on a detail return.
   function createPanelScrollReturn() {
@@ -659,17 +714,16 @@
   }
   const panelScrollReturn=createPanelScrollReturn();
   function open(next, mode) {
-    const entering=!active || !sameOwner(context,next);
     const result=openContext(next,mode);
-    if(entering && active) visitBaseline=visitFingerprint();
     panelScrollReturn.resume(next);
     return result;
   }
   function openContext(next, mode) {
-    if(playbackPreview && sameOwner(context,next)) return false;
+    if((playbackPreview||detailLocked) && sameOwner(context,next)) return false;
     const retained=retainedDraft(next);
     if(context && !sameOwner(context,next)) {
       saveDraft();stash();contextGeneration++;applyRequest=null;applyTask=null;applying=false;
+      rig.detailPreview.close();lockDetail(false);
       clearTimelineFrame();endPlaybackPreview();
     }
     if(retained && !sameOwner(context,next)) {
@@ -678,6 +732,7 @@
         hooks.restoreDocumentState(retained.editor);appliedExtras=structuredClone(retained.appliedExtras);
         draftRedo=!!retained.draftRedo;
         context={...next,basis:retained.context.basis,baseBasis:retained.baseBasis};
+        assistApply=retained.assistApply ? {...retained.assistApply,check:undefined} : null;
         changedElsewhere=retained.changedElsewhere || retained.baseBasis!==basis(next);
         draftState=retained.draftState;recoveredWithoutHistory=!!retained.recoveredWithoutHistory;applyError='';appliedNotice='';active=true;
         synchronizePieces(next);synchronizeVenueMask(next);synchronizeFrontSeats(next);
@@ -697,7 +752,12 @@
       if(basis(context)!==basis(next) || changedElsewhere) {
         changedElsewhere=true;renderSaveStatus();
         message('ショーが更新されています。照明の編集中データは保持しています。「控え・書き出し」からファイルへ控えてください');
-      } else {synchronizePieces(next);synchronizeVenueMask(next);state.sceneIndex=Math.max(0,state.scenes.findIndex(row=>row.id===next.activeSceneId));}
+      } else {
+        rig.detailPreview.without(()=>{synchronizePieces(next);synchronizeVenueMask(next);});
+        if(rig.detailPreview.active())synchronizePieces(next);
+        const sceneId=window.GAMMA_SIMPLE_LIGHT_UI?.draftScene?.()||next.activeSceneId;
+        state.sceneIndex=Math.max(0,state.scenes.findIndex(row=>row.id===sceneId));
+      }
       active=true;setMode(mode);window.GAMMA_SIMPLE_LIGHT_UI?.onContext(next);hooks.refreshCuePlacements();return;
     }
     if(sameOwner(context,next) && basis(context)===basis(next)) {
@@ -707,24 +767,24 @@
     saveDraft();stash();clearTimeout(draftTimer);draftTimer=0;contextGeneration++;applyRequest=null;applying=false;loading=true;draftRedo=false;
     try {
       const hostDesign=model.reconcile(next.design,next);
-      let design=hostDesign,dirty=false;
+      let design=hostDesign,dirty=false,draft;
+      let rawKey=key(next);
       let raw=next.nativeDocument && next.draftRecoveryUnavailable ? null
-        : localStorage.getItem(key(next)) ?? (next.nativeDocument ? next.draftRecords?.[vector(next)] : null);
+        : localStorage.getItem(rawKey) ?? (next.nativeDocument ? next.draftRecords?.[vector(next)] : null);
       // Only browser shelf documents may fall back to the original v1 key.
       if(!raw && !next.nativeDocument && !next.browserDraftScope && next.alternativeVector && vector(next)===JSON.stringify(next.adoptedAlternativeVector)) {
-        const legacyRaw=localStorage.getItem('gamma:lighting-draft-v1:'+next.showId);
+        const legacyKey='gamma:lighting-draft-v1:'+next.showId,legacyRaw=localStorage.getItem(legacyKey);
         if(legacyRaw && localStorage.getItem(legacyConsumedKey(next))!==rawFingerprint(legacyRaw)) {
           const legacy=JSON.parse(legacyRaw);
-          if(!legacy.alternativeVector || JSON.stringify(legacy.alternativeVector)===vector(next))raw=legacyRaw;
+          if(!legacy.alternativeVector || JSON.stringify(legacy.alternativeVector)===vector(next)){raw=legacyRaw;rawKey=legacyKey;}
         }
       }
       // Legacy raw records are never automatically cleaned up on load. A stale
       // basis goes through the explicit recovery/export entrance below.
       if(raw) {
-        const draft=JSON.parse(raw);
+        draft=JSON.parse(raw);
         if(draft.version!==1 || draft.showId!==next.showId || (next.nativeDocument && (next.draftOwnerId ? draft.draftOwnerId!==next.draftOwnerId : draft.documentSessionId!==next.documentSessionId))) throw Error('照明の編集控えを確認できません。控えは上書きしていません');
-        if((draft.baseBasis ? draft.baseBasis!==basis(next) : draft.basis!==next.basis)
-          || (draft.alternativeVector && JSON.stringify(draft.alternativeVector)!==vector(next))) throw Error('別の更新より前の編集控えが残っています。照明の控えを復旧してから開いてください');
+        if(!draftMatchesBasis(draft,next)) throw Error('別の更新より前の編集控えが残っています。照明の控えを復旧してから開いてください');
         /* restoreDraft: 控えには無い素通りフィールド（劇場プリセットの照明プラン集）を、
            basisが一致している＝内容が同じと保証されたホストの現在値から補う。 */
         design=model.restoreDraft(draft.design,next);
@@ -748,7 +808,7 @@
       hooks.renderAll();
       hooks.markApplied();
       if(dirty) hooks.applyDesign(design,{host:true,preserveAppliedBaseline:true,
-        fixtureAlternatives:raw && JSON.parse(raw).fixtureAlternatives || model.fixtureAlternativeEdits(next.fixtureAlternatives,hostDesign,design)});
+        fixtureAlternatives:draft.fixtureAlternatives || model.fixtureAlternativeEdits(next.fixtureAlternatives,hostDesign,design)});
       synchronizePieces(next);
       appliedExtras=model.clone(design);context=next;synchronizeVenueMask(next);synchronizeFrontSeats(next);changedElsewhere=false;
       recoveredWithoutHistory=dirty;
@@ -759,9 +819,13 @@
       // Mode setup may normalize the first scene too; only a fresh host load
       // becomes the applied baseline. A restored draft must keep its differences.
       if(!dirty) hooks.markApplied();
+      restoreAssistApply(draft);
       hooks.refreshApplyState();draftState=hasDraft()?'saved':'none';renderSaveStatus();
       clearRecoveryMessage();
-      if(dirty) showRecoveryMessage();
+      if(dirty) {
+        if(!next.nativeDocument)adoptedBrowserDrafts.set(rawKey,raw);
+        showRecoveryMessage();
+      }
     } finally {loading=false;window.dispatchEvent(new Event("gamma-light-history-change"));}
   }
   function beginPlaybackPreview() {
@@ -788,16 +852,42 @@
       event.preventDefault();event.stopImmediatePropagation();
     },{capture:true,passive:false});
   window.GAMMA_LIGHT_HISTORY_ALLOWED = event => {
-    if (!active || !context || loading || applying || playbackPreview) return false;
+    if (!active || !context || loading || applying || detailLocked || playbackPreview) return false;
     if (event?.defaultPrevented || event?.isComposing || event?.keyCode === 229) return false;
     if (!document.getElementById('dialog')?.hidden) return false;
     try {
       if (parent.location.origin !== location.origin) return false;
-      return parent.GammaUndoOwner?.allows ? parent.GammaUndoOwner.allows('lightDraft', event) : true;
+      return parent.GAMMA_WORKSPACE?.editLighting?.() !== false
+        && (parent.GammaUndoOwner?.allows ? parent.GammaUndoOwner.allows('lightDraft', event) : true);
     } catch (_) { return false; }
   };
   function suspend(){panelScrollReturn.capture();clearTimelineFrame();endPlaybackPreview();saveDraft();document.getElementById('dialog').hidden=true;active=false;hooks.stop();}
-  function apply(options = {}) {return startApply(()=>applyOwned(options));}
+  function apply(options = {}) {
+    if(rig.detailPreview.active())return Promise.resolve({persisted:false,error:'未適用の編集を先に適用してください'});
+    return startApply(()=>applyOwned(options));
+  }
+  function currentAssistApply() {
+    if(assistApply && (hooks.applyFingerprint()!==assistApply.staged || window.GAMMA_SIMPLE_LIGHT_UI?.hasPending?.())) assistApply=null;
+    return assistApply;
+  }
+  function restoreAssistApply(draft) {
+    // A restored draft has no live selection guard. The saved IDs pin Apply.
+    assistApply=Object.hasOwn(draft || {},'assistFixture')
+      ? {target:draft.assistFixture,staged:hooks.applyFingerprint()} : null;
+  }
+  function requireAssistApplyTarget(candidate, allowScoped=true) {
+    if(!assistApply)return;
+    const scope=currentAssistApply();
+    if(!scope)return;
+    const target=scope.check ? scope.check(candidate)
+      : hooks.playbackPreviewStatus().ready && !hooks.historyBlocked()
+        && parent.GAMMA_LIGHT_HOST.assistReasons?.()?.length===0 && scope.target;
+    if(scope.check && target===true)return;
+    if(target&&allowScoped)return target;
+    const packs=parent.SHOSAI_I18N_PACKS;
+    const lang=parent.document.documentElement.lang;
+    throw Error(packs?.[lang]?.text?.['assist.lightStale']||packs?.en?.text?.['assist.lightStale']||'Lighting selection changed.');
+  }
   async function applyOwned(options = {}) {
     if(playbackPreview) return {persisted:false,error:'表示専用プレビュー中は適用できません。下書きに戻ってください'};
     if(!context || applying) return;
@@ -809,15 +899,23 @@
     try {
       if(changedElsewhere) throw Error('別のタブでショーが変更されました。照明をファイルへ控えてから読み直してください');
       hooks.stop();
-      const result=await parent.GAMMA_LIGHT_HOST.apply(build(),context.basis,{owner,baseBasis:basis(context),fixtureAlternatives:model.clone(state.fixtureAlternatives || []), ...(options.placement ? {placement:options.placement} : {})});
+      const candidate=build();
+      const assistFixture=requireAssistApplyTarget(candidate,!options.placement&&!window.GAMMA_SIMPLE_LIGHT_UI?.hasPending?.());
+      const result=await parent.GAMMA_LIGHT_HOST.apply(candidate,context.basis,{owner,baseBasis:basis(context),
+        ...(assistFixture ? {assistFixture} : {fixtureAlternatives:model.clone(state.fixtureAlternatives || [])}),
+        ...(options.placement ? {placement:options.placement} : {})});
       if(!ownsRequest(request))return staleResult();
+      if (result?.moveConfirmation) return result;
       if(!result.persisted) throw Error('保存を確認できませんでした');
       if(!sameOwner(request.context,result.context))return staleResult();
+      assistApply=null;
       parent.GAMMA_WORKSPACE.captureHostHistory();
       context=result.context;synchronizeVenueMask(context);
       if(result.designExpanded || options.placement || window.GAMMA_SIMPLE_LIGHT_UI?.hasPending?.()) hooks.applyDesign(context.design,{host:true,preserveHistory:true});
       synchronizePieces(context);
-      appliedExtras=model.clone(context.design);hooks.setCueSyncPending(false);hooks.markApplied();draftRedo=false;window.GAMMA_SIMPLE_LIGHT_UI?.accepted?.(context);
+      appliedExtras=model.clone(assistFixture ? candidate : context.design);
+      hooks.setCueSyncPending(assistFixture ? context.cueSyncPending : false);
+      hooks.markApplied();draftRedo=false;window.GAMMA_SIMPLE_LIGHT_UI?.accepted?.(context);
       parent.dispatchEvent(new parent.Event("stage-timeline-cues-change"));
       // Remove only our own draft AFTER durable host acceptance.
       clearRecoveryMessage();recoveredWithoutHistory=false;applyError='';draftState='none';
@@ -830,17 +928,22 @@
     } catch(error) {if(!ownsRequest(request))return staleResult();applying=false;applyError=error.message;hooks.refreshApplyState();saveDraft();message('適用できませんでした: '+error.message);return {persisted:false,error:error.message||String(error)};}
     finally {if(ownsRequest(request)){applyRequest=null;applying=false;renderSaveStatus();}}
   }
-  function stageDraft(design) {
-    if(!context||applying||context.readOnly||!hostOwns(context)||changedElsewhere)throw Error('現在の下書きを編集できません');
+  function stageDraft(design, scope) {
+    if(!context||applying||rig.detailPreview.active()||context.readOnly||!hostOwns(context)||changedElsewhere)throw Error('現在の下書きを編集できません');
     const checked=model.validate(design,context.scenes.map(row=>row.id)),before=hooks.captureDocumentState();
+    const previousScope=assistApply;
     try{
       hooks.applyDesign(checked,{host:true,preserveHistory:true,preserveAppliedBaseline:true});
       state.history.push(before.baseline);if(state.history.length>100)state.history.shift();state.future=[];
+      assistApply=scope ? {...scope,staged:hooks.applyFingerprint()} : null;
       state.dirty=true;hooks.refreshApplyState();saveDraft();hooks.renderAll();
-    }catch(error){hooks.restoreDocumentState(before);throw error;}
+    }catch(error){assistApply=previousScope;hooks.restoreDocumentState(before);throw error;}
   }
-  function applyCandidate(design) {return startApply(()=>applyCandidateOwned(design));}
-  async function applyCandidateOwned(design) {
+  function applyCandidate(design, detailOrigin) {
+    if(rig.detailPreview.active()&&!detailOrigin)return Promise.resolve({persisted:false,unchanged:true});
+    return startApply(()=>applyCandidateOwned(design,detailOrigin));
+  }
+  async function applyCandidateOwned(design, detailOrigin) {
     if(playbackPreview) return {persisted:false,error:'表示専用プレビュー中は採用できません。下書きに戻ってください'};
     if(!context || applying) return {persisted:false,error:'照明を準備中です'};
     if(!hostOwns(context))return staleResult();
@@ -850,17 +953,23 @@
     try {
       if(changedElsewhere) throw Error('別のタブでショーが変更されました。読み直してから採用してください');
       model.validate(design,context.scenes.map(row=>row.id));
-      const result=await parent.GAMMA_LIGHT_HOST.apply(design,context.basis,{owner,baseBasis:basis(context)});
+      requireAssistApplyTarget(design,false);
+      const result=await parent.GAMMA_LIGHT_HOST.apply(design,context.basis,{owner,baseBasis:basis(context),
+        ...(detailOrigin ? {detailOrigin,fixtureAlternatives:model.clone(state.fixtureAlternatives || [])} : {})});
       if(!ownsRequest(request))return staleResult();
       if(!result.persisted) throw Error('保存できませんでした');
       if(!sameOwner(request.context,result.context))return staleResult();
+      assistApply=null;
       context=result.context;
+      if(detailOrigin)rig.detailPreview.close();
       // v0.3.96 review P2 (LX-SYNC-CANONICAL-LOSS): on apply the host may materialize timeline LX marks into
       // lx-sync-* cues (designExpanded). Take the host's normalized design back as the applied baseline, as the
       // normal apply path does, so the next build does not report those cues as removed and drop them.
       const accepted=result.designExpanded?model.clone(context.design):design;
       appliedExtras=model.clone(accepted);
-      if(result.designExpanded)hooks.applyDesign(accepted,{host:true,preserveHistory:true});else hooks.applyDesign(accepted);
+      if(detailOrigin || result.designExpanded)hooks.applyDesign(accepted,{host:true,preserveHistory:true,
+        ...(detailOrigin ? {fixtureAlternatives:context.fixtureAlternatives || []} : {})});
+      else hooks.applyDesign(accepted);
       // The accepted candidate also synchronized the host's LX list. Clear the
       // editor's cached pending flag here, just as the normal apply path does.
       synchronizePieces(context);synchronizeVenueMask(context);hooks.setCueSyncPending(false);hooks.markApplied();draftRedo=false;
@@ -934,10 +1043,11 @@
   },true);
   window.addEventListener('gamma-light-draft-edit',clearTimelineFrame);
   window.addEventListener('gamma-light-cue-view',clearTimelineFrame);
-  window.addEventListener('gamma-light-cue-select',event=>{if(active && !loading && context && hostOwns(context)) parent.GAMMA_LIGHT_HOST.selectCue(event.detail.lxId,build());});
+  window.addEventListener('gamma-light-cue-select',event=>{if(active && !loading && !rig.detailPreview.active() && context && hostOwns(context)) parent.GAMMA_LIGHT_HOST.selectCue(event.detail.lxId,build());});
   window.addEventListener('gamma-light-edit',()=>{
     parent.GAMMA_WORKSPACE.syncHistory();
-    if(loading || !context || !hostOwns(context)) return;
+    if(loading || applying || rig.detailPreview.active() || !context || !hostOwns(context)) return;
+    currentAssistApply();
     const stamp=JSON.stringify(state.scenes.map(s=>[s.id,(s.lxq||[]).map(q=>[q.id,q.seq,q.no,q.enabled,q.name,q.trigger,q.timing,q.follow])]));
     if(active && stamp!==cuePanelStamp) {cuePanelStamp=stamp;parent.GAMMA_LIGHT_HOST.draftChanged(build());}
     if(hasDraft() && !applying) {draftState='pending';renderSaveStatus();}
@@ -953,8 +1063,8 @@
     const dialog=document.getElementById('dialog');
     let draftRecord=null;
     try {if(context)draftRecord={key:key(context),raw:localStorage.getItem(key(context))};} catch(_) {}
-    return {drafts:new Map(drafts),editor:hooks.captureDocumentState(),context:context&&structuredClone(context),active,changedElsewhere,draftRecord,
-      appliedExtras:structuredClone(appliedExtras),draftState,applyError,appliedNotice,recoveredWithoutHistory,lastScene,cuePanelStamp,visitBaseline,
+    return {drafts:new Map(drafts),assistApply,editor:hooks.captureDocumentState(),context:context&&structuredClone(context),active,changedElsewhere,draftRecord,
+      appliedExtras:structuredClone(appliedExtras),draftState,applyError,appliedNotice,recoveredWithoutHistory,lastScene,cuePanelStamp,
       placementUnderlaySnapshot:structuredClone(placementUnderlaySnapshot),
       draftRedo,simple:window.GAMMA_SIMPLE_LIGHT_UI?.captureRuntime?.(),
       dialogHidden:dialog.hidden,dialogChildren:[...dialog.childNodes],
@@ -964,10 +1074,10 @@
   function restoreRuntime(saved) {
     if(!saved)return;
     clearTimeout(draftTimer);draftTimer=0;clearTimelineFrame();endPlaybackPreview();
-    contextGeneration++;applyRequest=null;applyTask=null;applying=false;loading=true;
+    contextGeneration++;applyRequest=null;applyTask=null;applying=false;lockDetail(false);loading=true;
     try {
       drafts.clear();for(const [k,v] of saved.drafts || [])drafts.set(k,v);
-      visitBaseline=saved.visitBaseline ?? null;
+      assistApply=saved.assistApply ?? null;
       context=saved.context&&structuredClone(saved.context);active=saved.active;changedElsewhere=saved.changedElsewhere;draftRedo=!!saved.draftRedo;
       appliedExtras=structuredClone(saved.appliedExtras);draftState=saved.draftState;
       applyError=saved.applyError;appliedNotice=saved.appliedNotice;recoveredWithoutHistory=!!saved.recoveredWithoutHistory;lastScene=saved.lastScene;cuePanelStamp=saved.cuePanelStamp;
@@ -989,28 +1099,46 @@
     // Called only after the candidate import succeeds. The retained session
     // draft belongs to A; hidden A state must not become B's pending editor.
     clearTimeout(draftTimer);draftTimer=0;clearTimelineFrame();endPlaybackPreview();hooks.stop();
-    stash();contextGeneration++;
-    applyRequest=null;applyTask=null;applying=false;active=false;context=null;
+    stash();contextGeneration++;rig.detailPreview.close();lockDetail(false);
+    applyRequest=null;applyTask=null;applying=false;active=false;context=null;assistApply=null;
     clearRecoveryMessage();changedElsewhere=false;applyError='';appliedNotice='';draftState='none';recoveredWithoutHistory=false;
     state.history=[];state.future=[];hooks.markApplied();draftRedo=false;
     window.GAMMA_SIMPLE_LIGHT_UI?.clearDocumentContext?.();renderSaveStatus();
   }
   async function waitForApply(request) {
+    if (rig.detailPreview.active()) rig.detailPreview.cancelWheelCommit();
     if(applyTask)await applyTask;
     await window.GAMMA_SIMPLE_LIGHT_UI?.waitForApply?.(request);
     await draftTask;
     return !applying;
   }
-  // Frequent status readers must not compare this visit’s full lighting content.
-  // Only explicit leave checks call hasVisitEdits().
   function status() {
     return {baseBasis:basis(context),contextGeneration,alternativeVector:context?.alternativeVector,venueType:context?.venueType,showId:context?.showId,...ownerOf(context),dirty:hasDraft(),draftRedo:(draftRedo&&!!state.future.length)||!!window.GAMMA_SIMPLE_LIGHT_UI?.history?.(),active,changedElsewhere,applying,applyError,draftState,
       draftRecoveryUnavailable:!!(context?.nativeDocument && context.draftRecoveryUnavailable),
       hasUnappliedDrafts:hasDraft() || [...drafts.entries()].some(([key,record])=>key!==runtimeKey(context) && record.context.documentSessionId===context?.documentSessionId && record.raw),
-      loading,busy:loading||applying,historyBlocked:hooks.historyBlocked(),readOnly:!!context?.readOnly,playbackPreview,previewReady:hooks.playbackPreviewStatus().ready,
+      loading,busy:loading||applying,historyBlocked:hooks.historyBlocked(),readOnly:!!context?.readOnly,detailPreview:rig.detailPreview.active(),playbackPreview,previewReady:hooks.playbackPreviewStatus().ready,
       canUndo:!playbackPreview&&(window.GAMMA_SIMPLE_LIGHT_UI?.history?.()?.canUndo??Boolean(state.history.length)),canRedo:!playbackPreview&&(window.GAMMA_SIMPLE_LIGHT_UI?.history?.()?.canRedo??Boolean(state.future.length))};
   }
+  function lockDetail(token){
+    detailLocked=token;
+    return ()=>{if(detailLocked===token)detailLocked=false;};
+  }
+  function leaveCreatesCue(){
+    if(window.GAMMA_SIMPLE_LIGHT_UI?.leaveCreatesCue())return true;
+    if(!recoveredWithoutHistory)return false;
+    const cueIds=design=>design?.scenes.flatMap(scene=>(scene.lxq || []).map(cue=>cue.id)) || [];
+    const savedIds=new Set(cueIds(context.design));
+    return cueIds(build()).filter(id=>!savedIds.has(id)).length===1;
+  }
+  for(const type of ['click','keydown','input','change','pointerdown','pointermove','pointerup','wheel','dblclick']){
+    window.addEventListener(type,event=>{
+      if(detailLocked){event.preventDefault();event.stopImmediatePropagation();}
+    },{capture:true,passive:false});
+  }
   window.GAMMA_LIGHT_EDITOR=Object.freeze({stageDraft,closeRecoveryRecords,draftKey:key,archiveLegacyDraft,recoveryCopy,recoveryRecords,readRecoveryRecord,restoreRecovery,saveDraftDurably,saveAllDraftsDurably,open,suspend,apply,applyCandidate,build,saveDraft,captureRuntime,restoreRuntime,waitForApply,commitDocumentTransition,
+    editLx:edit=>parent.GAMMA_WORKSPACE.editLighting(edit),
+    clearTimelineFrame,buildDetail:()=>buildCandidate(true),lockDetail,refreshSaveStatus:renderSaveStatus,
+    detailError(error){applyError=error;renderSaveStatus();},
 
     selectCue(sceneId, cueId) { return active && !loading && !playbackPreview && hooks.viewLightCue(sceneId, cueId); },
     async placeCue(placement) {
@@ -1038,5 +1166,14 @@
     /* #8: 環境設定で呼び名を変えたとき、開いたままの照明デザインへすぐ反映する */
     setCueNaming(mode){state.cueNaming=mode==='serial'?'serial':'scene';hooks.renderAll();},
     externalChange(){changedElsewhere=true;hooks.stop();renderSaveStatus();if(hasDraft())message('別のタブでショーが更新されました。編集中の照明は保持しています');},
-    status,leaveDirty:hasVisitEdits});
+    status,discardDraft:()=>returnToSaved(context,contextGeneration,true),
+    leaveCreatesCue,
+    async saveForLeave(){
+      if(changedElsewhere)return {persisted:false,error:'別のタブでショーが変更されました。照明をファイルへ控えてから読み直してください'};
+      const unlock=lockDetail({});
+      try {
+        const simple=window.GAMMA_SIMPLE_LIGHT_UI;
+        return await (simple?.hasPending() ? simple.saveForLeave() : apply());
+      } finally {unlock();}
+    }});
 })();

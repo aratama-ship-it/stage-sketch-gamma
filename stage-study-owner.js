@@ -7,7 +7,7 @@
   }
   const bridge = window.SHOSAI_STAGE_STUDY_OWNER;
   if (!bridge) return;
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'stage-study.css?v=20261115-v0420'; document.head.append(css);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'stage-study.css?v=20261128-int43'; document.head.append(css);
   const en = () => bridge.isEnglish();
   const t = (ja, english) => {
     const language = document.documentElement.lang || (en() ? 'en' : 'ja');
@@ -172,6 +172,83 @@
     }
     return api(path, { method, body: json });
   };
+  const updatePublishedShow = (document, token) => sendShow('links/'+token, 'PUT', document);
+  let comparisonCache;
+  async function readDistribution(targetShowId, model) {
+    if (comparisonCache?.showId !== targetShowId) comparisonCache = {showId:targetShowId,request:0};
+    const cache = comparisonCache, request = ++cache.request;
+    const remember = last => { if (cache.request === request) cache.last=last; };
+    const item = {id:'study'};
+    let metadata, last;
+    try {
+      const result = await api('shows/'+encodeURIComponent(targetShowId));
+      if (!Object.hasOwn(result,'link')) throw Error('study-unavailable');
+      metadata = result.link;
+      if (!metadata) { remember(null); return {...item,state:'unpublished'}; }
+      if (metadata.showId !== targetShowId || !/^[a-f0-9]{48}$/.test(metadata.token)
+        || !Number.isSafeInteger(metadata.revision) || !Number.isFinite(Date.parse(metadata.updatedAt))) throw Error('study-unavailable');
+      const now = Date.now();
+      const state = model.linkState(metadata,now);
+      if (state) { remember(null); return {...item,version:metadata.revision,date:metadata.updatedAt,state}; }
+
+      const expiryNear = Date.parse(metadata.expiresAt) - now <= 5 * 60 * 1000;
+      if (!expiryNear && cache.last?.token === metadata.token && cache.last.version === metadata.revision) {
+        last={...cache.last,checkedAt:now};
+      } else {
+        const response=await fetch('/study/api/view/'+metadata.token,{
+          credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),
+        });
+        const result=await response.json().catch(()=>null);
+        if (!response.ok) throw Object.assign(Error(result?.error || 'study-unavailable'), {viewMissing:response.status===404});
+        if (result?.document?.project?.id !== targetShowId || !result.sceneKeys
+          || !Number.isSafeInteger(result.revision) || result.revision < metadata.revision
+          || !Number.isFinite(Date.parse(result.updatedAt))) throw Error('study-unavailable');
+        const {studySceneKeys} = window.STAGE_STUDY_SCENE_KEYS ||
+          await import('./stage-study-scene-keys.js').then(()=>window.STAGE_STUDY_SCENE_KEYS);
+        const numbers=window.SHOSAI_CUE_SHEET.sceneNumberMap(result.document.project.scenes);
+        const keys={drawing:result.sceneKeys,cues:await studySceneKeys(result.document,{cues:true}),
+          other:model.studySceneSummary(result.document,numbers)};
+        last={token:metadata.token,version:result.revision,date:result.updatedAt,checkedAt:Date.now(),keys,
+          numbers:result.sceneNumbers ?? Object.fromEntries(numbers)};
+      }
+      remember(last);
+    } catch (error) {
+      const state=model.readFailure(error);
+      if (state!=='unavailable' || error.viewMissing || error.message==='link-unavailable') remember(null);
+      else if (cache.last && (!metadata || metadata.token===cache.last.token)) {
+        return studyDistributionRow(targetShowId,cache.last,model,state);
+      }
+      return {...item,version:metadata?.revision,date:metadata?.updatedAt,state};
+    }
+    return studyDistributionRow(targetShowId,last,model,null,metadata);
+  }
+  async function studyDistributionRow(targetShowId, last, model, unavailable, metadata) {
+    const {studySceneKeys} = window.STAGE_STUDY_SCENE_KEYS;
+    const {version,date,checkedAt,token,keys,numbers} = last;
+    const item={id:'study',version,date,checkedAt};
+    const compare=async () => {
+      const snapshot=bridge.snapshot();
+      if (snapshot.project.id!==targetShowId) return {state:'unavailable'};
+      const currentNumbers=window.SHOSAI_CUE_SHEET.sceneNumberMap(snapshot.project.scenes);
+      const [drawing,cues]=await Promise.all([studySceneKeys(snapshot),studySceneKeys(snapshot,{cues:true})]);
+      const other=model.studySceneSummary(snapshot,currentNumbers);
+      const differences=model.compareStudy(keys,{drawing,cues,other},currentNumbers,numbers);
+      return {...differences,comparisonState:differences.state,state:unavailable || differences.state};
+    };
+    let difference;
+    try { difference=await compare(); }
+    catch { difference={state:unavailable || 'unchecked'}; }
+    return {...item,...difference,compare,disabled:!publicationAllowed(), ...(!unavailable && {action:async()=>{
+      if (comparisonCache?.showId!==targetShowId || !publicationAllowed() || busy || expiredLink(metadata)
+        || (unverifiedIssue?.showId === targetShowId && metadata.expiresAt !== unverifiedIssue.expiresAt)) return;
+      const snapshot=bridge.snapshot();
+      if (snapshot.project.id!==targetShowId) return;
+      const result=await updatePublishedShow(snapshot,token);
+      if (showId===targetShowId && controls && link?.token===token && result?.link?.token===token) {
+        link=result.link; renderLink();
+      }
+    }})};
+  }
   const errorText = error => error.message === 'notes-export-closed' ? exportText('書き出し期間は終了しました。保管中のデータは削除していません。')
     : error.message === 'notes-preserved' ? exportText('受信済みのメモと添付画像は保管中のため、削除できません。')
     : error.message === 'notes-export-images-failed' ? exportText('画像を取得できなかったため、書き出しを中止しました。取得できなかった画像:')
@@ -460,7 +537,7 @@
     const epoch = generation; pending(true, update ? t('公開内容の更新中…', 'Updating published content…') : reissue ? t('新しいリンクを発行しています…', 'Creating a new link…') : t('リンクを発行しています…', 'Creating the link…'));
     try {
       const path = update ? `links/${link.token}` : `shows/${encodeURIComponent(showId)}${expiresAt === undefined ? '' : '/expiring'}`;
-      const result = await sendShow(path, update ? 'PUT' : 'POST', doc, expiresAt);
+      const result = update ? await updatePublishedShow(doc,link.token) : await sendShow(path,'POST',doc,expiresAt);
       if (epoch !== generation) return;
       if (!update && expiresAt !== undefined && result.link?.expiresAt !== expiresAt) {
         unverifiedIssue = { showId, expiresAt };
@@ -594,4 +671,12 @@
   }
   document.addEventListener('shosai:share-open', offerOwnerControls);
   document.addEventListener('shosai:study-owner-open', openInlineOwnerControls);
+  window.STAGE_STUDY_DISTRIBUTION=Object.freeze({
+    read:readDistribution,
+    mountEntry(entry) {
+      if (window.webkit?.messageHandlers?.gammaProject || /(^|\.)github\.io$/i.test(location.hostname)) return;
+      entryTarget.after(entry);
+    },
+  });
+  window.STAGE_SCENE_ALTERNATIVES_UI?.render();
 })();

@@ -111,20 +111,25 @@
     return { ankle: add([p.x, 0, p.z], rotate(mul(ankle, h), yaw)),
       toe: add([p.x, 0, p.z], rotate(mul(toe, h), yaw)), yaw };
   }
-  function planWalk(entry, size, options = {}) {
+  function buildRoutePath(entry, size) {
     const table = []; let length = 0, prev;
     for (let i = 0; i <= 256; i++) {
       const t = i / 256, p = route(entry, t, size);
       if (prev) length += Math.hypot(p.x - prev.x, p.z - prev.z);
       table.push({ t, distance: length }); prev = p;
     }
+    return { entry: { from: { ...entry.from }, to: { ...entry.to }, ctrl: entry.ctrl ? { ...entry.ctrl } : null },
+      size: { width: size.width, depth: size.depth }, table, length };
+  }
+  function planWalk(entry, size, options = {}) {
+    const path = options.path || buildRoutePath(entry, size);
+    const { length } = path;
     if (length < .02) return null;
     const heightM = Math.max(.5, finite(options.heightM, 1.65));
-    const durationSeconds = Math.max(.1, finite(options.durationSeconds, 6));
+    const durationSeconds = Math.max(options.path ? Number.EPSILON : .1, finite(options.durationSeconds, 6));
     const nominal = heightM * clamp(.27 + .035 * length / durationSeconds, .27, .34);
     const count = Math.max(1, Math.ceil(length / nominal)), step = length / count;
-    const plan = { entry: { from: { ...entry.from }, to: { ...entry.to }, ctrl: entry.ctrl ? { ...entry.ctrl } : null },
-      size: { width: size.width, depth: size.depth }, table, length, heightM, durationSeconds, step, count,
+    const plan = { ...path, heightM, durationSeconds, step, count, fullSpan: Boolean(options.path),
       fromFacing: finite(entry.fromFacing, finite(entry.piece?.facing)), toFacing: finite(options.toFacing, finite(entry.piece?.facing)),
       fixedFacing: options.fixedFacing === true,
       sourcePose: options.pose || { id: 'stand', joints: standard, wide: [1, 0, 0], face: [0, 0, 1] },
@@ -176,8 +181,11 @@
   function sampleWalk(plan, t) {
     if (!plan) return null;
     t = clamp(t); const h = plan.heightM, step = plan.step;
-    const travel = -.35 * step + (plan.length + .70 * step) * progress(t);
-    const distanceM = clamp(travel, 0, plan.length), root = pointAt(plan, distanceM);
+    const travelled = progress(t);
+    const travel = -.35 * step + (plan.length + .70 * step) * travelled;
+    // The feet can prepare and settle while the root travels across the full window.
+    const distanceM = plan.fullSpan ? plan.length * travelled : clamp(travel, 0, plan.length);
+    const root = pointAt(plan, distanceM);
     let facing = angleMix(plan.fromFacing, root.facing, smoother((travel + .35 * step) / (.65 * step)));
     facing = angleMix(facing, plan.toFacing, smoother((travel - (plan.length - 1.30 * step)) / (1.65 * step)));
     if (plan.count === 1) facing = angleMix(plan.fromFacing, plan.toFacing, smooth(t));
@@ -234,7 +242,7 @@
     if (!root.STAGE_JOG_REFERENCE || routePlan.sourcePose.id === 'walk'
       || routePlan.length < routePlan.heightM * 1.2) return null;
     const count = Math.max(2, 2 * Math.ceil(routePlan.length / (2 * routePlan.heightM * .44)));
-    const moveShare = Math.min(1, routePlan.length / (1.9 * routePlan.durationSeconds));
+    const moveShare = routePlan.fullSpan ? 1 : Math.min(1, routePlan.length / (1.9 * routePlan.durationSeconds));
     const step = routePlan.length / count;
     const events = {};
     for (const side of ['L', 'R']) {
@@ -383,5 +391,5 @@
     const reverse = transition.sourceSceneId === toSceneId;
     return transition.start + (transition.end - transition.start) * (reverse ? 1 - clamp(progress) : clamp(progress));
   }
-  root.STAGE_PERFORMER_MOTION = Object.freeze({ standard, upright, twoBone, samplePoseTransition, angleMix, route, routeDistance, progress, planWalk, sampleWalk, planJog, sampleJog, sample, smooth, blackoutPhase, transitionSeconds });
+  root.STAGE_PERFORMER_MOTION = Object.freeze({ standard, upright, twoBone, samplePoseTransition, angleMix, route, routeDistance, buildRoutePath, pointAt, progress, planWalk, sampleWalk, planJog, sampleJog, sample, smooth, blackoutPhase, transitionSeconds });
 })(typeof window === 'undefined' ? globalThis : window);

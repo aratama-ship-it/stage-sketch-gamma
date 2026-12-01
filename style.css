@@ -43,8 +43,6 @@
   --storage-warning-note: 14px;
   --storage-warning-target: 44px;
   --storage-warning-actions-gap: 12px;
-  --storage-warning-border: 2px;
-  --storage-warning-top: 6px;
   --stage-control-dock-gap: 10px;
   --stage-control-dock-pad-block: 9px;
   --stage-control-dock-pad-inline: 10px;
@@ -1831,8 +1829,7 @@ textarea, input[type="text"] {
   max-height: calc(100dvh - 48px);
   margin: auto;
   padding: var(--storage-warning-padding);
-  border: var(--storage-warning-border) solid var(--storage-warning-accent);
-  border-top-width: var(--storage-warning-top);
+  border: 1px solid var(--line-dark);
   color: var(--storage-warning-text);
   background: var(--storage-warning-bg);
   font-family: var(--sans);
@@ -1887,7 +1884,6 @@ textarea, input[type="text"] {
 .stage-modal.stage-launch-backup-warning {
   width: min(560px, calc(100% - 32px));
   max-height: calc(100dvh - 48px);
-  border: 2px solid var(--danger);
   z-index: 10001;
 }
 
@@ -2052,15 +2048,14 @@ html.stage-pwa-tablet .stage-header-app-identity { --stage-header-logo-width: 22
   width: 52px;
   padding: 10px 0 12px;
   color: var(--milk);
-  background: var(--desk);
+  background: var(--desk-2);
   border: 1px solid var(--line-dark);
   border-radius: var(--radius-sm);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
 }
 .stage-header-volume-pop[hidden] { display: none; }
 
-/* ★--mono は定義が無く、font の一括指定ごと無効になって親の 15px・細字に戻っていた（2026-10-07 実測）。
- * TC の表示（.stage-show-elapsed）と同じく、数字は等幅（tabular-nums）の通常のサンセリフで書く。 */
+/* 音量の数字は等幅（tabular-nums）のサンセリフで書く。 */
 .stage-header-volume-value {
   min-width: 4ch;
   color: var(--milk);
@@ -2117,16 +2112,6 @@ html.stage-pwa-tablet .stage-header-app-identity { --stage-header-logo-width: 22
   border-radius: 50%;
   background: var(--rust);
   border: 1px solid rgba(240, 231, 214, 0.35);
-}
-
-.stage-show-elapsed {
-  min-width: 10.5ch;
-  color: var(--milk);
-  font: 600 12px/1 var(--mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  text-align: right;
-  white-space: nowrap;
 }
 
 .stage-history-actions button,
@@ -2230,8 +2215,8 @@ html.stage-pwa-tablet .stage-header-app-identity { --stage-header-logo-width: 22
 }
 .stage-cue-sheet-icon svg { display: block; width: 20px; height: 20px; }
 
-/* PCではQシートのタブを入口にし、タブがないiPad式・スマホ閲覧では既存の入口を保つ。 */
-html:not(.stage-pwa-tablet):not(.stage-phone-viewer) #stage-cue-sheet-open { display: none; }
+/* PCの編集時は進行表タブを使う。契約の閲覧中とタブのない端末では直通ボタンを出す。 */
+html:not(.stage-pwa-tablet):not(.stage-phone-viewer):not([data-contract-cue-view]) #stage-cue-sheet-open { display: none; }
 
 /* 全画面は定番の記号だけにして、隣のアイコン操作と当たり判定を揃える。 */
 .stage-history-actions .stage-present-icon {
@@ -2908,6 +2893,18 @@ html[data-stage-skin="paper-light"] .stage-scene-transition-point-kicker { color
  * 暗転は featureOn("blackout")、秒数は position と featureOn("sceneTiming") で
  * それぞれ出ないことがある。片方だけのときも崩れないよう、列は内容の幅に任せる。 */
 .stage-scene-transition-movement { justify-self: end; }
+
+.stage-scene-transition-performer-timing {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 3px;
+}
+
+.stage-scene-transition-performer-timing select.stage-text-input {
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+}
 
 .stage-scene-transition-note {
   display: grid;
@@ -3827,9 +3824,6 @@ html.stage-phone-viewer .stage-phone-save-notice .stage-phone-recovery-link[hidd
 }
 
 /* 装置の型は寸法を持たないので、名前を1行、操作を1行に */
-.stage-rig-head { grid-template-columns: minmax(0, 1fr); }
-.stage-rig-foot { padding-left: 0; }
-.stage-rig-foot .stage-cast-status { font-size: 10px; padding: 3px 7px; }
 
 .stage-set-foot {
   display: grid;
@@ -4027,21 +4021,29 @@ html.stage-phone-viewer .stage-phone-save-notice .stage-phone-recovery-link[hidd
   color: var(--milk);
   font-family: var(--serif);
   font-size: 15px;
-  line-height: 1.5;
-  padding-bottom: 8px;
-  margin-bottom: 4px;
-  border-bottom: 1px dashed var(--line-dark);
+  line-height: var(--icon-sm);
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.stage-selected-heading { display: flex; align-items: center; gap: 8px; }
+.stage-selected-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed var(--line-dark);
+}
 .stage-selected-heading .stage-selected-name { flex: 1; min-width: 0; }
 .stage-selected-view {
   display: inline-grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 32px;
-  height: 30px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
   margin: 0 0 8px;
   padding: 4px;
   border: 1px solid var(--line-dark);
@@ -9405,7 +9407,7 @@ html.stage-phone-viewer .stage-single-view-switch { display: none; }
 
 .stage-tour-card {
   /* 左上に置く。絵と道具の両方が右側に広がっているので、
-     ここが一番ものを隠さない。枠と同じ青緑で、案内であることを示す。 */
+     ここが一番ものを隠さない。 */
   position: fixed;
   left: 22px;
   top: 22px;
@@ -9413,7 +9415,7 @@ html.stage-phone-viewer .stage-single-view-switch { display: none; }
   width: min(360px, calc(100vw - 40px));
   padding: 16px 18px 14px;
   background: var(--desk-2);
-  border: 1px solid #35d6cf;
+  border: 1px solid var(--line-dark);
   box-shadow: 0 22px 50px rgba(0, 0, 0, 0.6), 0 0 20px rgba(53, 214, 207, 0.18);
 }
 
@@ -9459,7 +9461,6 @@ html.stage-phone-viewer .stage-single-view-switch { display: none; }
 .stage-tour-actions #stage-tour-close { margin-right: auto; }
 
 /* できた合図。次へ進む前に一息 */
-.stage-tour-card.is-done { border-color: #9ff4ef; }
 .stage-tour-card.is-done h2::after {
   content: " ✓";
   color: #35d6cf;
@@ -10850,7 +10851,7 @@ html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-scene-bar:not(.is-de
   padding: var(--stage-panel-layout-menu-padding);
   overflow-y: auto;
   color: var(--milk);
-  background: var(--desk);
+  background: var(--desk-2);
   border: 1px solid var(--line-dark);
   border-radius: var(--radius-sm);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
@@ -10899,7 +10900,7 @@ body.stage-session-guest .stage-panel-layout-control { display: none; }
   padding: 8px 12px;
   overflow-y: auto;
   color: var(--milk);
-  background: var(--desk);
+  background: var(--desk-2);
   border: 1px solid var(--line-dark);
   border-radius: var(--radius-sm);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
@@ -11429,7 +11430,6 @@ body.is-roster-list-resizing { cursor: ns-resize; user-select: none; -webkit-use
 /* 設定の札（.stage-pref-switch）と同じ物差し: 大文字の高さで中央へ。「置き換え」「足す」の日本語の札は従来のまま。 */
 @supports (text-box: trim-both cap alphabetic) {
   .stage-cast-status { text-box: trim-both cap alphabetic; }
-  .stage-rig-foot .stage-cast-status { text-box: normal; }
 }
 
 .stage-cast-remove {
@@ -11705,7 +11705,6 @@ body.is-roster-list-resizing { cursor: ns-resize; user-select: none; -webkit-use
   display: flex;
   flex-direction: column;
   background: var(--formation-shell);
-  border-color: var(--formation-shell-line);
 }
 .stage-formation-modal .stage-modal-head > div { min-width: 0; }
 .stage-formation-modal .stage-modal-head {
@@ -11835,24 +11834,6 @@ body.stage-modal-open .stage-tour { display: none !important; }
 .stage-modal-close:hover { color: var(--milk); border-color: var(--rust); }
 
 .stage-modal-body { padding: 14px 16px 18px; }
-
-/* 詳細は暗い舞台面から切り替わる作業面。演者・大道具・小道具・舞台機構で
- * 同じ枠・見出し・入力の明暗にし、どの種類を開いても読む場所を迷わせない。 */
-.stage-detail-modal {
-  background: #3a332d;
-  border: 3px solid #b99a63;
-}
-
-.stage-detail-modal .stage-modal-head { border-bottom-color: rgba(239, 231, 214, 0.34); }
-.stage-detail-modal .stage-modal-body { background: #463d35; }
-/* T-22（2026-09-18 本人要望）: シーンの詳細も、演者プロフィールと同じ明るい地にする
- * （本人の言う「他にそういう物があった」＝#stage-profile のこれ）。 */
-#stage-rename .stage-modal-body { background: #463d35; }
-.stage-detail-modal .stage-control-label,
-.stage-detail-modal .stage-modal-head h2 { color: #fff8ea; }
-.stage-detail-modal .stage-text-input,
-.stage-detail-modal .stage-select,
-.stage-detail-modal input[type="range"] { border-color: rgba(255, 248, 234, 0.46); }
 
 .stage-timeline-cue-detail-body { display: grid; gap: 16px; }
 
@@ -12129,13 +12110,6 @@ body.stage-modal-open .stage-tour { display: none !important; }
   gap: 10px;
 }
 
-.stage-venue-editor-presets {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border: 3px solid var(--paper);
-}
-
 .stage-venue-editor-presets .stage-venue-choice-row {
   align-items: end;
   margin: 0;
@@ -12257,7 +12231,7 @@ body.stage-modal-open .stage-tour { display: none !important; }
 
 .stage-modal.stage-venue-conflict-modal {
   z-index: 75;
-  width: min(420px, calc(100vw - 40px));
+  width: min(var(--gamma-dialog-sm, 440px), calc(100vw - 40px));
   background: var(--desk-2);
 }
 
@@ -12307,35 +12281,38 @@ body.stage-modal-open .stage-tour { display: none !important; }
 
 .stage-venue-conflict-modal .stage-modal-body {
   display: grid;
-  gap: 10px;
+  gap: var(--gamma-gap);
 }
 
 .stage-venue-conflict-modal p {
   margin: 0;
-  font-size: 11px;
-  line-height: 1.7;
+  font-size: var(--fs-6);
+  line-height: 1.5;
 }
 
 .stage-venue-conflict-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 4px;
+  gap: var(--gamma-gap);
 }
 
-/* T-35（2026-09-18）: 逃げ道の〈やめる〉は2つの選択肢の下に横いっぱいで置く。
- * 3列に詰めると文字が切れる（T-14で踏んだのと同じ罠）。 */
-#stage-venue-conflict-cancel { grid-column: 1 / -1; }
+.stage-venue-conflict-modal > .stage-venue-editor-actions {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--gamma-gap) calc(2 * var(--gamma-gap));
+  border-top: 1px solid var(--line-dark);
+}
 
-.stage-venue-conflict-actions > button {
-  width: 100%;
+/* The choice row must outrank the shared .stage-minor-action sizing in gamma-ui-tokens.css. */
+#stage-venue-conflict-modal .stage-venue-conflict-actions > button,
+.stage-venue-conflict-modal > .stage-venue-editor-actions > button {
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--ctrl-lg);
   margin: 0;
-  padding: 8px 10px;
-  color: var(--milk);
-  font: 400 12px var(--sans);
-  line-height: 1.4;
+  padding: var(--gamma-gap) calc(2 * var(--gamma-gap));
+  font: 400 var(--fs-6)/1.5 var(--sans);
+  letter-spacing: var(--gamma-control-tracking);
   white-space: normal;
 }
 
@@ -12451,6 +12428,7 @@ body.stage-modal-open .stage-tour { display: none !important; }
 .stage-venue-editor-lighting-step,
 .stage-venue-editor-format,
 .stage-venue-editor-shape,
+.stage-venue-editor-presets,
 .stage-venue-editor-extension,
 .stage-venue-editor-ceiling,
 .stage-venue-editor-audience-guide,
@@ -12487,6 +12465,7 @@ body.stage-modal-open .stage-tour { display: none !important; }
 .stage-venue-editor-lighting-step > h3,
 .stage-venue-editor-format h3,
 .stage-venue-editor-shape h3,
+.stage-venue-editor-presets h3,
 .stage-venue-editor-extension h3,
 .stage-venue-editor-ceiling h3,
 .stage-venue-editor-audience-guide h3,
@@ -12571,10 +12550,10 @@ body.stage-modal-open .stage-tour { display: none !important; }
   min-width: 0;
 }
 .stage-venue-editor-leg-count-controls .stage-step-button {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  min-width: var(--icon-sm);
+  min-height: var(--icon-sm);
   padding: 7px;
 }
 .stage-venue-editor-leg-count-controls .btn-quiet { min-height: 32px; }
@@ -13823,6 +13802,78 @@ body.stage-modal-open .stage-tour { display: none !important; }
   color: rgba(211, 172, 89, 0.85);
 }
 .stage-pref-group:first-child .stage-pref-group-title { margin-top: 12px; }
+#stage-license-settings {
+  color: var(--milk);
+  font-size: 13px;
+  line-height: 1.5;
+}
+#stage-license-settings p { margin: 4px 0; }
+#stage-license-settings :is(form, details) { margin-top: 8px; }
+#stage-license-settings label { display: block; margin-bottom: 8px; }
+#stage-license-settings input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ctrl-lg, 44px);
+  padding: 4px 8px;
+  border: 1px solid var(--edge-control, var(--line-dark));
+  border-radius: var(--radius-sm);
+  background: var(--desk-2);
+  color: var(--milk);
+  font: inherit;
+}
+#stage-license-settings .stage-license-password-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--icon-lg);
+  align-items: center;
+  gap: 4px;
+}
+#stage-license-settings .stage-license-actions { display: flex; flex-wrap: wrap; gap: var(--gamma-gap); }
+#stage-license-settings .stage-minor-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: var(--ctrl-lg, 44px);
+  min-height: var(--ctrl-lg, 44px);
+  margin: 0;
+  text-align: center;
+}
+#stage-license-settings .stage-minor-action.is-primary {
+  background: var(--gamma-primary-bg);
+  color: var(--gamma-on-primary, var(--paper));
+  border-color: var(--edge-control);
+  font-size: var(--fs-6);
+  font-weight: 600;
+}
+#stage-license-settings .stage-minor-action.is-primary:hover { background: var(--rust); }
+#stage-license-settings .stage-minor-action:disabled { opacity: .5; cursor: default; }
+#stage-license-settings .stage-license-password-eye {
+  --gamma-icon-box: var(--icon-lg);
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  padding: 0;
+}
+#stage-license-settings .stage-session-whoami-name { white-space: nowrap; }
+#stage-license-settings summary {
+  min-width: var(--ctrl-lg);
+  min-height: var(--ctrl-lg);
+  align-content: center;
+  cursor: pointer;
+}
+#stage-license-settings summary:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+#stage-license-login-error {
+  padding: 4px 8px;
+  border-left: 4px solid var(--storage-band-red);
+  background: var(--paper);
+  color: var(--storage-band-red);
+}
+@media (max-width: 640px) {
+  #stage-license-settings .stage-license-actions { flex-direction: column; align-items: stretch; }
+}
 .stage-pref-group-head {
   display: flex;
   align-items: center;
@@ -14113,9 +14164,20 @@ body.stage-modal-open .stage-tour { display: none !important; }
   object-fit: contain;
   pointer-events: none;
 }
+.stage-present-actions {
+  position: absolute;
+  top: max(var(--fullscreen-inset), env(safe-area-inset-top));
+  right: max(var(--fullscreen-inset), env(safe-area-inset-right));
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--fullscreen-control-gap);
+  max-width: calc(100% - 2 * var(--fullscreen-inset));
+  z-index: 3;
+}
 .stage-present-zone,
 .stage-present-swap,
 .stage-present-close,
+.stage-audience-toggle,
 .stage-present-drawer-toggle {
   position: absolute;
   display: grid;
@@ -14135,10 +14197,12 @@ body.stage-modal-open .stage-tour { display: none !important; }
 .stage-present-zone:focus-visible,
 .stage-present-swap:focus-visible,
 .stage-present-close:focus-visible,
+.stage-audience-toggle:focus-visible,
 .stage-present-drawer-toggle:focus-visible {
   outline: 2px solid var(--paper);
   outline-offset: 2px;
 }
+/* Retain control positions for shells using the ungrouped overlay. */
 .stage-present-swap {
   top: max(var(--fullscreen-inset), env(safe-area-inset-top));
   right: calc(max(var(--fullscreen-inset), env(safe-area-inset-right)) + var(--fullscreen-control) + var(--fullscreen-control-gap));
@@ -14146,6 +14210,15 @@ body.stage-modal-open .stage-tour { display: none !important; }
 .stage-present-close {
   top: max(var(--fullscreen-inset), env(safe-area-inset-top));
   right: max(var(--fullscreen-inset), env(safe-area-inset-right));
+}
+.stage-present-actions > :is(.stage-present-swap, .stage-present-close, .stage-audience-toggle) { position: static; }
+.stage-present-actions > :is(.stage-present-close, .stage-audience-toggle) {
+  display: inline-flex;
+  justify-content: center;
+  gap: var(--fullscreen-control-gap);
+  width: auto;
+  min-width: var(--fullscreen-control);
+  padding-inline: var(--fullscreen-control-gap);
 }
 .stage-present-zone {
   bottom: max(var(--fullscreen-inset), env(safe-area-inset-bottom));
@@ -14936,14 +15009,14 @@ html.stage-phone-viewer .stage-phone-title-name {
 }
 
 html.stage-phone-viewer .stage-phone-title-version {
-  color: var(--ink-soft);
+  color: var(--ink-soft-sm);
   font-family: var(--sans);
   font-size: 9px;
   letter-spacing: 0.04em;
 }
 
 html.stage-phone-viewer .stage-phone-title-beta {
-  color: var(--rust);
+  color: var(--rust-ink);
   font-family: var(--sans);
   font-size: 9px;
   letter-spacing: 0.2em;
@@ -16499,7 +16572,7 @@ html.stage-pwa-tablet .stage-arrow-color input[type="color"] { min-height: 40px;
 }
 
 .stage-session-status { color: var(--milk-dim); }
-.stage-session-status.is-error { color: #f1948a; }
+.stage-session-status.is-error { color: var(--rust-ink); }
 .stage-session-guest-note { color: var(--brass); }
 .stage-session-participants-block > p { color: var(--milk-dim); }
 
@@ -16635,7 +16708,6 @@ body.stage-session-guest .stage-storage-caution,
 body.stage-session-guest .stage-panel[data-panel="project"],
 body.stage-session-guest .stage-panel[data-panel="music"],
 body.stage-session-guest .stage-panel[data-panel="machinery"],
-body.stage-session-guest .stage-panel[data-panel="rigs"],
 body.stage-session-guest .stage-panel[data-panel="light"],
 body.stage-session-guest .stage-panel[data-panel="background"],
 body.stage-session-guest .stage-panel[data-panel="inspector"],
@@ -16819,11 +16891,13 @@ body.stage-session-guest #stage-scene-list {
   .stage-reach-body .reach-legend .m { font-size: 13px; }
   .stage-reach-body .m-full { color: var(--rust-deep); }
   .stage-reach-body .m-part { color: var(--ink-soft); }
-  .stage-reach-body .m-none { color: #b3a68c; }
+  .stage-reach-body .m-none,
+  .stage-reach-body .col-away.m-part { color: var(--ink); }
 
   /* ===== 二つの道具を分ける見出し =====
      ここがこの紙の背骨。配る道具と、配らない道具を、地の色と罫の太さで隔てる。 */
   .stage-reach-body .tool-block { margin-top: 30px; }
+  .stage-reach-body .device-diff-note { margin: 12px 0 0; font-size: 13px; line-height: 1.7; color: var(--ink-soft); }
 
   .stage-reach-body .tool-mark {
     display: flex;
@@ -16925,6 +16999,7 @@ body.stage-session-guest #stage-scene-list {
     color: var(--ink-soft);
     letter-spacing: -.02em;
   }
+  .stage-reach-body tbody td.col-away u { color: var(--ink); }
 
   .stage-reach-body tr.warn th.row { box-shadow: inset 3px 0 0 var(--rust); padding-left: 11px; }
   .stage-reach-body tr.warn th.row i { color: var(--rust-deep); }
@@ -16976,6 +17051,7 @@ body.stage-session-guest #stage-scene-list {
       font-size: 9px;
       letter-spacing: 0;
     }
+    .stage-reach-body tbody td.col-away::before { color: var(--ink); }
     .stage-reach-body tbody td u { font-size: var(--fs-1); }
   }
 
@@ -17006,6 +17082,10 @@ body.stage-session-guest #stage-scene-list {
    見た目（アイコンの大きさ・文字）は変えず、押せる範囲だけ広げている。
    ============================================================ */
 @media (pointer: coarse) {
+  .stage-selected-heading {
+    --stage-selected-action-size: var(--ctrl-lg);
+  }
+
   /* 一覧の行にある操作ボタン（錠・プロフィール・削除）。22×22px しかなかった */
   .stage-cast-lock,
   .stage-cast-profile,
@@ -17254,16 +17334,6 @@ html[data-stage-layout="ipad"] .stage-panel-width-handle:is([data-panel-width="l
 }
 .stage-save-stamps-panel { margin: 0 0 10px; }
 .stage-save-stamps time { color: var(--milk); font-variant-numeric: tabular-nums; }
-.stage-show-elapsed-group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--stage-header-runtime-gap);
-  min-height: var(--stage-history-action-height);
-  color: var(--milk-dim);
-  font-size: 10px;
-  letter-spacing: .06em;
-  white-space: nowrap;
-}
 .stage-header-collaboration { --stage-history-action-height: var(--gamma-icon-box); display: flex; align-items: center; gap: 4px; margin-left: 0; }
 :is(.stage-header-collaboration, .stage-history-actions) .stage-share-open,
 .stage-header-collaboration .stage-release-open {
@@ -17649,9 +17719,9 @@ body.is-timeline-resizing { cursor: row-resize; user-select: none; -webkit-user-
   max-height: calc(var(--stage-timeline-height) - 60px);
   padding: 12px;
   overflow-y: auto;
-  color: var(--stage-timeline-text);
-  background: var(--stage-timeline-panel);
-  border: 1px solid var(--stage-timeline-line);
+  color: var(--milk);
+  background: var(--desk-2);
+  border: 1px solid var(--line-dark);
   border-radius: var(--radius-sm);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
 }
@@ -17661,17 +17731,17 @@ body.is-timeline-resizing { cursor: row-resize; user-select: none; -webkit-user-
   align-items: baseline;
   justify-content: space-between;
   min-height: 34px;
-  border-bottom: 1px solid rgba(120, 105, 86, 0.58);
+  border-bottom: 1px solid var(--line-dark);
 }
 
 .stage-timeline-settings-panel header strong { font-size: 13px; }
-.stage-timeline-settings-panel header span { color: var(--stage-timeline-muted); font-size: 11px; }
+.stage-timeline-settings-panel header span { color: var(--milk-dim); font-size: 11px; }
 .stage-timeline-settings-panel label {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  border-bottom: 1px solid rgba(120, 105, 86, 0.34);
+  border-bottom: 1px solid var(--line-dark);
   cursor: pointer;
 }
 .stage-timeline-settings-panel label:last-child { border-bottom: 0; }
@@ -17680,7 +17750,7 @@ body.is-timeline-resizing { cursor: row-resize; user-select: none; -webkit-user-
   min-height: 16px !important;
   height: 16px;
   margin: 0;
-  accent-color: var(--stage-timeline-accent);
+  accent-color: var(--brass);
 }
 .stage-timeline-settings-panel label span { font-size: 12px; }
 
@@ -17966,10 +18036,10 @@ body.is-timeline-resizing { cursor: row-resize; user-select: none; -webkit-user-
 
 .stage-timeline-row-add {
   display: inline-grid;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
+  flex: 0 0 var(--icon-sm);
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  min-height: var(--icon-sm);
   margin-left: auto;
   padding: 0;
   place-items: center;
@@ -18048,8 +18118,8 @@ body.is-timeline-row-resizing { cursor: ns-resize; user-select: none; -webkit-us
   position: absolute;
   top: 50%;
   display: flex;
-  min-width: 32px;
-  height: 32px;
+  min-width: var(--icon-sm);
+  height: var(--icon-sm);
   padding: 0;
   align-items: center;
   color: var(--stage-timeline-muted);
@@ -18321,9 +18391,9 @@ button.stage-timeline-audio-block:focus-visible {
   gap: 3px;
   min-width: 190px;
   padding: 5px;
-  color: var(--stage-timeline-text);
-  background: var(--stage-timeline-panel);
-  border: 1px solid var(--stage-timeline-accent);
+  color: var(--milk);
+  background: var(--desk-2);
+  border: 1px solid var(--brass);
   border-radius: var(--radius-sm);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
 }
@@ -18347,16 +18417,16 @@ button.stage-timeline-audio-block:focus-visible {
   width: 12px;
   height: 12px;
   margin-right: 9px;
-  border: 1px solid var(--stage-timeline-muted);
+  border: 1px solid var(--edge-control, var(--line-dark));
   border-radius: 50%;
 }
 .stage-timeline-lock-menu-option[aria-checked="true"]::before {
-  border: 4px solid var(--stage-timeline-accent);
+  border: 4px solid var(--brass);
 }
 .stage-timeline-lock-menu-option:hover,
 .stage-timeline-lock-menu-option:focus-visible {
-  background: rgba(239, 231, 214, 0.08);
-  border-color: var(--stage-timeline-line);
+  background: var(--desk-3);
+  border-color: var(--brass);
   outline: none;
 }
 
@@ -18679,8 +18749,6 @@ html:not(.stage-phone-viewer) #stage-canvas-stack.is-single-view .stage-board-fr
 .stage-inline-control .stage-pose-button,
 .stage-inline-control .stage-select { min-width: 0; margin: 0; }
 .stage-header-project { align-self: center; align-items: center; }
-.stage-show-elapsed-group { display: inline-grid; align-content: center; gap: 2px; }
-.stage-show-elapsed { display: block; color: var(--milk); font-size: 13px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .stage-timeline-settings { position: relative; top: auto; right: auto; }
 .stage-timeline-settings-panel { left: 0; right: auto; }
 /* 2026-09-16 本人決定（第3の道）: 列数は画面幅ではなく、このパネル自身の実際の幅で決める。
@@ -18746,8 +18814,10 @@ html:not(.stage-phone-viewer) #stage-canvas-stack.is-single-view .stage-board-fr
  * ★上へ引くとタイムラインが上がるので、取っ手もそれに合わせて上がる。
  *   位置は stage-timeline.js が --stage-timeline-grip-bottom へ入れる
  *   （開いているときはタイムラインの高さ、畳んでいるときは残した帯の高さ）。 */
-.stage-timeline-resize-handle {
+:is(.stage-playback-dock, .stage-timeline-resize-handle) {
   --timeline-grip-face-height: 30px;
+}
+.stage-timeline-resize-handle {
   position: fixed;
   z-index: 47;
   left: 14px;
@@ -18886,8 +18956,8 @@ body.is-setinfo-preview-dragging .stage-setinfo-preview canvas { cursor: grabbin
 .stage-setinfo-frame-width .stage-text-input { width: 90px; min-width: 0; margin: 0; text-align: right; }
 .stage-setinfo-frame-width .stage-step-button {
   flex: 0 0 auto;
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--icon-sm);
+  min-height: var(--icon-sm);
   padding: 0;
   border: 1px solid var(--line-dark);
   background: var(--recess);
@@ -19013,8 +19083,13 @@ html.stage-pwa-tablet .stage-tablet-top-controls .stage-panel-layout-menu button
 }
 
 /* 動く効果のつまみ（2026-10-04 W5 試作） */
-.stage-effects-block { display: grid; gap: 4px; margin-top: 10px; }
+.stage-effects-block { display: grid; gap: 4px; }
 .stage-effects-note { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: var(--stage-ink-sub, #b6a995); }
+html.stage-pwa-tablet .stage-effects-block input[type="range"] { min-height: var(--icon-lg, 44px); }
+html.stage-pwa-tablet [data-tablet-group="special-effects"] .stage-tablet-rail-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 /* P3: the previous panel preferences remain readable by older versions. */
 .stage-panel[data-panel-retired] { display: none !important; }

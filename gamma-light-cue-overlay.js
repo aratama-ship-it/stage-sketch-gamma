@@ -87,7 +87,7 @@
      ★RIG_ENGINE が読めない環境では null を返す＝光だまりは黙って出ない（段階0のまま）。
      ★面のある光（床・奥の壁）だけ。宙・客席は落ちる面が無いので光だまりを作らない。
      ★レーザーは対象外。普通の光に見せないため（gamma-light-cue-overlay 冒頭の警告）。 */
-  const POOL_SURFACES = { floor: true, back: true };
+  const POOL_SURFACES = { floor: true, back: true, ceiling: true };
   function worldOf(point, dims) {
     if (!point) return null;
     return {
@@ -112,7 +112,7 @@
       if (geometry?.lens) from = geometry.lens;
     }
     const deg = Number.isFinite(degOverride) ? degOverride : engine.beamDegOf(fixture, light);
-    const ellipse = (surface === "floor" || surface === "back") ? engine.spotEllipse(from, to, deg, surface) : null;
+    const ellipse = (surface === "floor" || surface === "back" || surface === "ceiling") ? engine.spotEllipse(from, to, deg, surface) : null;
     const doors = engine.frameDoors(fixture, light, surface === "back" || surface === "house" ? "z" : "y");
     const cuts = ellipse ? doors.map(door => engine.doorCutInEllipse(door, ellipse.ea, ellipse.eb)).filter(Boolean) : [];
     const profile = typeof engine.beamProfileOf === "function" ? engine.beamProfileOf(fixture, light) : null;
@@ -137,7 +137,7 @@
     /* 狙い先を面の上へ落とす。軸が面に当たる点が楕円の元なので、
        面から浮いた点をそのまま渡すと楕円の大きさが狂う。 */
     if (surface === "floor") target.z = 0;
-    else target.y = 0;
+    else if(surface === "back") target.y = 0;
     /* 点光源＝灯体のレンズ面（2026-09-27 本人要望）。灯体の形の部品（stage-fixture-body.js）があれば、
        吊り点でなく狙い先へ向いたヘッド先端から光を出し、筋の根元の幅（レンズ口径）も pool に持たせる。
        部品が無ければ従来どおり吊り点から。ホリゾント灯は帯なので対象外。 */
@@ -255,7 +255,8 @@
     const fixtureById = cached.fixtures;
     const fixtures = base.markers.map((marker) => {
       const fixture = fixtureById.get(marker.id);
-      const light = frameLight(record(lights[marker.id]) ? lights[marker.id] : null,cue,marker.id,fixture,dims,options,engine);
+      let light = design.rig?.simpleLighting?.presetId==='round44'&&!(design.rig.simpleLighting.roundRigRevision>=2)&&fixture?.emissionDisabled ? {on:false,level:0} : frameLight(record(lights[marker.id]) ? lights[marker.id] : null,cue,marker.id,fixture,dims,options,engine);
+      if(engine?.canopyLight)light=engine.canopyLight(fixture,design.rig,light);
       /* on は true / false / null（未設定）の3値。未設定を消灯と言い切らない。 */
       const state = !light || light.on === null || light.on === undefined
         ? "unset" : (light.on ? "on" : "off");

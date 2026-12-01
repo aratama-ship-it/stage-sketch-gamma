@@ -9,32 +9,31 @@
 
       {
         id: "show-panel", title: "The Show panel (new, list, export, import, versions)", status: "verified",
-        keywords: ["show", "project", "work", "new", "list", "switch", "export", "import", "open file", "version", "template", "return to previous", "replace"],
+        keywords: ["show", "project", "work", "new", "list", "switch", "export", "import", "open file", "version", "return to previous", "replace"],
         html: `
 <p>Viewing a scene preserves stored prop positions and Undo history. Switching the viewed scene alone does not mark a Mac project as edited. Actual edits still save as usual.</p>
 <p>The version-copy and version-list dialogs close with the top-right close button, Cancel, Esc or the backdrop. Focus returns to the opener, and canceling leaves the show unchanged.</p>
 <p>The ${ui("Show")} panel at the top left is the container for your work.</p>
 ${table(["Item", "What it does"], [
   [ui("Show name"), "The title of the work. It appears in All shows, the export file and the print sheet"],
-  [ui("Version") + " / ＋", "Versions start at v1. ＋ saves and moves to the next version; earlier versions stay in All shows"],
-  [ui("Open project…"), "Projects on this device. Click to open, ✕ to remove. " + ui("Create from a structure template") + " is here too"],
-  [ui("New project"), "A blank show. It starts in Theatre settings (" + ref("venue-gate", "3-2") + ")"],
-  [ui("Sample projects"), "Choose a bundled example and open it as a new project."],
-  [ui("Export project (with audio)"), "Save the show and connected audio as .stageproj.zip. You are asked whether to include the theatre (" + ref("export-json", "Part 11, 11-3") + ")"],
-  [ui("Import project"), "Open a show from a file. The " + ui("Compare before importing") + " window lets you choose " + ui("Open as a separate show") + " or " + ui("Replace the current show")],
+  [ui("Version"), "Versions start at v1. Press the duplicate icon beside Version, then " + ui("Duplicate") + " in the " + ui("Duplicate as another version") + " window. The original stays in All shows"],
+  [ui("Shows…"), "Projects on this device. Click to open, ✕ to remove."],
+  [ui("New"), "A blank show. It starts in Theatre settings (" + ref("venue-gate", "3-2") + ")"],
+  [ui("Export"), "Save the show and connected audio as .stageproj.zip. You are asked whether to include the theatre (" + ref("export-json", "Part 11, 11-3") + ")"],
+  [ui("Import from file"), "Open a show from a file. The " + ui("Compare before importing") + " window lets you choose " + ui("Open as a separate show") + " or " + ui("Replace the current show")],
   [ui("Return to previous show"), "Right after making a new show, a band offers to leave it and go back to the show you had open"]
 ])}
-${fig("03-show-list", "All shows — name, version, number of scenes and date. The open show and bundled samples are marked.", "All shows")}
-<p>${ui("New project from a structure template")} starts a show from a skeleton of acts and chapters.</p>`
+<p>For samples, open <em>Shows…</em> and choose <em>Sample projects</em>. The browser’s folder import link sits below the four buttons.</p>
+${fig("03-show-list", "All shows — name, version, number of scenes and date. The open show and bundled samples are marked.", "All shows")}`
       },
       {
         id: "venue-gate", title: "A new show starts with the theatre", status: "sourced",
         keywords: ["theatre settings", "gate", "band", "cannot press", "greyed out", "dimmed", "blocked", "choose theatre first", "new show", "tabs won't open"],
         html: `
-<p>Press ${ui("New project")} and a “choose the theatre first” band appears while ${ui("Theatre design")} opens. Until then, on the ${ui("Stage")} tab only the ${ui("Show")} panel (All shows, new, import, export) works and everything else is dimmed. ${ui("Equipment placement")}, ${ui("Light design")} and ${ui("3D")} stay closed.</p>
+<p>Press ${ui("New")} and a “choose the theatre first” band appears while ${ui("Theatre design")} opens. Until then, on the ${ui("Stage")} tab only the ${ui("Show")} panel (All shows, new, import, export) works and everything else is dimmed. ${ui("Equipment placement")}, ${ui("Light design")} and ${ui("3D")} stay closed.</p>
 ${steps([
   "In " + ui("Theatre design") + ", choose a preset or build a shape (" + ref("venue-presets", "Part 5, 5-2") + ").",
-  "Press " + ui("Apply this theatre") + ".",
+  "Press " + ui("Apply this theatre") + ". In the confirmation window, press " + ui("Apply these settings") + ".",
   "The band disappears and every panel and tab opens."
 ])}
 <p>To leave an unfinished new show for another one, open it from ${ui("All shows")} or use ${ui("Return to previous show")} in the band. If the band stays after the theatre has been applied, press the ${ui("Stage")} tab again or reload the page.</p>`
@@ -87,7 +86,7 @@ ${note("Avoid zero-second times", "Real transitions are never zero seconds, and 
         id: "transition", title: "Transitions (animation, seconds, blackouts, notes, walking)", status: "sourced",
         keywords: ["transition", "animation", "move", "walk", "seconds", "blackout", "dark", "note", "cue", "duration", "replay", "play"],
         html: `
-<p>When you move to the next scene, pieces travel from their old positions to the new ones along their routes. Performers walk with their feet on the ground and keep their set pose while standing still. Machinery (lifts, revolves, curtains) moves to its new value.</p>
+<p>When you move to the next scene, pieces travel from their old positions to the new ones along their routes. Performers walk with their feet on the ground and keep their set pose while standing still. A stage lift moves to the height set for the next scene.</p>
 ${table(["Setting", "Where", "Meaning"], [
   [ui("Transition animation") + " on/off", "Settings → show-specific settings", "Off makes pieces jump instantly when scenes change. Saved with the show"],
   [ui("Default transition duration") + " (2.0 s by default)", "Settings → show-specific settings", "The playback length of the transition animation. Saved with the show"],
@@ -95,6 +94,7 @@ ${table(["Setting", "Where", "Meaning"], [
   ["Blackout", "Scene details / transition frame", "The change goes fully dark before the next scene comes up. A blackout mark appears in the list"],
   ["Transition note", "Transition frame in the list", "“What happens in this transition — performers, set pieces, cues and so on”. Appears in the stage management Q sheet"]
 ])}
+<p>In the scene list’s transition frame, choose ${ui("Performer movement timing")} below the travel time. ${ui("Start and arrive together (default)")} aligns everyone’s departure and arrival. With ${ui("Same speed, start together")}, performers going a shorter distance arrive first. With ${ui("Same speed, arrive together")}, they wait before starting. Both same-speed options match the average speed while each performer is moving. Climbs, descents and blackout transitions work as before.</p>
 <p>To watch a transition again, press ⟲ (transition) in the scene bar.</p>
 ${vid("transition-walk", "The sample “Romeo and Juliet” in full screen (F), stepping forward with ↓. Performers walk across, and a change with a blackout goes dark before coming up.")}`
       },
@@ -130,7 +130,7 @@ ${table(["Button", "What it does"], [
         keywords: ["delete", "remove", "deleted by mistake", "undo", "history", "confirm", "restore"],
         html: `
 <p>The ✕ on a scene row opens a confirmation window. Tick ${ui("I confirm that I want to delete it")}, then press ${ui("Delete")}. For a section row it is ${ui("Delete this section")} (the scenes inside go too).</p>
-<p>Right after deleting, ${kbd("⌘Z")} (${ui("Undo")}) brings it back. Edits to scene notes (descriptions) can be undone too (v0.2.16). The undo history has a size limit, so very many large operations push the oldest steps out. If a whole show is gone, import your exported copy with ${ui("Import project")}.</p>`
+<p>Right after deleting, ${kbd("⌘Z")} (${ui("Undo")}) brings it back. Edits to scene notes (descriptions) can be undone too (v0.2.16). The undo history has a size limit, so very many large operations push the oldest steps out. If a whole show is gone, import your exported copy with ${ui("Import from file")}.</p>`
       }
     ]
   });

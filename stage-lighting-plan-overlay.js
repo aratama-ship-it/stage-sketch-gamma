@@ -16,6 +16,7 @@
     if (!record(rawStore) || !Array.isArray(rawStore.plans) || typeof planId !== "string" || !planId) return null;
     const plan = rawStore.plans.find((item) => record(item) && item.id === planId);
     if (!plan || !record(plan.design) || !record(plan.design.rig)) return null;
+    if(plan.design.format==="shosai.light-design"&&![1,2,3,4].includes(plan.design.version))return null;
     return plan;
   }
 
@@ -24,8 +25,9 @@
       .filter(record)
       .map((truss) => ({
         id: typeof truss.id === "string" ? truss.id : "",
-        u0: 0,
-        u1: 1,
+        u0: truss.axis==='depth'?truss.u:truss.span?.[0]??0,
+        u1: truss.axis==='depth'?truss.u:truss.span?.[1]??1,
+        ...(truss.axis==='depth'?{axis:'depth',v0:truss.span?.[0]??0,v1:truss.span?.[1]??1}:{}),
         v: clamp(finite(truss.v, 0.5), 0, 1),
         h: Math.max(0, finite(truss.h, 0)),
       }))
@@ -49,7 +51,12 @@
       conceptual: true,
     };
     if (!marker.id) return null;
-    if(mount.type === "position"){
+    if(rig?.simpleLighting?.presetId==='round44'){
+      const p=root.RIG_ENGINE?.fixtureWorld(fixture,rig,dims);
+      if(!p)return null;
+      marker.u=p.x/dims.W+.5;marker.v=p.y/dims.D;marker.h=p.z;
+      marker.outside=marker.u<0||marker.u>1||marker.v<0||marker.v>1;marker.conceptual=false;
+    } else if(mount.type === "position"){
       let p;try{p=root.GAMMA_LIGHT_MODEL?.positionLayout?.world(rig,mount,dims);}catch(_){return null;}
       if(!p)return null;marker.u=p.x/dims.W+.5;marker.v=p.y/dims.D;marker.h=p.z;marker.outside=marker.u<0||marker.u>1||marker.v<0||marker.v>1;marker.conceptual=false;
     } else if (mount.type === "truss") {
@@ -94,6 +101,7 @@
 
   function overlayForPlan(plan) {
     if (!plan || !record(plan.design) || !record(plan.design.rig)) return null;
+    if(plan.design.format==="shosai.light-design"&&![1,2,3,4].includes(plan.design.version))return null;
     const dims = record(plan.stageBasis && plan.stageBasis.dims) ? plan.stageBasis.dims
       : (record(plan.design.stage) ? plan.design.stage : {});
     const trusses = normalisedTrusses(plan);

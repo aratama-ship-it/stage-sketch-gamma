@@ -130,7 +130,7 @@
     add.disabled = view.points.length >= 5;
     add.title = t(add.disabled ? '見る位置は最大5点です。追加するには点を削除してください。' : '平面図に見る位置を追加');
     remove.title = active ? `${shownLabel(active)}：${t('選択した点を削除')}` : t('見る位置を選択してください。');
-    reset.title = t(view.canReset ? '見る位置を編集前の状態に戻す' : '見る位置は編集前の状態です。');
+    editor.setResetButtonLabels(reset, view.canReset ? undefined : '見る位置は編集前の状態です。');
     add.textContent = window.GAMMA_UI_TEXT?.(adding ? '配置を取り消す' : '＋ 点を置く') || (adding ? '配置を取り消す' : '＋ 点を置く');
     add.setAttribute('aria-pressed', String(adding));
     reset.disabled = !view.canReset;

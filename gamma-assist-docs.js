@@ -1,5 +1,14 @@
 const {DOCS_KINDS,DOCS_LANGS,collectDocs,readRunText}=await import('./gamma-assist-docs-data.js');
-export function draftText(d,text,t){return t('docs.result',{title:d.title,page:d.page,pages:d.pages})+'\n'+(d.kind==='translate'?t('docs.original')+'\n'+d.records.map(r=>r.label+'\n'+r.text).join('\n\n')+'\n\n':'')+text;}
+export function draftText(d,text,t){
+ const recipient=d.kind==='performer'?t('docs.cast')+' — '+d.source+'\n':'';
+ return t('docs.result',{title:d.title,page:d.page,pages:d.pages})+'\n'+recipient+(d.kind==='translate'?t('docs.original')+'\n'+d.records.map(r=>r.label+'\n'+r.text).join('\n\n')+'\n\n':'')+text;
+}
+export function draftFilename(d,castNumber){
+ const name=d.kind==='performer'
+  ? '-'+castNumber+'-'+([...d.source.replace(/[^\p{L}\p{N}\p{M}]+/gu,'-').replace(/^-|-$/g,'')].slice(0,40).join('')||'performer')
+  : '';
+ return 'stage-sketch-draft-'+d.kind+name+'-'+d.page+'.txt';
+}
 export function mount({panel,t,send,bridge}){
  const doc=panel.ownerDocument,root=doc.defaultView,input=panel.querySelector('[data-assist=input]');
  const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-docs.css';doc.head.append(css);
@@ -53,8 +62,11 @@ export function mount({panel,t,send,bridge}){
  for(const s of [mode,runSelect,sceneSelect,cast,source,language])s.addEventListener('change',()=>load());
  prev.addEventListener('click',()=>{page--;load(false);});next.addEventListener('click',()=>{page++;load(false);});
  details.addEventListener('toggle',()=>{if(details.open)load();});
- for(const event of ['stage-scene-change','stage-session-view-change','stage-run-of-show-change'])root.addEventListener(event,()=>{lastScope='';lastDraft='';if(details.open)load();});
- async function prepare(){if(!payload||loading)throw Error('docs');const expected=JSON.stringify(payload);await load(false);if(!payload||JSON.stringify(payload)!==expected){errorKey='docs.changed';refresh(busy,ended);throw Error('docs');}pending=structuredClone(payload);pendingSource={sceneId:sceneSelect.value,projectId:lastScope};return {docs:pending};}
+ for(const event of ['stage-scene-change','stage-session-view-change','stage-run-of-show-change'])root.addEventListener(event,()=>{lastDraft='';if(details.open)load(false);});
+ const scope=()=>({sceneId:sceneSelect.value,projectId:lastScope,
+  ...(mode.value==='performer'?{castId:cast.value,castNumber:cast.selectedIndex+1}:{}),
+  ...(mode.value==='runNotes'?{runId:runSelect.value}:{})});
+ async function prepare(){if(!payload||loading)throw Error('docs');const expected=JSON.stringify([payload,scope()]);await load(false);if(!payload||JSON.stringify([payload,scope()])!==expected){errorKey='docs.changed';refresh(busy,ended);throw Error('docs');}pending=structuredClone(payload);pendingSource=scope();return {docs:pending};}
  function after(_mode,text){
   if(!pending)return;const selected=pending;pending=null;
   if(selected.kind!=='translate'){lastDraft=text;lastDraftScene=pendingSource.sceneId;lastDraftProject=pendingSource.projectId;}
@@ -64,9 +76,9 @@ export function mount({panel,t,send,bridge}){
   const copy=doc.createElement('button'),download=doc.createElement('button'),resultStatus=doc.createElement('span');
   resultStatus.className='assist-status';resultStatus.setAttribute('role','status');
   for(const [b,key] of [[copy,'copy'],[download,'export']]){b.type='button';b.className='assist-draft';b.textContent=t('docs.'+key);b.dataset.assistDocs=key;}
-  const content=draftText(selected,text,t);
+  const content=draftText(selected,text,t),filename=draftFilename(selected,pendingSource.castNumber);
   copy.addEventListener('click',async()=>{copy.disabled=true;try{await root.navigator.clipboard.writeText(content);resultStatus.textContent=t('docs.copied');resultStatus.classList.remove('is-error');}catch{resultStatus.textContent=t('docs.copyFailed');resultStatus.classList.add('is-error');}finally{copy.disabled=false;}});
-  download.addEventListener('click',()=>{let url;try{url=root.URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));const a=doc.createElement('a');a.href=url;a.download='stage-sketch-draft-'+selected.kind+'-'+selected.page+'.txt';doc.body.append(a);a.click();a.remove();resultStatus.textContent=t('docs.exported');resultStatus.classList.remove('is-error');}catch{resultStatus.textContent=t('docs.exportFailed');resultStatus.classList.add('is-error');}finally{if(url)root.setTimeout(()=>root.URL.revokeObjectURL(url),1000);}});
+  download.addEventListener('click',()=>{let url;try{url=root.URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));const a=doc.createElement('a');a.href=url;a.download=filename;doc.body.append(a);a.click();a.remove();resultStatus.textContent=t('docs.exported');resultStatus.classList.remove('is-error');}catch{resultStatus.textContent=t('docs.exportFailed');resultStatus.classList.add('is-error');}finally{if(url)root.setTimeout(()=>root.URL.revokeObjectURL(url),1000);}});
   actions.append(copy,download,resultStatus);row.append(scope,actions);
  }
  refresh();return {isMode:value=>value==='docs',text:(_mode,value)=>String(value||'').trim()||t('docs.prompt.'+mode.value),prepare,after,refresh};

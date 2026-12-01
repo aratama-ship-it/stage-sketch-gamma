@@ -360,7 +360,7 @@
     const legs = showOn("legs") ? legPieces() : [];
     if (!showOn("border")) return legs;
     const ahead = E.clamp(E.finite(c.borderAhead, 0.04), 0, 0.3);
-    const list = legs.concat(state.rig.trusses.map((t, i) => {
+    const list = legs.concat(state.rig.trusses.filter(t=>t.axis!=="depth").map((t, i) => {
       const b = borderSetting(t);
       return {
         id: `border-${t.id}`, kind: "curtain", name: i === 0 ? "一文字幕" : "", curtainKind: "border",
@@ -651,12 +651,15 @@
   // Q browsing is view state. Keep the scene's saved look separate from the selected Q.
   const viewedCueIds = new Map();
   // External navigation is view state: show the selected Q immediately, without GO/follow or a saved edit.
-  function viewLightCue(sceneId, cueId) {
+  function viewLightCue(sceneId, cueId, {fixtureId} = {}) {
+    if (window.GAMMA_SIMPLE_LIGHT_UI?.blockNavigation(sceneId, cueId)) return false;
     const index = state.scenes.findIndex(sc => sc.id === sceneId);
     const target = state.scenes[index];
     if (!target || !(target.lxq || []).some(q => q.id === cueId)) return false;
+    if (fixtureId && !fixtureById(fixtureId)) return false;
     stop(); lxFollowCancel(); lxFadeStop();
     state.sceneIndex = index; state.sel.clear();
+    if (fixtureId) state.sel.add(fixtureId);
     viewedCueIds.set(sceneId, cueId);
     home(); renderAll();
     const card = document.querySelector(`.lxcard[data-lx-id="${CSS.escape(cueId)}"]`);
@@ -664,13 +667,81 @@
     window.dispatchEvent(new Event("gamma-light-cue-view"));
     return true;
   }
-  const viewedCue = sc => (sc?.lxq || []).find(q => q.id === viewedCueIds.get(sc.id));
+  const viewedCue = sc => (sc?.lxq || []).find(q => q.id === (detailPreview?.sceneId === sc.id ? detailPreview.cueId : viewedCueIds.get(sc.id)));
+  function selectionForAssist() {
+    const sc=scene(),q=viewedCue(sc);
+    if(state.mode!=='move'||state.sel.size!==1||!q)return null;
+    const f=fixtureById(state.sel.values().next().value);
+    return f?{sceneId:sc.id,scene:sc.name||'',cueId:q.id,no:String(q.no),fixtureId:f.id,
+      fixture:[label(f.id),f.name].filter(Boolean).join(' ')}:null;
+  }
   const visibleCue = sc => viewedCue(sc)?.cue || sc.cue;
   const cue = () => drawCueOverride || visibleCue(scene());
   const lightOf = (fid) => cue().lights[fid] || null;
   const fixtureById = (id) => state.rig.fixtures.find((f) => f.id === id) || null;
   const groupOf = (fid) => cue().groups.find((g) => g.members.includes(fid)) || null;
   const uid = (p) => `${p}${state.seq++}`;
+
+  // The detailed controls (including callbacks holding a point or fixture)
+  // work on these copies from their first write. Host builds and recovery read
+  // the original editor state, which still contains the Simple draft's rig.
+  const detailFields = ["dims", "motion", "rig", "scenes", "palette", "levelCurve", "curtains", "fixtureAlternatives", "fixtureGroups", "sl", "slLive"];
+  const detailValues = () => Object.fromEntries(detailFields.map(key => [key, state[key]]));
+  let detailPreview = null;
+  function withoutDetailPreview(read) {
+    if (!detailPreview) return read();
+    const preview = detailPreview, working = detailValues();
+    detailPreview = null;
+    Object.assign(state, preview.original);
+    try { return read(); }
+    finally { Object.assign(state, working); detailPreview = preview; }
+  }
+  function openDetailPreview(sceneId, cueId, cue, timing) {
+    const original = detailValues();
+    const working = structuredClone(original);
+    const row = working.scenes.find(sc => sc.id === sceneId);
+    const q = row?.lxq.find(q => q.id === cueId);
+    if (!row || (cueId && !q)) return false;
+    stop(); lxFollowCancel(); lxFadeStop();
+    if (q) { q.cue = structuredClone(cue); if (timing) q.timing = structuredClone(timing); }
+    else row.cue = structuredClone(cue);
+    Object.assign(state, working);
+    detailPreview = { original, sceneId, cueId, start: snapshot(null) };
+    return true;
+  }
+  function cancelWheelCommit() { clearTimeout(wheelTimer); wheelTimer = 0; state.spreadHint = null; }
+  function closeDetailPreview() {
+    if (!detailPreview) return;
+    cancelWheelCommit();
+    detailGesture = null;
+    state.drag = null;
+    cancelPendingDraw();
+    Object.assign(state, detailPreview.original);
+    detailPreview = null;
+  }
+  let detailGesture = null;
+  function cancelDetailGesture() {
+    if (!detailPreview || (!detailGesture && !wheelTimer)) return false;
+    detailGesture = null;
+    window.GAMMA_SIMPLE_LIGHT_UI.resetDetail();
+    return true;
+  }
+  function bindDetailColor(input, preview, change) {
+    const initial = input.value;
+    input.oninput = () => {
+      if (detailPreview) detailGesture = input;
+      preview();
+    };
+    input.onchange = () => {
+      if (detailPreview && input.value === initial) {
+        cancelDetailGesture();
+        return;
+      }
+      detailGesture = null;
+      change();
+    };
+    input.onblur = () => { if (detailGesture === input) cancelDetailGesture(); };
+  }
 
   /* ---------- 履歴（モーダル内Undo） ---------- */
   /* R-11（2026-09-17）: 灯体グループも履歴に含める。含めないと「戻る」でグループだけ取り残される。 */
@@ -695,7 +766,8 @@
   }
   // Compare only lighting content. Scene names and stage pieces are supplied by the host
   // and may change without an LX edit; undoing the last edit must also clear the prompt.
-  const applyFingerprint = () => JSON.stringify({ dims: state.dims, motion: state.motion, rig: state.rig,
+  const applyFingerprint = () => withoutDetailPreview(editorFingerprint);
+  const editorFingerprint = (rig = state.rig) => JSON.stringify({ dims: state.dims, motion: state.motion, rig,
     scenes: state.scenes.map(sc => ({ id: sc.id, lx: sc.lx, lxq: sc.lxq,
       entry: sc.entry, cue: sc.cue })), palette: state.palette,
     levelCurve: state.levelCurve, curtains: state.curtains,
@@ -711,7 +783,7 @@
     state.dirty = applyFingerprint() !== appliedFingerprint;
     const button = $("apply");
     if (button) {
-      button.disabled = !state.dirty && !cueSyncPending;
+      button.disabled = !!detailPreview || (!state.dirty && !cueSyncPending);
       button.classList.toggle("needs-apply", state.dirty || cueSyncPending);
       button.title = state.dirty || cueSyncPending
         ? "変更した配置と照明デザインを現在のショーのLXキューへ適用"
@@ -730,6 +802,7 @@
     if (state.history.length > 100) state.history.shift();
   }
   function commit(label) {
+    if (detailPreview) { commitDetailPreview(); return; }
     if (sameSnapshot(snapshot(), baseline)) { renderAll(); return; }
     window.dispatchEvent(new Event("gamma-light-draft-edit"));
     if (lxFade) lxFadeStop();
@@ -744,11 +817,23 @@
     if (label) toast(label, "元に戻す", undo);
     renderAll();
   }
-  function syncFixedSetupEdits() {
-    const before = readSnapshot(baseline);
+  function detailPreviewChanged(preview) {
+    return !sameSnapshot(snapshot(preview.start), preview.start);
+  }
+  function commitDetailPreview() {
+    const preview = detailPreview;
+    detailGesture = null;
+    cancelWheelCommit();
+    if (!detailPreviewChanged(preview)) { renderAll(); return; }
+    syncFixedSetupEdits(preview.start);
+    window.GAMMA_SIMPLE_LIGHT_UI.commitDetail();
+  }
+  function syncFixedSetupEdits(start = baseline) {
+    const before = readSnapshot(start);
     const previous = before.scenes.find(sc => sc.id === scene().id);
     const current = cue();
-    const previousCue = (previous?.lxq || []).find(q => q.id === viewedCueIds.get(scene().id))?.cue || previous?.cue;
+    const editingId = detailPreview ? detailPreview.cueId : viewedCueIds.get(scene().id);
+    const previousCue = (previous?.lxq || []).find(q => q.id === editingId)?.cue || previous?.cue;
     for (const fixture of state.rig.fixtures) {
       if (fixture.kind !== 'fixed') continue;
       const light = current.lights[fixture.id], old = previousCue?.lights?.[fixture.id];
@@ -759,8 +844,10 @@
         if (light[key] !== undefined && JSON.stringify(light[key]) !== JSON.stringify(old[key]))
           patch[key] = JSON.parse(JSON.stringify(light[key]));
       if (!Object.keys(patch).length) continue;
-      fixture.fixedSetup = { ...fixture.fixedSetup, ...JSON.parse(JSON.stringify(patch)) };
       const edits = window.GAMMA_LIGHT_MODEL.fixedSetupDelta(old, light).filter(edit=>!fixture.cueColor || edit.path[0]!=='color');
+      if (detailPreview && fixture.fixedSetup) {
+        window.GAMMA_LIGHT_MODEL.patchFixedSetup({cue:{lights:{[fixture.id]:fixture.fixedSetup}}},fixture.id,edits);
+      } else fixture.fixedSetup = { ...fixture.fixedSetup, ...patch };
       for (const row of [...state.scenes, ...(state.fixtureAlternatives || []).map(item => item.native)])
         window.GAMMA_LIGHT_MODEL.patchFixedSetup(row, fixture.id, edits);
     }
@@ -777,7 +864,7 @@
     if (Array.isArray(o.levelCurve) && o.levelCurve.length === LEVEL_CURVE_POINTS) state.levelCurve = o.levelCurve.slice();
     if (o.curtains) state.curtains = { ...state.curtains, ...o.curtains };
     if (Array.isArray(o.fixtureGroups)) state.fixtureGroups = o.fixtureGroups;   // R-11
-    if ([1, 2, 3].includes(o.designVersion)) state.designVersion = o.designVersion;
+    if ([1, 2, 3, 4].includes(o.designVersion)) state.designVersion = o.designVersion;
     if (o.migrationKey === null || (typeof o.migrationKey === "string" && migrationRecords.has(o.migrationKey))) state.migrationKey = o.migrationKey;
     if(o.positionLayoutRollbackKey===null || migrationRecords.has(o.positionLayoutRollbackKey))state.positionLayoutRollbackKey=o.positionLayoutRollbackKey;
     state.sel = new Set([...state.sel].filter(fixtureById));
@@ -935,6 +1022,11 @@
   const planBox = () => {
     const w = logicalWidth(plan), h = logicalHeight(plan), d = state.dims;
     const padX = PAD.planX * 2, padT = PAD.planT * 2, padB = PAD.planB * 2;
+    if(state.rig.simpleLighting?.presetId==='round44') {
+      const radius=Math.max(d.W/2,d.D/2);
+      const scale=Math.min((w-2*padX)/(2*radius),(h-padT-padB)/(2*radius));
+      return {x:w/2-d.W*scale/2,y:padT+(h-padT-padB)/2-d.D*scale/2,w:d.W*scale,h:d.D*scale};
+    }
     const b=fitBox({ x: padX, y: padT, w: w - padX * 2, h: h - padT - padB }, d.W / (d.D+(distanceMetric?12:0)));
     if(distanceMetric)b.h*=d.D/(d.D+12);return b;
   };
@@ -942,6 +1034,11 @@
   const secBox = (cv, kind) => {
     const d = state.dims, padX = PAD.secX * 2;
     const avail = { x: padX, y: PAD.secT * 2, w: logicalWidth(cv) - padX * 2, h: logicalHeight(cv) - (PAD.secT + PAD.secB) * 2 };
+    if(state.rig.simpleLighting?.presetId==='round44') {
+      const radius=Math.max(d.W/2,d.D/2);
+      const b=fitBox(avail,2*radius/d.H),axis=kind==='front'?d.W:d.D;
+      return {x:b.x+(2*radius-axis)*b.w/(4*radius),y:b.y,w:b.w*axis/(2*radius),h:b.h};
+    }
     if(kind!=="front" && sideCropped()) {
       // Crop above the performers without shrinking metres or moving the floor.
       avail.h=Math.round(d.H*sectionScale)*2;
@@ -1150,7 +1247,7 @@
     });
   }
   const figureLayoutObserver = new ResizeObserver(refreshPanelLayout);
-  for (const node of [document.querySelector('.figgrid'),document.querySelector('.sec.front .sechead'), ...detailCanvases, window.frameElement].filter(Boolean)) figureLayoutObserver.observe(node);
+  for (const node of [document.querySelector('.figgrid'), ...document.querySelectorAll('.sec.front .sechead,.sec.side.l .sechead'), ...detailCanvases, window.frameElement].filter(Boolean)) figureLayoutObserver.observe(node);
   document.addEventListener('visibilitychange', refreshPanelLayout);
   $("panel-layout-reset").onclick = () => {
     Object.assign(panelLayout, { leftExtra: 0, fixtureShare: 0.5, leftWidth: 0, rightWidth: 0 });
@@ -1263,7 +1360,7 @@
   const levelOf = (l) => E.levelOf(l);
   const isLit = (l) => E.isLit(l);
   const soloMuted = (fid) => state.mode === "move" && state.solo && !state.sel.has(fid);
-  const visibleLight = (f, l) => Boolean(f) && !soloMuted(f.id) && isLit(l);
+  const visibleLight = (f, l) => Boolean(f) && !(state.rig.simpleLighting?.presetId==='round44'&&!(state.rig.simpleLighting.roundRigRevision>=2)&&f.emissionDisabled) && !soloMuted(f.id) && isLit(l);
   /* カーブは「動かせる点」で持つ（2026-09-13 本人要望「一点を動かしたら滑らかな弧になるように」）。
      0%・25%・50%・75%・100% の5点。横位置は固定で、縦だけドラッグして決める。
      以前はなぞった跡を33目盛りそのまま覚えていたので、線がガタついた。 */
@@ -1317,13 +1414,13 @@
     return seq && Number.isFinite(Number(seq.rank)) ? Math.round(Number(seq.rank)) + 1 : null;
   };
   // 点ける。強さが0のまま点けても光らないので、そのときは全開に戻す
-  function turnOn(fid) { if (isBallFixture(fid)) { ensureBallCue(fid, true); return; } ensureOn(fid); const l = lightOf(fid); if (l && levelOf(l) <= 0) setLight(fid, { level: 100 }); }
+  function turnOn(fid) { if(state.rig.simpleLighting?.presetId==='round44'&&!(state.rig.simpleLighting.roundRigRevision>=2)&&state.rig?.fixtures?.find(f=>f.id===fid)?.emissionDisabled)return; if (isBallFixture(fid)) { ensureBallCue(fid, true); return; } ensureOn(fid); const l = lightOf(fid); if (l && levelOf(l) <= 0) setLight(fid, { level: 100 }); }
   const LEVEL_WORD = (v) => (v <= 0 ? "消灯" : v < 25 ? "かすか" : v < 55 ? "暗め" : v < 85 ? "普通" : "全開");
 
   /* 一覧や絞り込みに出す状態。未設定と消灯は分けず、どちらも「オフ」として見せる
      （2026-09-13 本人要望「つけるという表現はなしに／最初から全部オフに」）。
      データの上では未設定（on:null）のままなので、まとめて変更が「未設定は点けてから」を判断できる。 */
-  const lightState = (fid) => { const l = lightOf(fid); if (isBallFixture(fid)) return (!soloMuted(fid) && l && l.on === true) ? "on" : "off"; if (soloMuted(fid) || !l || l.on !== true || levelOf(l) <= 0) return "off"; return (l.path && l.path.kind !== "still") ? "move" : "on"; };
+  const lightState = (fid) => { if(state.rig.simpleLighting?.presetId==='round44'&&!(state.rig.simpleLighting.roundRigRevision>=2)&&state.rig?.fixtures?.find(f=>f.id===fid)?.emissionDisabled)return "off"; const l = lightOf(fid); if (isBallFixture(fid)) return (!soloMuted(fid) && l && l.on === true) ? "on" : "off"; if (soloMuted(fid) || !l || l.on !== true || levelOf(l) <= 0) return "off"; return (l.path && l.path.kind !== "still") ? "move" : "on"; };
   const STATE_LABEL = { off: "オフ", on: "オン", move: "動き" };
 
   /* ---------- 配置の操作 ---------- */
@@ -1339,6 +1436,11 @@
   function mirrorPlacementMount(mount) {
     if (!mount || mount.type === "cyc") return null;
     if (mount.type === "side") return E.mirrorMount(mount);
+    if(mount.type==='truss'&&E.trussById(state.rig,mount.trussId)?.axis==='depth') {
+      const original=E.trussById(state.rig,mount.trussId);
+      const opposite=state.rig.trusses.find(t=>t.axis==='depth'&&Math.abs(t.u-(1-original.u))<1e-8&&t.h===original.h);
+      return opposite?{...mount,trussId:opposite.id}:null;
+    }
     if (mount.type === "truss" || mount.type === "front" || mount.type === "floor") {
       return { ...mount, u: E.clamp(1 - E.finite(mount.u, 0.5), 0, 1) };
     }
@@ -1660,6 +1762,7 @@
 
   /* ---------- 動きの操作 ---------- */
   function setLight(fid, patch) {
+    if(state.rig.simpleLighting?.presetId==='round44'&&!(state.rig.simpleLighting.roundRigRevision>=2)&&state.rig?.fixtures?.find(f=>f.id===fid)?.emissionDisabled)patch={...patch,on:false,level:0};
     const c = cue(), old = c.lights[fid] || editableLight(fid) || E.newLightCue({ on: null });
     if (Object.keys(patch).every(key => JSON.stringify(old[key]) === JSON.stringify(patch[key]))) return;
     c.lights[fid] = { ...old, ...patch };
@@ -1669,6 +1772,7 @@
   function defaultAim(f) {
     const m = (f && f.mount) || {};
     if (E.isLaser && E.isLaser(f)) return { surface: "air", a: E.newPoint({ u: 0.5, v: 0.82, hM: 2.2 }) };
+    if(state.rig.simpleLighting?.presetId==='round44')return {surface:"air",a:E.newPoint({u:.5,v:.5,hM:1})};
     if (m.type === "floor") return { surface: "air", a: E.newPoint({ u: E.clamp(0.5 + ((m.u || 0.5) - 0.5) * 0.5, 0, 1), v: E.clamp((m.v || 0.5) + 0.05, 0, 1), hM: 3.5 }) };
     // ホリゾントライトは真上の壁を狙う。高さは幕のちょうど半分あたり＝ウォッシュの定位置
     if (m.type === "cyc") return { surface: "back", a: E.newPoint({ u: 0.5, v: 0, hM: E.clamp(state.dims.H * 0.55, 0.5, state.dims.H) }) };
@@ -1883,10 +1987,11 @@
     // button gets its own initial render; availability remains owned by callers.
     const iconKey = `${playing}:${lamp}`;
     if (transportButtonIcons.get(button) !== iconKey) {
-      const lampIcon = lamp ? '<svg class="light-program-lamp" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 2h6M8 2v3M5 5h6l1 5H4l1-5ZM5 12l-2 2m5-2v3m3-3 2 2"/></svg>' : '';
-      button.innerHTML = lampIcon + (playing
-        ? '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4.2 3.2h2.9v9.6H4.2zM8.9 3.2h2.9v9.6H8.9z"/></svg>'
-        : '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5 3.2v9.6L12.8 8 5 3.2Z"/></svg>');
+      const glyph = playing ? '<path d="M4.2 3.2h2.9v9.6H4.2zM8.9 3.2h2.9v9.6H8.9z"/>' : '<path d="M5 3.2v9.6L12.8 8 5 3.2Z"/>';
+      // The lamp + play pair is ONE svg so it fills the 34px box like the plain play button (owner 2026-11-15).
+      button.innerHTML = lamp
+        ? '<svg class="light-program-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="light-program-lamp" d="M5.2 4.5h5.6M8 4.5v2.4M5.6 6.9h4.8l1 5.1H4.6l1-5.1ZM5.4 14.4l-1.6 2.4M8 14.4v3.8m2.6-3.8 1.6 2.4"/>' + (playing ? '<path d="M14 5.5h2.2v13H14zM17.6 5.5h2.2v13h-2.2z"/>' : '<path d="M13.6 5.5v13l6-6.5-6-6.5Z"/>') + '</svg>'
+        : '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">' + glyph + '</svg>';
       transportButtonIcons.set(button, iconKey);
     }
     for (const [name, value] of [["title", label], ["aria-label", label], ["aria-pressed", String(playing)], ["aria-keyshortcuts", shortcut]]) {
@@ -2135,6 +2240,7 @@
     //   照明デザインの平面図では不要とのことで表示しない。バトン位置の線自体は残す。
     state.rig.trusses.forEach((t) => {
       const Y = B.y + t.v * B.h; const sel = state.selTruss === t.id && state.mode === "place";
+      if(t.axis||t.span){const [a,b]=E.trussWorld(t,d).map(P);pctx.strokeStyle=sel?"#d3ac59":"rgba(156,130,63,0.75)";pctx.lineWidth=sel?6:4;pctx.beginPath();pctx.moveTo(a.X,a.Y);pctx.lineTo(b.X,b.Y);pctx.stroke();return;}
       pctx.strokeStyle = sel ? "#d3ac59" : "rgba(156,130,63,0.75)"; pctx.lineWidth = sel ? 6 : 4;
       pctx.beginPath(); pctx.moveTo(B.x - 24, Y); pctx.lineTo(B.x + B.w + 24, Y); pctx.stroke();
     });
@@ -2151,8 +2257,8 @@
     if (state.tool === "fixture" && hv && hv.canvas === "plan") {
       const t = E.trussById(state.rig, state.selTruss);
       if (t) {
-        const Y = B.y + t.v * B.h; const near = Math.abs(hv.Y - Y) < 60 && hv.X >= B.x && hv.X <= B.x + B.w;
-        if (near) { drawFixtureMark(pctx, hv.X, Y, "square", { ghost: true }); pctx.fillStyle = "rgba(240,231,214,0.85)"; pctx.font = "18px sans-serif"; pctx.fillText(`奥から${E.trussRow(state.rig, t.id)}列目に置く`, hv.X + 18, Y - 44); }
+        const depth=t.axis==="depth",X=depth?B.x+t.u*B.w:hv.X,Y=depth?hv.Y:B.y+t.v*B.h; const near = depth?Math.abs(hv.X-X)<60&&hv.Y>=B.y&&hv.Y<=B.y+B.h:Math.abs(hv.Y-Y)<60&&hv.X>=B.x&&hv.X<=B.x+B.w;
+        if (near) { drawFixtureMark(pctx, X, Y, "square", { ghost: true }); pctx.fillStyle = "rgba(240,231,214,0.85)"; pctx.font = "18px sans-serif"; pctx.fillText(`奥から${E.trussRow(state.rig, t.id)}列目に置く`, hv.X + 18, Y - 44); }
         else { pctx.fillStyle = "rgba(240,231,214,0.6)"; pctx.font = "18px sans-serif"; pctx.fillText("バトンの上をクリックしてください", B.x + B.w / 2 - 130, B.y + B.h + 44); }
       }
     }
@@ -2214,6 +2320,7 @@
         const o = { fixture: f, sel: isSel(f.id), st: lightState(f.id), color: (lightOf(f.id) || {}).color, no: showOn("no") ? label(f.id) : "", moving: E.isMoving(f), step: strobeStepOf(f.id), outline: planFixtureOutline };
         if (f.mount.type === "cyc") o.bar = cycFixtureBar(P, f);
         drawFixtureMark(pctx, X, Y, markShapeOf(f), o);
+        if(state.rig?.simpleLighting?.presetId==='round44'&&E.isCanopy(f,state.rig)){pctx.save();pctx.strokeStyle=hexA(o.color||'#f2ead6',.8);pctx.lineWidth=2;for(const radius of [18,22]){pctx.beginPath();pctx.arc(X,Y,radius,0,Math.PI*2);pctx.stroke();}pctx.restore();}
       }
     });
     // バトンの名前と予告（印の上に重ねて、暗い板の上に書く）
@@ -2587,9 +2694,29 @@
     const l = lightOf(f.id);
     /* 客席向きは各図の専用分岐で描く。空中光は体積光へ渡すだけだと、もや0の現在は
        狙い点しか残らないため、ここで通常の光条も必ず描く。 */
-    if (l.surface !== "air") return false;
-    if (!showOn("beam")) return true;
-    const S = fixtureWorld(f), T = targetAt(f.id, state.play.t); if (!S || !T) return true;
+    const canopy = state.rig?.simpleLighting?.presetId === 'round44' && E.isCanopy(f, state.rig);
+    if (!canopy && l.surface !== 'air') return false;
+    if (!showOn('beam')) return true;
+    const S = fixtureWorld(f), aim = canopy ? f.fixedSetup?.path?.a : null;
+    const T = canopy ? (aim ? E.pointWorld(aim, state.dims) : null) : targetAt(f.id, state.play.t);
+    // Degenerate rays must not interrupt any view or reach the canvas APIs.
+    if (!S || !T || ![S.x,S.y,S.z,T.x,T.y,T.z].every(Number.isFinite)
+      || !(Math.hypot(T.x-S.x,T.y-S.y,T.z-S.z) > 1e-6)) return true;
+    if(canopy){
+      const ellipse=E.spotEllipse(S,T,beamOf(f),'ceiling');
+      if(!ellipse || ![ellipse.a,ellipse.b].every(n=>Number.isFinite(n)&&n>0))return true;
+      const from=P(S),to=P(T),lv=litFactorOf(f,l);
+      const view=kind==='plan'?'plan':kind.startsWith('front')?'front':'side';
+      const sp=drawBeam(ctx,from,to,{S,T},colorOf(f,l),beamOf(f),false,k,
+        view==='plan'?[1,1]:[1,.06],view==='plan',false,lv,renderLight(f,l),'ceiling',P,frameOf(f,l));
+      spots.push({fromX:from.X,fromY:from.Y,...sp,lv});
+      if(view!=='plan'){
+        const a=P({x:T.x+(view==='side'?0:ellipse.a),y:T.y+(view==='side'?ellipse.a:0),z:T.z});
+        const b=P({x:T.x-(view==='side'?0:ellipse.a),y:T.y-(view==='side'?ellipse.a:0),z:T.z});
+        ctx.save();ctx.strokeStyle=hexA(colorOf(f,l),visualAlpha(lv)*.7);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a.X,a.Y);ctx.lineTo(b.X,b.Y);ctx.stroke();ctx.restore();
+      }
+      return true;
+    }
     const from = P(S), target = P(T), landing = V.finiteLanding(S, T, state.dims);
     if (!landing && kind !== 'plan' && V.coneProjection) {
       const cone = V.coneProjection(S, T, beamOf(f), state.dims, P);
@@ -3877,11 +4004,19 @@
   function fixtureBody3D(f, P) {
     if (f.mount.type === "cyc" || E.isLaser?.(f) || E.isMirrorBall?.(f)) return null;
     const source = fixtureWorld(f); if (!source) return null;
-    const S = { ...source, z: Math.max(0.5, source.z) };
+    const floor = f.mount.type === "floor";
+    const S = floor ? source : { ...source, z: Math.max(0.5, source.z) };
     const fallback = defaultAim(f), aim = lightOf(f.id) ? targetAt(f.id, state.play.t) : E.pointWorld(fallback.a, state.dims);
     const body = window.FIXTURE_BODY;
     const geom = E.isMoving(f) ? body.movingHead(S, aim) : body.parCan(S, aim);
-    const points = [...geom.base.top, ...geom.base.bottom, ...geom.head.back, ...geom.head.front, ...geom.yoke.arms.flat()].map(P)
+    // A floor fixture's world point is the lamp's optical origin, not a hook.
+    // Use the beam's origin for the lens in both front views and in picking.
+    const project = floor ? point => P({
+      x: point.x - geom.lens.x + source.x,
+      y: point.y - geom.lens.y + source.y,
+      z: point.z - geom.lens.z + source.z,
+    }) : P;
+    const points = [...geom.base.top, ...geom.base.bottom, ...geom.head.back, ...geom.head.front, ...geom.yoke.arms.flat()].map(project)
       .filter(q => q && Number.isFinite(q.X + q.Y));
     if (!points.length) return null;
     const bounds = { left: Math.min(...points.map(q => q.X)), right: Math.max(...points.map(q => q.X)),
@@ -3892,10 +4027,16 @@
     const radius=Math.max(headRadius,geom.size.baseR||.04*geom.scale,(geom.size.armSpread||0)+(geom.size.armDepth||0));
     const zMin=Math.min(S.z,geom.pivot.z-headRadius),zMax=Math.max(S.z,geom.pivot.z+headRadius);
     const envelope=[];
-    for(const x of [S.x-radius,S.x+radius])for(const y of [S.y-radius,S.y+radius])for(const z of [zMin,zMax])envelope.push(P({x,y,z}));
+    for(const x of [S.x-radius,S.x+radius])for(const y of [S.y-radius,S.y+radius])for(const z of [zMin,zMax])envelope.push(project({x,y,z}));
     const labelBounds={left:Math.min(...envelope.map(p=>p.X)),right:Math.max(...envelope.map(p=>p.X)),top:Math.min(...envelope.map(p=>p.Y)),bottom:Math.max(...envelope.map(p=>p.Y))};
-    const pivot = P(geom.pivot), unit = P({ ...geom.pivot, x: geom.pivot.x + 1 });
-    return { geom, bounds, labelBounds, px: Math.max(4, Math.hypot(unit.X - pivot.X, unit.Y - pivot.Y)) };
+    const pivot = project(geom.pivot), unit = project({ ...geom.pivot, x: geom.pivot.x + 1 });
+    return { geom, project, bounds, labelBounds, px: Math.max(4, Math.hypot(unit.X - pivot.X, unit.Y - pivot.Y)) };
+  }
+  function paintFixtureBody3D(ctx, f, model, light) {
+    window.FIXTURE_BODY.draw(ctx, model.project, model.geom, {
+      color: light ? colorOf(f, light) : null,
+      lit: light?.on === true ? litFactorOf(f, light) : 0, beamDeg: beamOf(f), px: model.px,
+    });
   }
   function redrawFixtureInfo3D(ctx, P, { hideFront = false } = {}) {
     if (!showOn("fixtures")) return;
@@ -3911,8 +4052,7 @@
           no: showOn("no") ? label(f.id) : "", moving: E.isMoving(f) });
         return;
       }
-      window.FIXTURE_BODY.draw(ctx, P, model.geom, { color: l ? colorOf(f,l) : null,
-        lit: l?.on === true ? litFactorOf(f,l) : 0, beamDeg: beamOf(f), px: model.px });
+      paintFixtureBody3D(ctx, f, model, l);
       const b = model.bounds;
       ctx.save();
       if (isSel(f.id)) {
@@ -4001,7 +4141,7 @@
     drawLasers(fctx, P, "front"); drawMirrorBalls(fctx, P, "front");
     drawPiecesUp(fctx, P, frontView.pxPerM, { yawDeg: 0 });
     // トラス
-    if(!simple) state.rig.trusses.forEach((t) => { const a = P({ x: -d.W / 2, y: t.v * d.D, z: t.h }), b = P({ x: d.W / 2, y: t.v * d.D, z: t.h }); const sel = state.selTruss === t.id && state.mode === "place"; fctx.strokeStyle = sel ? "#d3ac59" : "rgba(156,130,63,0.75)"; fctx.lineWidth = sel ? 5 : 3; fctx.beginPath(); fctx.moveTo(a.X, a.Y); fctx.lineTo(b.X, b.Y); fctx.stroke();
+    if(!simple) state.rig.trusses.forEach((t) => { const [a,b] = E.trussWorld(t,d).map(P); const sel = state.selTruss === t.id && state.mode === "place"; fctx.strokeStyle = sel ? "#d3ac59" : "rgba(156,130,63,0.75)"; fctx.lineWidth = sel ? 5 : 3; fctx.beginPath(); fctx.moveTo(a.X, a.Y); fctx.lineTo(b.X, b.Y); fctx.stroke();
       if (sel) { fctx.fillStyle = "#d3ac59"; fctx.font = "15px sans-serif"; fctx.fillText(`高さ ${metresText(t.h)}（ドラッグ）`, b.X + 14, b.Y - 12); } });
     // 光線（ホリゾントライトの帯は上で先に塗ってある）
     if (state.mode === "move") state.rig.fixtures.forEach((f) => { const l = lightOf(f.id); if (!visibleLight(f, l)) return; if (f.mount.type === "cyc" || (E.isLaser && E.isLaser(f))) return; const lv = litFactorOf(f, l);
@@ -4072,13 +4212,13 @@
     //   出さない。目安の横線（案内）だけ残す。
     [2, 4, 6, 8].filter((m) => m <= d.H).forEach((m) => { const Y = B.y + B.h - m / d.H * B.h; fctx.strokeStyle = "rgba(239,231,214,0.07)"; fctx.beginPath(); fctx.moveTo(B.x, Y); fctx.lineTo(B.x + B.w, Y); fctx.stroke(); });
     fctx.fillText("床", B.x - 40, B.y + B.h);
-    fctx.fillText("客席 ▶", side === "shimote" ? 30 : B.x + B.w + 20, B.y + 14); fctx.fillText("奥壁", side === "shimote" ? B.x + B.w + 20 : 30, B.y + 14);
-    fctx.fillText(`${side === "shimote" ? "下手" : "上手"}側のスタンド・ブーム（舞台中央から見る）`, B.x + 10, B.y - 18);
+    if(state.rig.simpleLighting?.presetId!=='round44')fctx.fillText("客席 ▶", side === "shimote" ? 30 : B.x + B.w + 20, B.y + 14); if(state.rig.simpleLighting?.presetId!=='round44')fctx.fillText("奥壁", side === "shimote" ? B.x + B.w + 20 : 30, B.y + 14);
+    fctx.fillText(state.rig.simpleLighting?.presetId==='round44'?(window.GAMMA_LIGHT_UI_TEXT?.(side==='shimote'?'3 時側から見る':'9 時側から見る')||(side==='shimote'?'3 時側から見る':'9 時側から見る')):`${side === "shimote" ? "下手" : "上手"}側のスタンド・ブーム（舞台中央から見る）`, B.x + 10, B.y - 18);
     frameCost?.end(layerToken); layerToken = null;
     drawLasers(fctx, P, side); drawMirrorBalls(fctx, P, side);
     drawPiecesUp(fctx, P, B.w / d.D, { yawDeg: side === "shimote" ? -90 : 90 });
     // トラス（断面＝点）
-    state.rig.trusses.forEach((t) => { const q = P({ x: 0, y: t.v * d.D, z: t.h }); const sel = state.selTruss === t.id && state.mode === "place"; fctx.beginPath(); fctx.arc(q.X, q.Y, sel ? 10 : 7, 0, Math.PI * 2); fctx.fillStyle = sel ? "#d3ac59" : "rgba(156,130,63,0.75)"; fctx.fill(); fctx.fillStyle = "rgba(156,130,63,0.9)"; fctx.font = "14px sans-serif"; fctx.fillText(`奥から${E.trussRow(state.rig, t.id)}列目`, q.X + 12, q.Y - 14); });
+    state.rig.trusses.forEach((t) => { if(t.axis==='depth'){const [a,b]=E.trussWorld(t,d).map(P);fctx.strokeStyle=state.selTruss===t.id?'#d3ac59':'rgba(156,130,63,0.75)';fctx.lineWidth=3;fctx.beginPath();fctx.moveTo(a.X,a.Y);fctx.lineTo(b.X,b.Y);fctx.stroke();return;} const q = P({ x: 0, y: t.v * d.D, z: t.h }); const sel = state.selTruss === t.id && state.mode === "place"; fctx.beginPath(); fctx.arc(q.X, q.Y, sel ? 10 : 7, 0, Math.PI * 2); fctx.fillStyle = sel ? "#d3ac59" : "rgba(156,130,63,0.75)"; fctx.fill(); fctx.fillStyle = "rgba(156,130,63,0.9)"; fctx.font = "14px sans-serif"; fctx.fillText(state.rig.simpleLighting?.presetId==='round44'?(window.GAMMA_LIGHT_UI_TEXT?.(t.label)||t.label):`奥から${E.trussRow(state.rig, t.id)}列目`, q.X + 12, q.Y - 14); });
     // 光線（この側の灯は濃く、他は薄く）
     const litSpotsSide = [];   // 作業灯を消す（ブラックアウト）用
     if (state.mode === "move") state.rig.fixtures.forEach((f) => { const l = lightOf(f.id); if (!visibleLight(f, l)) return; if (f.mount.type === "cyc" || (E.isLaser && E.isLaser(f))) return;   // 帯は側面図では出さない（アイコンだけ下の輪で示す）
@@ -4173,6 +4313,36 @@
         dash:target.getLineDash()};
     } finally { meter?.end(token); }
   }
+  function paintSimpleFixtureHint(canvas, id) {
+    const fixture = fixtureById(id), source = fixture && fixtureWorld(fixture);
+    const point = source && simpleFrontProject?.(source);
+    if (!point || !Number.isFinite(point.X + point.Y)) return false;
+    const w = 1000, h = 560, ctx = canvas.getContext("2d");
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const { X, Y } = point, pad = 16;
+    const x = E.clamp(X, pad, w - pad), y = E.clamp(Y, pad, h - pad);
+    const outside = X < 0 || X > w || Y < 0 || Y > h;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    if (outside) {
+      ctx.rotate(Math.atan2(Y - y, X - x));
+      ctx.moveTo(10, 0); ctx.lineTo(-5, -7); ctx.lineTo(-5, 7); ctx.closePath();
+      ctx.fillStyle = "#efe7d6"; ctx.fill();
+    } else ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.strokeStyle = "#0d0c0b"; ctx.lineWidth = 4; ctx.stroke();
+    ctx.strokeStyle = "#d3ac59"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+    const name = window.GAMMA_LIGHT_UI_TEXT?.(fixture.name) || fixture.name;
+    const text = [label(id), name].filter(Boolean).join(" · ");
+    const font = "24px sans-serif";
+    ctx.font = font;
+    const width = ctx.measureText(text).width;
+    const textX = E.clamp(x + (x > w / 2 ? -width - pad : pad), pad, Math.max(pad, w - width - pad));
+    plateText(ctx, text, textX, E.clamp(y - 12, pad, h - 32), { font, lineH: 26 });
+    return true;
+  }
   function drawFront3D(sec, {simple=false, simpleSeat="rear", fixtureHintIds=[]} = {}) {
     // PERF3: opt-in, test-owned meter; no clock reads or records by default.
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
@@ -4204,6 +4374,7 @@
       L={...L,pxPerM:L.pxPerM*k,floorY:L.floorY*k+ty,bottomY:L.bottomY*k+ty,
         frontW:L.frontW*k,backW:L.backW*k,centerX:L.centerX*k+tx};
     }
+    if (simple) simpleFrontProject = P;
     const at = (u, v, hM) => P({ x: (u - 0.5) * d.W, y: v * d.D, z: hM || 0 });
     const bl = at(0, 0, 0), br = at(1, 0, 0), fl = at(0, 1, 0), fr = at(1, 1, 0);
     const paintScenery = () => {
@@ -4252,7 +4423,7 @@
       ...(sharedWorkLight ? { orderPieces: sharedFront.orderPieces } : {}) });
     if (!sharedWorkLight) paintPieces();
     // 奥バトンは3Dの照明見え方には不要なので描かず、ほかのバトンも名称・高さは注記しない。
-    if(!simple) state.rig.trusses.filter((t) => t.label !== "奥バトン").forEach((t) => { const a = at(0, t.v, t.h), b = at(1, t.v, t.h); const sel = state.selTruss === t.id && state.mode === "place";
+    if(!simple) state.rig.trusses.filter((t) => t.label !== "奥バトン").forEach((t) => { const [a,b] = E.trussWorld(t,d).map(p=>at(p.x/d.W+.5,p.y/d.D,p.z)); const sel = state.selTruss === t.id && state.mode === "place";
       fctx.strokeStyle = sel ? "#d3ac59" : "rgba(156,130,63,0.75)"; fctx.lineWidth = sel ? 5 : 3; fctx.beginPath(); fctx.moveTo(a.X, a.Y); fctx.lineTo(b.X, b.Y); fctx.stroke(); });
     // Light groups share the stage silhouette. No extra raster pass or
     // per-fixture clip; the cached venue outside it is never lit over.
@@ -4325,12 +4496,11 @@
       // Location aids belong to the preview, above light/masking layers. They
       // neither select fixtures in the editor nor change their actual light.
       const hinted = new Set(fixtureHintIds);
-      for(const fixture of state.rig.fixtures) {
-        if(!hinted.has(fixture.id)) continue;
-        // Reuse redrawFixtureInfo3D's actual body, including its live aim and
-        // physical size. Only the contour is added; no light, fill or selection.
+      const fixtures = state.rig.fixtures.filter(fixture => hinted.has(fixture.id));
+      fixtures.sort((a,b) => (fixtureWorld(a)?.y || 0) - (fixtureWorld(b)?.y || 0));
+      for(const fixture of fixtures) {
         const model = fixtureBody3D(fixture, P);
-        if(model) window.FIXTURE_BODY.draw(fctx,P,model.geom,{outlineOnly:true});
+        if(model) paintFixtureBody3D(fctx, fixture, model, lightOf(fixture.id));
         else if(fixture.mount.type==='cyc') window.FIXTURE_BODY.outlineBar(fctx,cycFixtureBar(P,fixture));
       }
     }
@@ -4523,7 +4693,7 @@
       ? [...state.rig.fixtures].sort((a,b) => (fixtureWorld(a)?.y || 0) - (fixtureWorld(b)?.y || 0)) : state.rig.fixtures;
     fixtures.forEach((f) => {
       if (sec.kind === "front" && isFront(f)) return;
-      if (sec.kind !== "front" && !(f.mount.type === "side" && f.mount.side === sec.kind) && f.mount.type !== "position") return;
+      if (sec.kind !== "front" && !(f.mount.type === "side" && f.mount.side === sec.kind) && f.mount.type !== "position" && state.rig.simpleLighting?.presetId!=="round44") return;
       const S = fixtureWorld(f); if (!S) return;
       if (sec.kind === "front" && state.front3d) {
         const model = fixtureBody3D(f, P);
@@ -4542,14 +4712,15 @@
     });
     return best;
   }
-  function hitTrussPlan(pt) { const B = planBox(); return state.rig.trusses.find((t) => Math.abs(pt.Y - (B.y + t.v * B.h)) < 14 && pt.X > B.x - 30 && pt.X < B.x + B.w + 30) || null; }
+  function hitTrussPlan(pt) { const B = planBox(),P=planProj(); return state.rig.trusses.find((t) => t.axis||t.span ? pointSegmentDistance(pt,...E.trussWorld(t,state.dims).map(P))<14 : Math.abs(pt.Y - (B.y + t.v * B.h)) < 14 && pt.X > B.x - 30 && pt.X < B.x + B.w + 30) || null; }
   function hitTrussSection(sec, pt) {
     const P = secProj(sec), d = state.dims;
     if (sec.kind === "front") return state.rig.trusses.find((t) => {
-      const a = P({ x: -d.W / 2, y: t.v * d.D, z: t.h }), b = P({ x: d.W / 2, y: t.v * d.D, z: t.h });
+      const [a,b] = E.trussWorld(t,d).map(P);
       return pointSegmentDistance(pt, a, b) < 14;
     }) || null;
     return state.rig.trusses.find((t) => {
+      if(t.axis==='depth')return pointSegmentDistance(pt,...E.trussWorld(t,d).map(P))<14;
       const q = P({ x: 0, y: t.v * d.D, z: t.h });
       return Math.hypot(pt.X - q.X, pt.Y - q.Y) < 18;
     }) || null;
@@ -4683,7 +4854,7 @@
     const pt = canvasPoint(plan, ev); const B = planBox(); try { plan.setPointerCapture(ev.pointerId); } catch (_) { /* 合成イベント等 */ } plan.focus && plan.focus();
     if (state.tool === "border" || state.tool === "pros" || state.tool === "legs") return;
     if (state.tool === "truss") { addTruss(snapV(E.clamp((pt.Y - B.y) / B.h, 0, 1))); return; }   // addTruss内で灯体配置モードへ移る
-    if (state.tool === "fixture") { const t = E.trussById(state.rig, state.selTruss); if (!t) return; const Y = B.y + t.v * B.h; if (Math.abs(pt.Y - Y) < 60 && inBox({ X: pt.X, Y }, B)) { addFixture({ type: "truss", trussId: t.id, u: snapU((pt.X - B.x) / B.w) }); toast(`${label([...state.sel][0])}を奥から${E.trussRow(state.rig, t.id)}列目に置きました`, "元に戻す", undo); } return; }
+    if (state.tool === "fixture") { const t = E.trussById(state.rig, state.selTruss); if (!t) return; const depth=t.axis==="depth",X=depth?B.x+t.u*B.w:pt.X,Y=depth?pt.Y:B.y+t.v*B.h; if ((depth?Math.abs(pt.X-X):Math.abs(pt.Y-Y))<60 && inBox({X,Y},B)) { addFixture({ type: "truss", trussId: t.id, u: depth?snapV((pt.Y-B.y)/B.h):snapU((pt.X - B.x) / B.w) }); toast(`${label([...state.sel][0])}を奥から${E.trussRow(state.rig, t.id)}列目に置きました`, "元に戻す", undo); } return; }
     if (state.tool === "floor") { if (inBox(pt, B)) { addFixture({ type: "floor", u: snapU((pt.X - B.x) / B.w), v: snapV((pt.Y - B.y) / B.h) }); toast(`${label([...state.sel][0])}を床に置きました`, "元に戻す", undo); } return; }
     if (state.tool === "side") { const side = pt.X < B.x ? "shimote" : pt.X > B.x + B.w ? "kamite" : null; if (side) { addFixture({ type: "side", side, v: snapV(E.clamp((pt.Y - B.y) / B.h, 0, 1)), h: 2 }); toast(`${label([...state.sel][0])}を${side === "shimote" ? "下手" : "上手"}の袖に立てました`, "元に戻す", undo); } return; }
     if (state.tool === "front") {
@@ -4720,8 +4891,8 @@
     const pt = canvasPoint(plan, ev); const B = planBox(); state.hover = { canvas: "plan", ...pt };
     if (!state.drag) hoverFixtureLabel(plan,pt,()=>hitFixturePlan(pt));
     const dg = state.drag;
-    if (dg && dg.kind === "fixture") { const f = fixtureById(dg.fid); if (f) { const u = snapU(E.clamp((pt.X - B.x) / B.w, 0, 1)), v = snapV(E.clamp((pt.Y - B.y) / B.h, 0, 1)); if(f.mount.type === "position")f.mount.t=window.GAMMA_LIGHT_MODEL.positionLayout.nearestT(state.rig,f.mount,state.dims,positionPlanProjector(planProj(),B),pt); else if (f.mount.type === "cyc") { /* 中央固定。動かさない */ } else if (f.mount.type === "truss") f.mount.u = u; else if (f.mount.type === "floor" || f.mount.type === "legacy-panel") { f.mount.u = u; f.mount.v = v; } else f.mount.v = v; dg.moved = true; } }
-    else if (dg && dg.kind === "truss") { const t = E.trussById(state.rig, dg.tid); if (t) { t.v = snapV(E.clamp((pt.Y - B.y) / B.h, 0, 1)); dg.moved = true; } }
+    if (dg && dg.kind === "fixture") { const f = fixtureById(dg.fid); if (f) { const u = snapU(E.clamp((pt.X - B.x) / B.w, 0, 1)), v = snapV(E.clamp((pt.Y - B.y) / B.h, 0, 1)); if(f.mount.type === "position")f.mount.t=window.GAMMA_LIGHT_MODEL.positionLayout.nearestT(state.rig,f.mount,state.dims,positionPlanProjector(planProj(),B),pt); else if (f.mount.type === "cyc") { /* 中央固定。動かさない */ } else if (f.mount.type === "truss") f.mount.u = E.trussById(state.rig,f.mount.trussId)?.axis==="depth" ? v : u; else if (f.mount.type === "floor" || f.mount.type === "legacy-panel") { f.mount.u = u; f.mount.v = v; } else f.mount.v = v; dg.moved = true; } }
+    else if (dg && dg.kind === "truss") { const t = E.trussById(state.rig, dg.tid); if (t) { if(t.axis==="depth")t.u=snapU(E.clamp((pt.X-B.x)/B.w,0,1));else t.v = snapV(E.clamp((pt.Y - B.y) / B.h, 0, 1)); dg.moved = true; } }
     else if (dg && dg.kind === "handle") { dg.lock = ev.shiftKey; const uv = E.planToUV(state.dims, B, pt.X, pt.Y); applyHandleDrag(dg, { u: snapU(uv.u), v: snapV(uv.v), aheadM: distanceMetric ? ((pt.Y-B.y)/B.h-1)*state.dims.D : undefined }, dg.axis); }
     else if (dg && dg.kind === "marquee") {
       dg.x1 = pt.X; dg.y1 = pt.Y;
@@ -4742,6 +4913,7 @@
     cancelPendingDraw();
     // Selection is view state: a marquee has no content snapshot or undo entry.
     if (dg.kind === "marquee") { state.sel = new Set(dg.base); renderAll(); }
+    else if (detailPreview) window.GAMMA_SIMPLE_LIGHT_UI.resetDetail();
     else if (dg.before && typeof dg.before === "object") { restore(dg.before); refreshApplyState(); }
     else renderAll();
   }
@@ -4750,6 +4922,7 @@
     const dg = state.drag; if (!dg) return; state.drag = null;
     cancelPendingDraw();                 // このあと renderAll が最新の姿で描き直す
     if (dg.kind === "marquee") { renderAll(); return; }   // 範囲選択は元に戻す対象にしない（選択はundo外）
+    if (detailPreview) { commitDetailPreview(); return; }
     if (dg.moved && !sameSnapshot(snapshot(), dg.before)) { syncFixedSetupEdits(); lxSyncEditing(); pushHistory(dg.before); state.future.length = 0; state.dirty = true; baseline = snapshot(); } renderAll();
   };
   plan.addEventListener("pointerup", endDrag); plan.addEventListener("pointercancel", endDrag);
@@ -4765,6 +4938,7 @@
     const pt = canvasPoint(plan, ev);
     const hh = hitHandle(pt, houseProjPlan(planProj(), planBox()), ["floor", "air", "house"]);
     if (!hh || hh.handle === "r") return;
+    if (window.GAMMA_LIGHT_EDITOR?.editLx() === false) return;
     ev.preventDefault();
     if (state.play.on) stop("調整するため再生を止めました");
     const step = ev.deltaMode === 1 ? Math.sign(ev.deltaY) * 2 : (E.clamp(Math.round(ev.deltaY / 12), -4, 4) || Math.sign(ev.deltaY));
@@ -4781,7 +4955,7 @@
     state.spreadHint = { deg: shown, X: pt.X, Y: pt.Y };
     draw();
     clearTimeout(wheelTimer);
-    wheelTimer = setTimeout(() => { state.spreadHint = null; commit(`${ids.length > 1 ? `${ids.length}灯` : label(hh.fid)}の広がりを${shown}°にしました`); }, 400);
+    wheelTimer = setTimeout(() => { wheelTimer = 0; state.spreadHint = null; commit(`${ids.length > 1 ? `${ids.length}灯` : label(hh.fid)}の広がりを${shown}°にしました`); }, 400);
   }, { passive: false });
   /* 図の灯体をダブルクリックでオン／オフ（2026-09-11 本人要望）。
      配置のページで押したときは、灯体情報のページへ移って点ける。 */
@@ -4883,7 +5057,7 @@
           if (ev.shiftKey) { state.sel.has(f.id) ? state.sel.delete(f.id) : state.sel.add(f.id); selectionChanged = true; }
           else if (!state.sel.has(f.id)) { state.sel = new Set([f.id]); selectionChanged = true; }
           if (selectionChanged) state.aimMirror = null;
-          if (state.mode === "place" && !ev.shiftKey) state.drag = { kind: f.mount.type === "position" ? "positionT" : "sideVH", fid: f.id, sec, before: snapshot(), moved: false };
+          if (state.mode === "place" && !ev.shiftKey) state.drag = { kind: f.mount.type === "position" ? "positionT" : f.mount.type === "truss" && E.trussById(state.rig,f.mount.trussId)?.axis === "depth" ? "depthFixture" : "sideVH", fid: f.id, sec, before: snapshot(), moved: false };
           renderAll(); return;
         }
         if (state.mode === "place") {
@@ -4929,9 +5103,10 @@
         if (dg.moved) state.aimMirror = null;
         requestDraw({ inspector: true }); return;
       }
+      if(dg.kind === "depthFixture"){const f=fixtureById(dg.fid);if(f){const vh=E.sideToVH(state.dims,B,side,pt.X,pt.Y);f.mount.u=snapV(vh.v);dg.moved=true;}requestDraw({inspector:true});return;}
       if(dg.kind === "positionT"){const f=fixtureById(dg.fid);if(f){f.mount.t=window.GAMMA_LIGHT_MODEL.positionLayout.nearestT(state.rig,f.mount,state.dims,positionSectionProjector(secProj(sec),sec.cv),pt);dg.moved=true;}requestDraw({inspector:true});return;}
       if (dg.kind === "sideVH") { const f = fixtureById(dg.fid); if (f) { const vh = E.sideToVH(state.dims, B, side, pt.X, pt.Y); f.mount.v = snapV(vh.v); f.mount.h = E.clamp(snapH(vh.h), 0.3, state.dims.H); dg.moved = true; } requestDraw({ inspector: true }); return; }
-      if (dg.kind === "trussVH") { const t = E.trussById(state.rig, dg.tid); if (t) { const vh = E.sideToVH(state.dims, B, side, pt.X, pt.Y); t.v = snapV(vh.v); t.h = E.clamp(snapH(vh.h), 2, state.dims.H); t.tentative = false; dg.moved = true; } }
+      if (dg.kind === "trussVH") { const t = E.trussById(state.rig, dg.tid); if (t) { const vh = E.sideToVH(state.dims, B, side, pt.X, pt.Y); if(t.axis!=="depth")t.v = snapV(vh.v); t.h = E.clamp(snapH(vh.h), 2, state.dims.H); t.tentative = false; dg.moved = true; } }
       else if (dg.kind === "trussH") { const t = E.trussById(state.rig, dg.tid); if (t) { const uh = state.front3d ? E.frontPerspToUH(state.dims, B, state.frontSeats?.[state.seat] || state.seat, pt.X, pt.Y, t.v) : E.frontFarToUH(state.dims, B, pt.X, pt.Y); t.h = E.clamp(snapH(uh.h), 2, state.dims.H); t.tentative = false; dg.moved = true; } }
       else if (dg.kind === "sideH") { const f = fixtureById(dg.fid); if (f) { f.mount.h = E.clamp(snapH((B.y + B.h - pt.Y) / B.h * state.dims.H), 0.3, state.dims.H); dg.moved = true; } }
       else if (dg.kind === "handle" && dg.axis === "uh") {
@@ -4983,6 +5158,13 @@
   });
   const displayHeading=$('showtoggles').parentElement.querySelector('b');
   function syncDetailDisplayControls(){
+    const round=state.rig.simpleLighting?.presetId==='round44',T=key=>window.GAMMA_LIGHT_UI_TEXT?.(key)||key;
+    // makeSideProjector reverses depth for shimote: it is viewed FROM 3 o'clock.
+    const titles=document.querySelectorAll('.placement-side-title');
+    for(const [i,node]of [...titles].entries())node.textContent=T(round?(i===0?'3 時側から見る':'9 時側から見る'):(i===0?'下手側':'上手側'));
+    for(const button of document.querySelectorAll('button[data-show="border"]'))button.hidden=round;
+    for(const button of document.querySelectorAll('#sidemode button'))button.textContent=T(round?(button.dataset.side==='shimote'?'3 時側から見る':'9 時側から見る'):(button.dataset.side==='shimote'?'下手':'上手'));
+    const wingTitle=document.querySelector('.wing-title');if(wingTitle)wingTitle.hidden=round;
     const detail=state.mode==='move',target=$('front-display-controls');
     document.documentElement.classList.toggle('front-display-controls-active',detail);
     target.hidden=!detail;if(displayHeading)displayHeading.hidden=detail;
@@ -5019,6 +5201,8 @@
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName) || document.activeElement?.isContentEditable
       || !!document.activeElement?.closest?.(".gamma-short-select"); // review R1: the custom select counts as typing
     if (ev.key === "Escape" && !$("dialog").hidden) { $("dialog").hidden = true; return; }
+    if (ev.key === "Escape" && detailPreview && state.drag) { ev.preventDefault(); cancelDrag(); return; }
+    if (ev.key === "Escape" && cancelDetailGesture()) { ev.preventDefault(); return; }
     if (ev.key === "Escape" && state.soloFigure) { ev.preventDefault(); setSoloFigure(state.soloFigure); return; }   // R-14: 広げた図を戻す
     if (ev.key === "Escape") { if (state.drag) { cancelDrag(); } else if (state.tool) { state.tool = null; renderAll(); } else if (state.sel.size || state.selEquipment) { state.sel.clear(); state.selEquipment = null; renderAll(); } return; }
     if (typing) return;
@@ -5139,6 +5323,11 @@
   function mountSections(from) {
     const list = from || state.rig.fixtures;
     const secs = [];
+    if(state.rig.simpleLighting?.presetId==='round44') {
+      const grouped=(state.rig.positions||[]).map(p=>({key:p.id,name:p.name,items:list.filter(f=>f.positionRef===p.id&&passSearch(f)).sort((a,b)=>a.no-b.no)}));
+      grouped.push({key:'round-unassigned',name:'未登録',items:list.filter(f=>!state.rig.positions?.some(p=>p.id===f.positionRef)&&passSearch(f)).sort((a,b)=>a.no-b.no)});
+      return grouped.filter(p=>p.items.length);
+    }
     state.rig.trusses.forEach((t) => secs.push({ key: `t:${t.id}`, name: `吊り・奥から${E.trussRow(state.rig, t.id)}列目${t.label ? "・" + t.label : ""}`, items: list.filter((f) => f.mount.type === "truss" && f.mount.trussId === t.id) }));
     (state.rig.positions||[]).forEach(p=>secs.push({key:`position:${p.id}`,name:p.name,items:list.filter(f=>f.mount.type==="position"&&f.mount.positionId===p.id)}));
     secs.push({ key: "front", name: "前明かり（客席の上）", items: list.filter((f) => f.mount.type === "front") });
@@ -5224,11 +5413,11 @@
     };
     const equipmentItems = () => {
       const items = [];
-      state.rig.trusses.forEach((t) => items.push({ key: `truss:${t.id}`, type: "truss", id: t.id, short: "BT", name: `バトン・奥から${E.trussRow(state.rig, t.id)}列目`, detail: `${t.label || "名前なし"}・${metresText(t.v * state.dims.D)}・高さ${metresText(t.h)}`, status: `${state.rig.fixtures.filter((f) => f.mount.type === "truss" && f.mount.trussId === t.id).length}灯` }));
+      state.rig.trusses.forEach((t) => items.push({ key: `truss:${t.id}`, type: "truss", id: t.id, short: "BT", name: state.rig.simpleLighting?.presetId==='round44'?(window.GAMMA_LIGHT_UI_TEXT?.(t.label)||t.label):`バトン・奥から${E.trussRow(state.rig, t.id)}列目`, detail: `${t.label || "名前なし"}・${t.axis==='depth'?acrossText(t.u):metresText(t.v * state.dims.D)}・高さ${metresText(t.h)}`, status: `${state.rig.fixtures.filter((f) => f.mount.type === "truss" && f.mount.trussId === t.id).length}灯` }));
       const c = state.curtains;
       items.push({ key: "pros", type: "pros", short: "前", name: "前一文字", detail: "客席側の幕", status: c.pros === false ? "出さない" : "出す" });
       items.push({ key: "border", type: "border", short: "幕", name: "一文字幕", detail: "バトンごとの字幕", status: state.rig.trusses.length ? "設定" : "なし" });
-      items.push({ key: "legs", type: "legs", short: "袖", name: "袖幕", detail: `両端から${Math.round(E.finite(c.legU, 0.08) * 100)}%`, status: "設定" });
+      if(state.rig.simpleLighting?.presetId!=='round44')items.push({ key: "legs", type: "legs", short: "袖", name: "袖幕", detail: `両端から${Math.round(E.finite(c.legU, 0.08) * 100)}%`, status: "設定" });
       const q = state.search.toLowerCase();
       return q ? items.filter((x) => `${x.short} ${x.name} ${x.detail} ${x.status}`.toLowerCase().includes(q)) : items;
     };
@@ -5387,6 +5576,7 @@
       if (!gesture) return;
       event.preventDefault(); event.stopPropagation();
       const saved = gesture; gesture = null; dirty = false;
+      if (detailPreview) { window.GAMMA_SIMPLE_LIGHT_UI.resetDetail(); return; }
       restore(saved.snapshot); state.dirty = saved.dirty; refreshApplyState();
     };
     w.addEventListener("pointerdown", begin);
@@ -5400,8 +5590,16 @@
       v.textContent = fmt(value);
     };
     show(cur);
+    const initial = cur, initialSlider = Number(i.value), initialNumber = Number(n.value);
+    const finish = sameDisplayedValue => {
+      gesture = null;
+      if (!dirty) return;
+      dirty = false;
+      if (detailPreview && (cur === initial || sameDisplayedValue)) { window.GAMMA_SIMPLE_LIGHT_UI.resetDetail(); return; }
+      onChange?.(cur);
+    };
     i.oninput = () => { begin(); const next = Number(i.value); if (next === cur) return; dirty = true; show(next, "range"); onInput(cur); };
-    i.onchange = () => { gesture = null; if (!dirty) return; dirty = false; onChange && onChange(cur); };
+    i.onchange = () => finish(Number(i.value) === initialSlider);
     n.oninput = () => {
       if (N.commitOnly) return; // Length edits apply only on confirmation, never while typing.
       if (n.value === "") return;                       // 消して打ち直している途中
@@ -5414,10 +5612,11 @@
       if (N.commitOnly && n.value === shownNumber) { gesture = null; return; }
       if (N.commitOnly && n.value === "") { show(cur); gesture = null; return; }
       const raw = n.value === "" ? NaN : Number(n.value);
+      if (detailPreview && (!Number.isFinite(raw) || raw === initialNumber)) { show(initial); finish(true); return; }
       const want = Number.isFinite(raw) ? E.clamp(from(raw), min, max) : cur;
       const snapped = !N.commitOnly && step > 0 ? E.clamp(Number((Math.round((want - min) / step) * step + min).toFixed(6)), min, max) : want;
       if (snapped !== cur) { dirty = true; show(snapped); onInput(cur); } else show(cur);
-      gesture = null; if (dirty) { dirty = false; onChange && onChange(cur); }
+      finish();
     };
     n.onchange = settle;
     n.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); n.blur(); } };
@@ -5474,7 +5673,8 @@
   /* バーンドア／カッターの向きの呼び名（2026-09-14）。床・空中は奥⇄手前、奥の壁・客席は上⇄下。
      まとめて変更では面が混ざるので両方を並記する。 */
   const frameAxisLabels = (surface) => (surface === "back" || surface === "house") ? { w: "幅", h: "高さ" } : { w: "幅", h: "奥行き" };
-  const barnLabels = (surface) => (surface === "back" || surface === "house") ? { back: "上", front: "下", left: "下手側", right: "上手側" } : { back: "奥側", front: "手前側", left: "下手側", right: "上手側" };
+  const roundSideLabels=labels=>state.rig.simpleLighting?.presetId==='round44'?{...labels,left:'9 時側',right:'3 時側'}:labels;
+  const barnLabels = (surface) => roundSideLabels( (surface === "back" || surface === "house") ? { back: "上", front: "下", left: "下手側", right: "上手側" } : { back: "奥側", front: "手前側", left: "下手側", right: "上手側" });
   const BARN_BULK_LABEL = { back: "奥側・上", front: "手前側・下", left: "下手側", right: "上手側" };
   const numShutter = { min: 10, max: 140, step: 5, to: (v) => v * 100, from: (n) => n / 100, title: "光の輪に内接する正方形を100とした%" };
   const shutterText = (v) => `${Math.round(v * 100)}%`;   // 形容（小さめ／輪の外まで）は出さない。数字だけ（2026-09-14 本人指示に合わせる）
@@ -5547,7 +5747,7 @@
   }
 
   function renderMaskingBox(host, part) {
-    if (!host) return;
+    if (!host||state.rig.simpleLighting?.presetId==='round44') return;
     const c = state.curtains, d = state.dims;
     host = (() => { const b = el("div", "pbox"); b.append(el("p", "kicker", part === "legs" ? "袖幕" : "前一文字")); host.append(b); return b; })();
     if (part === "pros" && state.venueMask?.frontBorderPresent === false) {
@@ -5582,7 +5782,7 @@
     place.hidden = state.mode !== "place";
     if (place.hidden) { $("place-note").textContent = ""; return; }
     const host = $("place-tools"); host.innerHTML = "";
-    PLACE_TOOLS.forEach(([k, t]) => {
+    PLACE_TOOLS.filter(([k])=>state.rig.simpleLighting?.presetId!=='round44'||!['side','front','legs','border','pros'].includes(k)).forEach(([k, t]) => {
       const b = document.createElement("button"); b.type = "button";
       // 選択中は黄色い枠だけで示す。操作名は押した後も変えず、次に何を選んでいるかを保つ。
       b.textContent = t;
@@ -5861,14 +6061,13 @@
       const pick = document.createElement("input"); pick.type = "color"; pick.className = "mkcolor";
       pick.value = /^#[0-9a-f]{6}$/i.test(cur) ? cur : "#ffd27a";
       pick.title = "色を作って全灯へ入れる";
-      pick.oninput = () => put(pick.value, true);
-      pick.onchange = () => {
+      bindDetailColor(pick, () => put(pick.value, true), () => {
         const c = pick.value.toLowerCase();
         if (!isKnownPresetColor(c) && !state.palette.some((x) => x.toLowerCase() === c)) {
           state.palette.push(c); if (state.palette.length > 12) state.palette.shift();
         }
         put(c);
-      };
+      });
       sw.append(pick);
       /* 1灯ずつ色をずらす（グラデーション）。2026-09-14 本人要望で、色見本の列の最後に置いた
          〈グラデーション〉からポップアップを開く形にした（始めの色・終わりの色を常時出す欄はやめた）。
@@ -5904,7 +6103,7 @@
         state.palette.forEach((c) => sw2.append(swatch2(c, true)));
         const pick2 = document.createElement("input"); pick2.type = "color"; pick2.className = "mkcolor";
         pick2.value = /^#[0-9a-f]{6}$/i.test(curTo) ? curTo : "#ffd27a"; pick2.title = "終点の色を作って全灯へ入れる";
-        pick2.oninput = () => putTo(pick2.value, true); pick2.onchange = () => putTo(pick2.value.toLowerCase());
+        bindDetailColor(pick2, () => putTo(pick2.value, true), () => putTo(pick2.value.toLowerCase()));
         sw2.append(pick2); b.append(sw2);
       }
     }
@@ -6132,7 +6331,7 @@
       if (fixed.length) {
         const b = sub(`バーンドア（固定灯${fixed.length}灯）`);
         const same = (k) => new Set(fixed.map((f) => Math.round(E.barnOf(f)[k] * 100)));
-        const LB = {}; E.BARN_KEYS.forEach((k) => { LB[k] = same(k).size <= 1 ? BARN_BULK_LABEL[k] : `${BARN_BULK_LABEL[k]}（バラバラ）`; });
+        const LB = {}; E.BARN_KEYS.forEach((k) => { LB[k] = same(k).size <= 1 ? roundSideLabels(BARN_BULK_LABEL)[k] : `${roundSideLabels(BARN_BULK_LABEL)[k]}（バラバラ）`; });
         b.append(barnGrid(LB, (k) => { const v = same(k); return v.size === 1 ? [...v][0] : 0; },
           (k, v) => { fixed.forEach((f) => { f.barn = { ...E.barnOf(f), [k]: v / 100 }; }); draw(); }, () => commit(`${fixed.length}灯のバーンドアを変えました`)));
         if (fixed.some((f) => E.barnActive(f))) b.append(btn("全部開く", () => { fixed.forEach((f) => { delete f.barn; }); commit(`${fixed.length}灯のバーンドアを開きました`); }, "small quiet"));
@@ -6461,6 +6660,7 @@
       no: E.clamp(Math.round(E.finite(lx.no, state.scenes.indexOf(sc) + 1)), 1, 99) };
   };
   const lxList = (sc) => (sc && Array.isArray(sc.lxq) ? sc.lxq : []);
+  const editLx = (edit) => window.GAMMA_LIGHT_EDITOR ? window.GAMMA_LIGHT_EDITOR.editLx(edit) : edit();
   const sceneNumberOf = sc => {const n=sc?.stageNumber || `${lxOf(sc).section}-${lxOf(sc).no}`;return n.includes("-")?n:`1-${n}`;};
   const lxNo = (sc, seq) => { const x = lxOf(sc); return `${x.section}-${x.no}-${seq}`; };
   const lxNextSeq = (sc) => lxList(sc).reduce((mx, q) => Math.max(mx, E.finite(q.seq, 0)), 0) + 1;
@@ -6695,7 +6895,7 @@
           <div class="field"><span>消えていた灯は先回りして向く（MIB）</span><input id="lxt-mib" type="checkbox" ${mibDefault ? "checked" : ""}></div>
         </div>
       </div>`;
-    dialog(html, [["キャンセル", null, "quiet"], ["適用する", () => {
+    dialog(html, [["キャンセル", null, "quiet"], ["適用する", () => editLx(() => {
       const v = (id) => { const x = $(id); const n = x && x.value !== "" ? Number(x.value) : null; return n !== null && Number.isFinite(n) ? n : null; };
       const modeBtn = document.querySelector(".lxt-seg button[aria-pressed=\"true\"]"); const mode = modeBtn ? modeBtn.dataset.mode : "cut";
       const s2 = state.scenes[si]; const t = entryMode ? s2 : lxList(s2).find((z) => z.id === qid); if (!t) return;
@@ -6715,7 +6915,7 @@
       if(entryMode) { t.entry={mode:"custom",timing}; commit("入りを決めました"); return; }
       t.timing = timing;
       commit(`${qLabel(t)} の時間を決めました（${lxTimingText(timing)}）`);
-    }, "primary"]], () => {
+    }), "primary"]], () => {
       const mode = document.querySelector('.lxt-seg button[aria-pressed="true"]')?.dataset.mode;
       if (mode !== "fade") return true;
       const ids = ["lxt-in", "lxt-out", "lxt-din", "lxt-dout"];
@@ -6734,6 +6934,7 @@
   }
   const lxGoCues=new WeakMap(); // Display state only; never serialized into the draft.
   function lxEnterCue(si, id, opts = {}) {
+    if (window.GAMMA_SIMPLE_LIGHT_UI?.blockNavigation(state.scenes[si]?.id, id)) return;
     if(opts.auto && state.scenes[si]?.lxq?.find(q=>q.id===id)?.enabled === false) return;
     window.dispatchEvent(new Event("gamma-light-cue-view"));
     lxFollowCancel();
@@ -6786,6 +6987,7 @@
   }
   function lxGotoScene(i) {
     if (i < 0 || i >= state.scenes.length || i === state.sceneIndex) return;
+    if (window.GAMMA_SIMPLE_LIGHT_UI?.blockNavigation(state.scenes[i].id)) return;
     const previous=JSON.parse(cueJson(lxSceneStepPrevious(i)));
     stop();home();lxFollowCancel();lxFadeStop();
     state.sceneIndex = i; state.sel.clear();
@@ -6824,16 +7026,18 @@
 
   /* Reorder progression (seq). Hierarchical labels follow it; retained creation tokens do not change. */
   function lxReorder(si, dragId, dropId) {
-    if (!dragId || dragId === dropId) return;
-    const sc = state.scenes[si]; const list = [...lxList(sc)].sort((a, b) => E.finite(a.seq, 0) - E.finite(b.seq, 0));
-    const from = list.findIndex((q) => q.id === dragId), to = list.findIndex((q) => q.id === dropId);
-    if (from < 0 || to < 0) return;
-    const [moved] = list.splice(from, 1);
-    list.splice(to, 0, moved);
-    list.forEach((q, i) => { q.seq = i + 1; });
-    sc.lxq = list;
-    // Keep legacy creation numbers; the displayed hierarchy follows the new seq order.
-    commit(`${qLabel(moved)} の順番を変えました`);
+    return editLx(() => {
+      if (!dragId || dragId === dropId || window.GAMMA_SIMPLE_LIGHT_UI?.blockNavigation(state.scenes[si]?.id,dropId)) return;
+      const sc = state.scenes[si]; const list = [...lxList(sc)].sort((a, b) => E.finite(a.seq, 0) - E.finite(b.seq, 0));
+      const from = list.findIndex((q) => q.id === dragId), to = list.findIndex((q) => q.id === dropId);
+      if (from < 0 || to < 0) return;
+      const [moved] = list.splice(from, 1);
+      list.splice(to, 0, moved);
+      list.forEach((q, i) => { q.seq = i + 1; });
+      sc.lxq = list;
+      // Keep legacy creation numbers; the displayed hierarchy follows the new seq order.
+      commit(`${qLabel(moved)} の順番を変えました`);
+    });
   }
 
   /* いまのシーンの LXキュー を番号順に並べ、前後の行き先を返す。
@@ -6893,7 +7097,7 @@
     /* 番号の頭2つ。シーンに紐づくので、同じシーンで登録したものは全部この2つを共有する。 */
     const numIn = (val, on) => { const i = document.createElement("input"); i.type = "number"; i.className = "numin"; i.min = 1; i.max = 99; i.step = 1; i.value = val;
       i.onchange = () => { const v = E.clamp(Math.round(E.finite(i.value, val)), 1, 99); i.value = v; on(v); }; return i; };
-    const setLx = (patch) => { const s2 = lxScene(); s2.lx = { ...lxOf(s2), ...patch }; commit(); };
+    const setLx = (patch) => editLx(() => { const s2 = lxScene(); s2.lx = { ...lxOf(s2), ...patch }; commit(); });
     // 番号の頭2つは横1行にまとめる（縦を使わない）
     const nums = el("div", "lxnums");
     const sIn = numIn(x.section, (v) => setLx({ section: v })); sIn.title = "セクション番号"; sIn.setAttribute("aria-label", "セクション番号");
@@ -6908,14 +7112,14 @@
        パネル名が LXキュー なので番号だけで通じる（説明は title に入れてある）。 */
     /* 修正バッチ 2026-10-07 #7: 〈＋ 新規〉〈Qシート〉は1段に並べる（見本 A）。新しい番号は title に出す。 */
     const newBar = el("div", "lxbar");
-    const newCue=btn("＋ 新規", () => {
-      if (!state.rig.fixtures.length) return;
+    const newCue=btn("＋ 新規", () => editLx(() => {
+      if (!state.rig.fixtures.length || window.GAMMA_SIMPLE_LIGHT_UI?.blockNavigation(state.scenes[si]?.id,'')) return;
       lxGoto(si);
       const s2 = lxScene(); const seq = lxNextSeq(s2); const id = uid("q"); const no = E.cueNumberNext(allCueNos());
       s2.lxq = lxList(s2).concat([{ id, seq, no, name: "", trigger: "", at: new Date().toISOString(), cue: JSON.parse(cueJson(visibleCue(s2))), ...(window.GAMMA_SIMPLE_LIGHT_UI?.active()?{timing:window.GAMMA_SIMPLE_LIGHT_UI.newCueTiming(s2,seq)}:{}) }]);
       viewedCueIds.set(s2.id,id);
       commit(`${qLabel(lxEditingQ(s2))} を作りました。このまま編集できます`);
-    }, "primary", "いま出ている明かりを新しいLXキューにして、そのまま編集を続けます");
+    }), "primary", "いま出ている明かりを新しいLXキューにして、そのまま編集を続けます");
     newCue.id="lx-new";
     newCue.dataset.tipDescription = "現在の明かりを新しい番号のLXキューとして追加します。";
     newCue.disabled=!state.rig.fixtures.length;
@@ -6956,25 +7160,25 @@
         tb.replaceChildren(...lxTimingShort(q.timing).split("・").map((part, i) => el("span", "lxtime-part", (i ? "・" : "⏱ ") + part)));
       }
       row.append(tb);
-      const enabled=btn(q.enabled===false?"無効":"有効",()=>{const current=lxList(state.scenes[si]).find(z=>z.id===q.id);if(current){current.enabled=current.enabled===false;commit();}},"small quiet lx-enabled");
+      const enabled=btn(q.enabled===false?"無効":"有効",()=>editLx(()=>{const current=lxList(state.scenes[si]).find(z=>z.id===q.id);if(current){current.enabled=current.enabled===false;commit();}}),"small quiet lx-enabled");
       enabled.setAttribute("aria-pressed",String(q.enabled!==false));enabled.title="Qの有効・無効を切り替える";
       row.dataset.lxEnabled=String(q.enabled!==false);row.append(enabled);
       row.append(btn("✕", () => {
         dialog(`<p class="ptitle">${qLabel(q)} を消しますか？</p><p class="hint">この LXキュー を一覧から消します。画面に出ている明かりはそのまま残ります。</p>`,
-          [["キャンセル", null], ["消す", () => { const s2 = lxScene(); if(viewedCue(s2)?.id===q.id){s2.cue=JSON.parse(cueJson(visibleCue(s2)));s2.lxEditing=null;} s2.lxq = lxList(s2).filter((z) => z.id !== q.id); if (s2.lxEditing === q.id) s2.lxEditing = null; commit(`${qLabel(q)} を消しました`); }, "primary"]]);
+          [["キャンセル", null], ["消す", () => editLx(() => { const s2 = lxScene(); if(viewedCue(s2)?.id===q.id){s2.cue=JSON.parse(cueJson(visibleCue(s2)));s2.lxEditing=null;} s2.lxq = lxList(s2).filter((z) => z.id !== q.id); if (s2.lxEditing === q.id) s2.lxEditing = null; commit(`${qLabel(q)} を消しました`); }), "primary"]]);
       }, "small quiet lxdel", `${qLabel(q)} を消す`));
       row.append(el("span", "lx-placement", "未配置"));
       /* 名前（24字まで）。札の幅では1行に収まらないので2行まで見せる。改行は入れない（Enter で確定）。 */
       const nm = document.createElement("textarea"); nm.rows = 2; nm.className = "lxname"; nm.maxLength = 24; nm.value = q.name || ""; nm.placeholder = "名前（任意）";
       nm.setAttribute("aria-label", `${qLabel(q)} の名前`);
       nm.onkeydown = (ev) => { if (ev.isComposing || ev.keyCode === 229) return; if (ev.key === "Enter") { ev.preventDefault(); nm.blur(); } };
-      nm.onchange = () => { const s2 = lxScene(); const t = lxList(s2).find((z) => z.id === q.id); if (t) { t.name = nm.value.replace(/\s*\n\s*/g, " ").slice(0, 24); commit(); } };
+      nm.onchange = () => editLx(() => { const s2 = lxScene(); const t = lxList(s2).find((z) => z.id === q.id); if (t) { t.name = nm.value.replace(/\s*\n\s*/g, " ").slice(0, 24); commit(); } });
       row.append(nm);
       /* きっかけ（v2-1）: 台詞・音楽・動作。曖昧な書き方を避ける（舞台監督の流儀）。 */
       const tgWrap = el("label", "lxtrg"); tgWrap.append(el("span", null, "きっかけ"));
       const tg = document.createElement("input"); tg.type = "text"; tg.value = q.trigger || ""; tg.placeholder = "例: 「さよなら」の台詞で"; tg.className = "lxtrigger";
       tg.title = q.trigger || "";
-      tg.onchange = () => { const s2 = lxScene(); const t = lxList(s2).find((z) => z.id === q.id); if (t) { t.trigger = tg.value.slice(0, 200); commit(); } };
+      tg.onchange = () => editLx(() => { const s2 = lxScene(); const t = lxList(s2).find((z) => z.id === q.id); if (t) { t.trigger = tg.value.slice(0, 200); commit(); } });
       tgWrap.append(tg); row.append(tgWrap);
       const nextQ = sorted[index + 1];
       if (isEdit) {
@@ -6985,17 +7189,18 @@
         const fsec = document.createElement("input"); fsec.type = "number"; fsec.min = 0; fsec.max = 600; fsec.step = 0.1; fsec.value = q.follow ? E.finite(q.follow.sec, 0) : 0; fsec.hidden = !(q.follow && q.follow.mode !== "go");
         fsec.setAttribute("aria-label", "秒後に出す");
         const fsecLabel = el("span", null, "秒後"); fsecLabel.hidden = fsec.hidden;
-        const saveFollow = () => { const s2 = lxScene(); const t = lxList(s2).find((z) => z.id === q.id); if (!t) return; if (fsel.value === "go") delete t.follow; else t.follow = { mode: fsel.value, sec: E.clamp(E.finite(fsec.value, 0), 0, 600) }; commit(); };
+        const saveFollow = () => editLx(() => { const s2 = lxScene(); const t = lxList(s2).find((z) => z.id === q.id); if (!t) return; if (fsel.value === "go") delete t.follow; else t.follow = { mode: fsel.value, sec: E.clamp(E.finite(fsec.value, 0), 0, 600) }; commit(); });
         fsel.onchange = saveFollow; fsec.onchange = saveFollow;
         fw.append(fsel, fsec, fsecLabel);
-            const ib = btn("＋ 後ろに追加", () => {
+        const ib = btn("＋ 後ろに追加", () => editLx(() => {
+          if (window.GAMMA_SIMPLE_LIGHT_UI?.blockNavigation(state.scenes[si]?.id,'')) return;
           lxGoto(si);
           const s2 = lxScene(), id = uid("q"), no = E.cueNumberNext(allCueNos());
           const seq = E.finite(q.seq,0) + 0.5;
           s2.lxq = lxList(s2).concat([{id,seq,no,name:"",trigger:"",at:new Date().toISOString(),cue:JSON.parse(cueJson(visibleCue(s2))),...(window.GAMMA_SIMPLE_LIGHT_UI?.active()?{timing:window.GAMMA_SIMPLE_LIGHT_UI.newCueTiming(s2,seq)}:{})}]);
           lxSorted(s2).forEach((z,i) => {z.seq=i+1;});viewedCueIds.set(s2.id,id);
           commit(`${qLabel(lxEditingQ(s2))} を ${qLabel(q)} の後ろに入れました`);
-        }, "small quiet lxbetween", "このQの後ろに追加する（いまの明かりから）");
+        }), "small quiet lxbetween", "このQの後ろに追加する（いまの明かりから）");
         row.append(fw, ib);
       } else if (q.follow && q.follow.mode !== "go") {
         row.append(el("p", "lxfollowtext", `→ 次へ ${E.followText(q.follow)}`));
@@ -7004,7 +7209,11 @@
       row.dataset.lxId=q.id;
       row.onclick = (ev) => {
         if (ev.target.closest("input, textarea, select, button")) return;
-        if (isEdit) {window.dispatchEvent(new CustomEvent("gamma-light-cue-select",{detail:{lxId:q.id}}));return;}
+        if (isEdit) {
+          // A restored lxEditing value is not the visible cue until the user opens its card.
+          if (viewedCue(sc)?.id!==q.id) viewLightCue(sc.id,q.id);
+          window.dispatchEvent(new CustomEvent("gamma-light-cue-select",{detail:{lxId:q.id}}));return;
+        }
         lxEnterCue(si, q.id);
       };
       li.append(row);
@@ -7067,6 +7276,8 @@
   }
   function renderInspectorContent() {
     const host = inspectorHost; host.innerHTML = ""; host.pendingOffCue = null;
+    const clearance=window.GAMMA_PART_LIGHTING?.centerClearance(state.rig,state.dims)||[];
+    if(clearance.length){const warning=el('p','note');warning.textContent=(window.GAMMA_LIGHT_UI_TEXT?.('中心の空きに灯体があります（直径0.35Ø）。')||'中心の空きに灯体があります（直径0.35Ø）。')+' '+clearance.map(label).join(', ');warning.id='round-clearance-warning';warning.setAttribute('role','status');host.append(warning);}
     const ids = [...state.sel];
     /* もやは軽量化のため現在使わない。操作不能な欄は灯体情報に出さない。
        既存データは互換性のため保持し、客席向きの光の確認表示とも切り離す。 */
@@ -7080,9 +7291,9 @@
       // 見出しは静的な「選んだ灯体」／下の層の「配置（ショー共通）」が持つので、ここでは出さない
       const t = E.trussById(state.rig, state.selTruss);
       if (t && !ids.length) {
-        host.append(el("p", "kicker", `バトン（奥から${E.trussRow(state.rig, t.id)}列目・奥行き${metresText(t.v * state.dims.D)}）`));
+        const caption=el("p","kicker");caption.textContent=state.rig.simpleLighting?.presetId==='round44'?(window.GAMMA_LIGHT_UI_TEXT?.(t.label)||t.label):`バトン（奥から${E.trussRow(state.rig, t.id)}列目・奥行き${metresText(t.v * state.dims.D)}）`;host.append(caption);
         const name = document.createElement("input"); name.type = "text"; name.value = t.label; name.placeholder = "名前（任意）"; name.onchange = () => { t.label = name.value.slice(0, 16); commit(); }; host.append(field("名前", name));
-        host.append(field("奥行き", range(0, 1, 0.01, t.v, depthText, (v) => { t.v = v; draw(); }, () => commit(), numDepth())));
+        host.append(t.axis==="depth"?field("横位置",range(0,1,.01,t.u,acrossText,v=>{t.u=v;draw();},()=>commit(),numAcross())):field("奥行き", range(0, 1, 0.01, t.v, depthText, (v) => { t.v = v; draw(); }, () => commit(), numDepth())));
         host.append(field("高さ", range(2, state.dims.H, 0.1, t.h, (v) => `約${metresText(v)}${t.tentative ? "（仮の高さ）" : ""}`, (v) => { t.h = v; t.tentative = false; draw(); }, () => commit(), numMetres(2, state.dims.H, 0.1, "バトンの高さ(m)"))));
         host.append(btn("このバトンに灯体を吊る", () => { state.tool = "fixture"; renderAll(); }, "primary"));
         host.append(btn("バトンを削除", () => { const n = state.rig.fixtures.filter((f) => f.mount.trussId === t.id).length; const go = () => { removeFixtures(state.rig.fixtures.filter(f => f.mount.trussId === t.id).map(f => f.id)); state.rig.trusses = state.rig.trusses.filter((x) => x.id !== t.id); state.selTruss = null; state.sel.clear(); commit("バトンを削除しました"); }; n ? dialog(`<p>このバトンには${n}灯が吊ってあります。灯体ごと削除しますか？</p>`, [["キャンセル", null, "quiet"], ["灯体ごと削除", go, "primary"]]) : go(); }, "quiet"));
@@ -7091,8 +7302,8 @@
         const f = fixtureById(ids[0]); const m = f.mount;
         host.append(el("p", "kicker", `${escapeHtml(label(f.id))}（${E.isLaser && E.isLaser(f) ? "レーザー" : isBallFixture(f.id) ? "ミラーボール" : E.isMoving(f) ? "ムービング" : "固定"}）　${escapeHtml(E.describeMount(f, state.rig))}`));
         const name = document.createElement("input"); name.type = "text"; name.value = f.name; name.placeholder = "例: 中央ムービング"; name.onchange = () => { f.name = name.value.slice(0, 20); commit(); }; host.append(field("名前", name));
-        if (m.type === "truss") { const sel = document.createElement("select"); state.rig.trusses.forEach((tt) => { const o = document.createElement("option"); o.value = tt.id; o.textContent = `奥から${E.trussRow(state.rig, tt.id)}列目${tt.label ? "・" + tt.label : ""}`; o.selected = tt.id === m.trussId; sel.append(o); }); sel.onchange = () => { m.trussId = sel.value; state.selTruss = sel.value; commit(); }; host.append(field("吊るバトン", sel));
-          host.append(field("横位置", range(0, 1, 0.01, m.u, acrossText, (v) => { m.u = v; draw(); }, () => commit(), numAcross())));
+        if (m.type === "truss") { const sel = document.createElement("select"); state.rig.trusses.forEach((tt) => { const o = document.createElement("option"); o.value = tt.id; o.textContent = state.rig.simpleLighting?.presetId==='round44'?(window.GAMMA_LIGHT_UI_TEXT?.(tt.label)||tt.label):`奥から${E.trussRow(state.rig, tt.id)}列目${tt.label ? "・" + tt.label : ""}`; o.selected = tt.id === m.trussId; sel.append(o); }); sel.onchange = () => { m.trussId = sel.value; state.selTruss = sel.value; commit(); }; host.append(field("吊るバトン", sel));
+          host.append(E.trussById(state.rig,m.trussId)?.axis==="depth"?field("奥行き",range(0,1,.01,m.u,depthText,v=>{m.u=v;draw();},()=>commit(),numDepth())):field("横位置", range(0, 1, 0.01, m.u, acrossText, (v) => { m.u = v; draw(); }, () => commit(), numAcross())));
           const tt = E.trussById(state.rig, m.trussId); host.append(field("高さ", el("span", "val", `約${tt ? metresText(tt.h) : "?"}（バトンから継承）`))); }
         if (m.type === "floor") { host.append(field("横位置", range(0, 1, 0.01, m.u, acrossText, (v) => { m.u = v; draw(); }, () => commit(), numAcross()))); host.append(field("奥行き", range(0, 1, 0.01, m.v, depthText, (v) => { m.v = v; draw(); }, () => commit(), numDepth()))); host.append(field("高さ", el("span", "val", "転がし（床）"))); }
         if (m.type === "side") { host.append(field("取り付け", seg([["shimote", "下手側"], ["kamite", "上手側"]], m.side, (v) => { m.side = v; commit(); }))); host.append(field("奥行き", range(0, 1, 0.01, m.v, depthText, (v) => { m.v = v; draw(); }, () => commit(), numDepth()))); host.append(field("高さ", range(0.3, state.dims.H, 0.1, m.h, (v) => `約${metresText(v)}`, (v) => { m.h = v; draw(); }, () => commit(), numMetres(0.3, state.dims.H, 0.1, "SSの高さ(m)")))); }
@@ -7214,14 +7425,13 @@
         const pick = document.createElement("input"); pick.type = "color"; pick.className = "mkcolor";
         pick.value = /^#[0-9a-f]{6}$/i.test(l.color || "") ? l.color : "#ffd27a";
         pick.title = "色を作る（作った色はショー全体で使えます）";
-        pick.oninput = () => setSolidColor(pick.value, true);
-        pick.onchange = () => {
+        bindDetailColor(pick, () => setSolidColor(pick.value, true), () => {
           const c = pick.value.toLowerCase();
           if (!isKnownPresetColor(c) && !state.palette.some((x) => x.toLowerCase() === c)) {
             state.palette.push(c); if (state.palette.length > 12) state.palette.shift();
           }
           setLight(fid, isCyc ? { color: c, cycGradient: null } : { color: c }); commit(`色 ${c} を作りました（ほかの灯からも選べます）`);
-        };
+        });
         sw.append(pick);
         if (isCyc) sw.append(btn("グラデーション", () => openCycGradientDialog(fid), "gradbtn", "画面の左端から右端へ色を配る"));
         b.append(sw);
@@ -7249,8 +7459,8 @@
             const pick2 = document.createElement("input"); pick2.type = "color"; pick2.className = "mkcolor";
             pick2.value = /^#[0-9a-f]{6}$/i.test(l.colorTo || "") ? l.colorTo : "#ffd27a";
             pick2.title = "終点の色を作る";
-            pick2.oninput = () => { setLight(fid, { colorTo: pick2.value }); draw(); };
-            pick2.onchange = () => { setLight(fid, { colorTo: pick2.value.toLowerCase() }); commit(); };
+            bindDetailColor(pick2, () => { setLight(fid, { colorTo: pick2.value }); draw(); },
+              () => { setLight(fid, { colorTo: pick2.value.toLowerCase() }); commit(); });
             sw2.append(pick2);
             b.append(sw2);
           }
@@ -7626,6 +7836,13 @@
     /* 「光」と「作業灯を消す」は照明デザインタブだけのもの（2026-09-13 本人要望）。
        配置タブでは枠ごと隠す。作業灯は入100%／切0%の2択。 */
     $("lighttoggles").hidden = !inMove;
+    const workLight = $("lighttoggles").querySelector('[data-show="blackout"]');
+    const workLightKey = workLight?.querySelector(".view-key");
+    if (workLightKey) {
+      workLightKey.hidden = !inMove;
+      if (inMove) workLight.setAttribute("aria-keyshortcuts", "G");
+      else workLight.removeAttribute("aria-keyshortcuts");
+    }
     { const sn = document.querySelector(".viewhead .snap"); if (sn) sn.hidden = inMove; }
     $("side-height").hidden=!inMove;
     $("side-height").textContent=panelLayout.sideFull ? "抑えた表示（2m）" : "フル表示";
@@ -8192,7 +8409,7 @@
           }
         }
       }
-      state.nextNo = state.rig.fixtures.reduce((max, f) => Math.max(max, Number(f.no) || 0), 0) + 1;
+      state.nextNo = state.rig.fixtures.reduce((max, f) => Math.max(max, Number(f.no) || 0), state.rig.simpleLighting?.presetId==='round44'?52:0) + 1;
       finishPresetRig(made.name);
     } catch (error) {
       toast(error && error.message ? error.message : "この型を組めませんでした");
@@ -8274,17 +8491,17 @@
      別の環境や本体へはファイルで渡す。 */
   const DESIGN_FORMAT = "shosai.light-design";
   const DESIGN_VERSION = 1;
-  const SUPPORTED_DESIGN_VERSIONS = Object.freeze([1, 2, 3]);
+  const SUPPORTED_DESIGN_VERSIONS = Object.freeze([1, 2, 3, 4]);
   const DESIGN_STORE = "gamma:shosai.lightDesigns.v1";
   const DESIGN_BACKUP = "gamma:shosai.lightDesigns.beforeOptionB.v1";
 
   function buildDesign(name) {
-    const version = [2,3].includes(state.designVersion) ? state.designVersion : DESIGN_VERSION;
-    const migration = version === 2 || version === 3 ? currentMigration() : null;
+    const version = [2,3,4].includes(state.designVersion) ? state.designVersion : DESIGN_VERSION;
+    const migration = [2,3,4].includes(version) ? currentMigration() : null;
     if (version === 2 && !migration) throw new Error("旧照明の復元記録を確認できません。現在のショーは変更していません");
     return {
       format: DESIGN_FORMAT, version,
-      ...(version===3?{positionLayoutRollback:currentPositionRollback()}:{}),
+      ...(version===3 || (version===4 && state.positionLayoutRollbackKey)?{positionLayoutRollback:currentPositionRollback()}:{}),
       name: String(name || "名前なし").slice(0, 60),
       savedAt: new Date().toISOString(),
       app: "照明デザインモード（試作・逆光分離モデル）", variant: "option-b",
@@ -8319,6 +8536,7 @@
     if (window.GAMMA_LIGHT_EDITOR && !options.host) window.GAMMA_LIGHT_EDITOR.validateImport(o);
     if (window.GAMMA_LIGHT_MODEL && typeof window.GAMMA_LIGHT_MODEL.validate === "function") {
       o = window.GAMMA_LIGHT_MODEL.validate(o);
+      if(window.GAMMA_LIGHT_MODEL.upgradeRoundRig)o=window.GAMMA_LIGHT_MODEL.upgradeRoundRig(o);
     }
     const previousSnapshot = snapshot(); const previousHistory = state.history.slice();
     if (!o || o.format !== DESIGN_FORMAT) throw new Error("この形式は読めません（照明デザインのファイルではありません）");
@@ -8366,7 +8584,7 @@
         .filter((g) => g.members.length >= 1);
     }
     // 番号の続きをそろえる（読み込んだ灯と番号がぶつからないように）
-    state.nextNo = state.rig.fixtures.reduce((mx, f) => Math.max(mx, E.finite(f.no, 0)), 0) + 1;
+    state.nextNo = Math.max(state.rig.simpleLighting?.presetId==='round44'?52:0,...state.rig.fixtures.map(f=>E.finite(f.no,0)))+1;
     state.sceneIndex = Math.min(state.sceneIndex, state.scenes.length - 1);
     state.sel.clear(); state.selTruss = state.rig.trusses[0] ? state.rig.trusses[0].id : null;
     state.designName = o.name || "";
@@ -8546,7 +8764,9 @@
   // Fixed-size preview must not resize one of the four display canvases.
   const simpleFrontCanvas = document.createElement("canvas");
   simpleFrontCanvas.width = 1000; simpleFrontCanvas.height = 560;
+  let simpleFrontProject = null;
   function drawSimpleFront(options = {}) {
+    simpleFrontProject = null;
     const factor=E.clamp(E.finite(options.pixelWidth,1000)/1000,.5,3);
     simpleFrontCanvas.width=Math.round(1000*factor);simpleFrontCanvas.height=Math.round(560*factor);
     displayCanvasSizes.set(simpleFrontCanvas,{width:1000,height:560});
@@ -8585,12 +8805,12 @@
       history: source.history.slice(), future: source.future.slice() };
   }
   function captureDocumentState() {
-    return {state:cloneEditorState(state),baseline,appliedFingerprint,cueSyncPending,
+    return {state:withoutDetailPreview(() => cloneEditorState(state)),baseline,appliedFingerprint,cueSyncPending,
       viewedCueIds:[...viewedCueIds],migrationRecords:structuredClone([...migrationRecords]),migrationRecordSequence,
       sceneTimingContext:structuredClone([...sceneTimingContext]),readSceneStepPrevious};
   }
   function restoreDocumentState(saved) {
-    stop();lxFadeStop();lxFollowCancel();
+    closeDetailPreview();stop();lxFadeStop();lxFollowCancel();
     for(const name of Object.keys(state)) if(!Object.hasOwn(saved.state,name)) delete state[name];
     Object.assign(state,cloneEditorState(saved.state));
     // Animation handles belong to the old runtime, never to its copy.
@@ -8605,8 +8825,14 @@
   }
   // 試作の検証用。製品では出さない（状態を外から読めるようにしておく）
   window.__RIG = { state, E, planBox, canvasViewRect, secBox, secOf, SECS,
+    detailPreview: { open:openDetailPreview, close:closeDetailPreview, without:withoutDetailPreview,
+      cancelWheelCommit,
+      active:()=>!!detailPreview, hasEdits:()=>!!detailPreview&&detailPreviewChanged(detailPreview),
+      markSaveRejected(){ if(detailPreview)detailPreview.saveRejected=true; },
+      hasRejectedEdits:()=>!!detailPreview?.saveRejected&&detailPreviewChanged(detailPreview),
+      dirtyWithRig:rig=>editorFingerprint(rig)!==appliedFingerprint },
     /* 「照明のあるある」（light-presets-ui.js）との接続点。app.js の内部関数をここだけから貸す（2026-09-14）。 */
-    hooks: { renderMirrorBallSettings, captureDocumentState, restoreDocumentState, setSceneContextRestorer, viewLightCue, setCuePlacementReader, refreshCuePlacements, setSoloFigure, setCueSyncPending, setTimelineTransportBridge, renderTransport, togglePlay, setTimelinePlaybackFrame, fixtureLabelSnapshot, setSceneTimingContext, lxSceneEntryTiming, lxGotoScene, cue, scene, setLight, ensureOn, commit, uid, lightOf, fixtureById, toast, clearLog, dialog, undo, redo, historyBlocked:()=>historyComposing || Boolean(state.drag) || !$("dialog")?.hidden, label, renderAll, draw, stop, home, lxEditingQ, lxNo, defaultAim, COLORS, buildDesign, applyDesign, applyFingerprint, appliedContentFingerprint:()=>appliedFingerprint, markApplied, refreshApplyState, lxEnterCue, spatialScene, compositeSpatial, playbackPreviewStatus, setPlaybackPreviewActive, paintPlaybackPreview, drawSimpleFront, getDistanceMetric:()=>distanceMetric } };
+    hooks: { renderMirrorBallSettings, captureDocumentState, restoreDocumentState, setSceneContextRestorer, viewLightCue, selectionForAssist, setCuePlacementReader, refreshCuePlacements, setSoloFigure, setCueSyncPending, setTimelineTransportBridge, renderTransport, togglePlay, setTimelinePlaybackFrame, fixtureLabelSnapshot, setSceneTimingContext, lxSceneEntryTiming, lxGotoScene, cue, scene, setLight, ensureOn, commit, uid, lightOf, fixtureById, toast, clearLog, dialog, undo, redo, historyBlocked:()=>historyComposing || Boolean(state.drag) || !$("dialog")?.hidden, label, renderAll, draw, stop, home, lxEditingQ, lxNo, defaultAim, COLORS, buildDesign, applyDesign, applyFingerprint, appliedContentFingerprint:()=>appliedFingerprint, markApplied, refreshApplyState, lxEnterCue, spatialScene, compositeSpatial, playbackPreviewStatus, setPlaybackPreviewActive, paintPlaybackPreview, drawSimpleFront, paintSimpleFixtureHint, getDistanceMetric:()=>distanceMetric } };
 
   /* ブラウザの大きさに追従する。モーダルだからと固定にしない（2026-09-11 本人要望）。
      rAFで1回にまとめる（ドラッグ中の連続リサイズで描き直しが溜まらないように）。 */

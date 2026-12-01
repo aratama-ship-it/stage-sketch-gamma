@@ -165,6 +165,12 @@
      図の外へ抜けていく（本体 stage-sketch.js の beamLanding と同じ考え方）。
      床(z=0)と奥の壁(y=0)だけが遮る面。袖と客席側は開いている。
      返り値の on は "floor" / "back" / null（何にも当たらず抜ける）。 */
+  // Runtime-only ceiling receiver. Persisted fixedSetup stays surface:'air'
+  // so the revision-1 reader can preserve the cue and keep these lights dark.
+  const isCanopy = (fixture, rig) => rig?.simpleLighting?.presetId==='round44'
+    && rig.simpleLighting.roundRigRevision>=2 && fixture?.simpleRole==='round-canopy';
+  const canopyLight = (fixture, rig, light) => isCanopy(fixture,rig)&&light
+    ? {...light,surface:'ceiling',path:fixture.fixedSetup.path} : light;
   const beamLanding = (S, T, dims) => {
     const dx = T.x - S.x, dy = T.y - S.y, dz = T.z - S.z;
     let best = Infinity, on = null;
@@ -197,7 +203,7 @@
      （H＝灯体から面までの垂線、φ＝軸と法線のなす角）。φ=0 なら a=b=H tanθ で円に戻る。 */
   const spotEllipse = (S, T, deg, surface) => {
     if (!S || !T) return null;
-    const n = surface === "back" ? { x: 0, y: 1, z: 0 } : surface === "floor" ? { x: 0, y: 0, z: 1 } : null;
+    const n = surface === "back" ? { x: 0, y: 1, z: 0 } : surface === "floor" ? { x: 0, y: 0, z: 1 } : surface === "ceiling" ? {x:0,y:0,z:-1} : null;
     if (!n) return null;
     const th = (clamp(finite(deg, 18), 4, 70) * Math.PI) / 360;      // 半角
     const wx = T.x - S.x, wy = T.y - S.y, wz = T.z - S.z;
@@ -237,7 +243,7 @@
      ＊そろえるのは「灯ごとの明るさの差」を変えないため。ここで足すのは光だまりの中の濃淡だけ。 */
   const spotFalloff = (S, el, surface, steps) => {
     if (!S || !el) return null;
-    const n = surface === "back" ? { x: 0, y: 1, z: 0 } : surface === "floor" ? { x: 0, y: 0, z: 1 } : null;
+    const n = surface === "back" ? { x: 0, y: 1, z: 0 } : surface === "floor" ? { x: 0, y: 0, z: 1 } : surface === "ceiling" ? {x:0,y:0,z:-1} : null;
     if (!n) return null;
     const N = Math.max(2, Math.round(finite(steps, 8)));
     const out = [];
@@ -366,6 +372,14 @@
     return i < 0 ? null : i + 1;
   };
 
+  // Shared geometry for drawing, hit tests and depth-axis dragging.
+  const trussWorld = (truss, dims = DEFAULT_DIMS) => {
+    const span=truss.span || [0,1];
+    return span.map(u=>truss.axis==='depth'
+      ? {x:(truss.u-.5)*dims.W,y:u*dims.D,z:truss.h}
+      : {x:(u-.5)*dims.W,y:truss.v*dims.D,z:truss.h});
+  };
+
   // 灯体の世界座標（光源）
   const fixtureWorld = (fixture, rig, dims = DEFAULT_DIMS) => {
     const m = fixture.mount || {};
@@ -373,6 +387,7 @@
     if (m.type === "truss") {
       const t = trussById(rig, m.trussId);
       if (!t) return null;
+      if(t.axis==="depth")return {x:(t.u-.5)*dims.W,y:clamp(finite(m.u,.5),0,1)*dims.D,z:t.h};
       return { x: (clamp(finite(m.u, 0.5), 0, 1) - 0.5) * dims.W, y: t.v * dims.D, z: t.h };
     }
     /* 旧ベータの照明パネルは、仕込み種別ではなく任意の u/v/h を持っていた。
@@ -386,7 +401,7 @@
     // height too. Proscenium and hand-built rigs keep their shipped geometry.
     const theatreRig = rig.simpleLighting && rig.simpleLighting.venueType !== "proscenium";
     if (m.type === "floor") {
-      return { x: (clamp(finite(m.u, 0.5), 0, 1) - 0.5) * dims.W, y: clamp(finite(m.v, 0.5), 0, 1) * dims.D, z: FLOOR_FIXTURE_Z * (theatreRig ? dims.H / 8 : 1) };
+      return { x: (clamp(finite(m.u, 0.5), 0, 1) - 0.5) * dims.W, y: clamp(finite(m.v, 0.5), 0, 1) * dims.D, z: rig.simpleLighting?.presetId==="round44" ? 0 : FLOOR_FIXTURE_Z * (theatreRig ? dims.H / 8 : 1) };
     }
     if (m.type === "side") {
       const sign = m.side === "shimote" ? -1 : 1; // 下手=左=負、上手=右=正
@@ -1005,6 +1020,7 @@
   };
 
   const describeMount = (fixture, rig) => {
+    if(rig.simpleLighting?.presetId==="round44"){const p=rig.positions?.find(p=>p.id===fixture.positionRef);if(p)return p.name;}
     const m = fixture.mount || {};
     const mm = (metres) => `${Math.round(finite(metres, 0) * 1000)}mm`;
     const lr = (u) => (u < 0.4 ? "下手寄り" : u > 0.6 ? "上手寄り" : "中央");
@@ -1641,7 +1657,7 @@
     CUE_NO_RE, cueNoValid, cueNoValue, cueNoText, cueNumberNext, cueNumberBetween, FOLLOW_MODES, normalizeFollow, followDelayMs, cueLit, cueNotation, followText,
     DEFAULT_DIMS, FLOOR_FIXTURE_Z, SIDE_OFFSET_M, CYC_MOUNT_V, CYC_REACH_MAX, HOUSE_AHEAD_MAX, cycBarSpan, SPEED_PERIOD_MS, PLANE_VALUES, PLANE_LABEL,
     clamp, finite, stagePieceDepth, orderStagePieces,
-    newTruss, newFixture, isMoving, isLaser, MIRROR_BALL, isMirrorBall, mirrorBallOf, mirrorBallCentre, mirrorBallAimPoint, mirrorBallTargetOf, beamDegOf, opticalSoftnessOf, beamProfileOf, beamCoreDegOf, BEAM_RANGES, beamClassOf, beamRangeOf, spotRadiusM, spotEllipse, spotFalloff, beamLanding, trussById, trussRow, fixtureWorld,
+    isCanopy, canopyLight, newTruss, newFixture, isMoving, isLaser, MIRROR_BALL, isMirrorBall, mirrorBallOf, mirrorBallCentre, mirrorBallAimPoint, mirrorBallTargetOf, beamDegOf, opticalSoftnessOf, beamProfileOf, beamCoreDegOf, BEAM_RANGES, beamClassOf, beamRangeOf, spotRadiusM, spotEllipse, spotFalloff, beamLanding, trussById, trussRow, trussWorld, fixtureWorld,
     newPoint, newLightCue, levelOf, isLit, levelAt, beamDegAt, colorAt, colorSnaps, strobeMul, paramPhase, mountSpot, GOBOS, goboById, goboAngleAt, goboPath, constrainPointToSurface, periodMs, groupEffect,
     pointWorld, planeVec, circleOffset, eightOffset, targetAt, pathGuide, mirrorMount, mirrorAimCompatible, mirrorAimPoint, mirrorAimPath,
     FRONT_SEATS, frontPerspSetup, makeFrontPerspProjector, frontPerspToUH,

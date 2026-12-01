@@ -342,12 +342,17 @@
       if (failed) expiryDraftRecovery.open = true;
     }
     $('study-change-summary').hidden = !data?.changes;
-    if (data?.changes) { const c = data.changes; $('study-change-summary').textContent = binaryText('前の公開版から：追加 {added}シーン・削除 {removed}シーン・図の変更 {changed}シーン。以前のメモは「以前のシーンのメモ・引き継ぎ」で確認できます。', 'Since the previous publication: {added} added, {removed} removed, {changed} changed scenes. Earlier notes are kept in Earlier scene notes and copying.').replace(/\{(added|removed|changed)\}/g, (_, key) => c[key]); }
+    if (data?.changes) {
+      const c = data.changes;
+      const summary = binaryText('前の公開版から：追加 {added}シーン・削除 {removed}シーン・図の変更 {changed}シーン。以前のメモは「以前のシーンのメモ・引き継ぎ」で確認できます。', 'Since the previous publication: {added} added, {removed} removed, {changed} changed scenes. Earlier notes are kept in Earlier scene notes and copying.');
+      $('study-change-summary').textContent = summary.replace(/\{(added|removed|changed)\}/g, (_, key) => c[key])
+        + (Number.isInteger(c.cueChanged) ? ' ' + binaryText('キューの変更 {count}シーン。', 'Cue changes in {count} scenes.').replace('{count}', c.cueChanged) : '');
+    }
     if (data) {
       const version = document.createElement('span'); version.style.whiteSpace = 'nowrap'; version.textContent = `${binaryText('公開版', 'Revision')} ${data.revision}`;
       $('study-stamp').replaceChildren(`${binaryText('公開更新', 'Updated')}: ${new Date(data.updatedAt).toLocaleString(lang === 'en' ? 'en-GB' : lang === 'ja' ? 'ja-JP' : lang)} · `, version);
     }
-    if (frame) frame.title = t('both');
+    if (frame) frame.setAttribute('aria-label', t('both'));
     historyUI?.relabel();
     replyUI?.relabel();
     $('study-refresh-status').textContent = refreshState ? t(refreshState) : '';
@@ -439,7 +444,7 @@
     post({ action: 'annotation-permission', editable: live && !pendingNote && !historyBlocked && !penEnabled });
     if (!scenes.length) { notifyReaderState(); return; }
     const scene = scenes[at]; $('study-scenes').value = scene.id;
-    $('study-scene-heading').textContent = `${at + 1} / ${scenes.length} · ${scene.title}`;
+    $('study-scene-heading').textContent = `${data.sceneNumbers?.[scene.id] ? data.sceneNumbers[scene.id] + " · " : ""}${at + 1} / ${scenes.length} · ${scene.title}`;
     $('study-prev').disabled = at === 0 || pendingNote; $('study-next').disabled = at === scenes.length - 1 || pendingNote;
     $('study-scenes').disabled = pendingNote;
     $('study-note-scene').textContent = `${binaryText('対象シーン', 'Scene')}: ${scene.title}`;
@@ -530,14 +535,14 @@
       data = result; scenes = result.document.project.scenes.filter(s => s.kind === 'scene');
       window.dispatchEvent(new CustomEvent('stage-study-loaded', { detail: { project: result.document.project, scenes } })); at = Math.max(0, scenes.findIndex(s => s.id === lastScene)); restorePrivate();
       $('study-title').textContent = result.document.project.title; $('study-title').hidden = false;
-      $('study-scenes').replaceChildren(...scenes.map((scene, i) => { const el = document.createElement('option'); el.value = scene.id; el.textContent = `${i + 1}. ${scene.title}`; return el; }));
+      $('study-scenes').replaceChildren(...scenes.map((scene, i) => { const el = document.createElement('option'); el.value = scene.id; el.textContent = `${result.sceneNumbers?.[scene.id] || i + 1}. ${scene.title}`; return el; }));
       $('study-name-field').hidden = true; $('study-verified-name').hidden = true;
       $('study-verified-name').textContent = result.displayName || '';
       $('study-name').required = false;
       if (!frame) {
-        frame = document.createElement('iframe'); frameReady = false; frame.title = t('both'); frame.setAttribute('sandbox', 'allow-scripts'); frame.referrerPolicy = 'no-referrer'; frame.src = '/study-frame.html?v=20261115-v0420-' + (lang === 'en' ? 'en' : 'ja');
+        frame = document.createElement('iframe'); frameReady = false; frame.setAttribute('aria-label', t('both')); frame.setAttribute('sandbox', 'allow-scripts'); frame.referrerPolicy = 'no-referrer'; frame.src = '/study-frame.html?v=20261128-int43-' + (lang === 'en' ? 'en' : 'ja');
         $('study-frame-host').replaceChildren(frame);
-      } else if (frameReady) { frame.title = t('both'); loadFrame(); }
+      } else if (frameReady) { frame.setAttribute('aria-label', t('both')); loadFrame(); }
       $('study-workspace').hidden = false;
       relabel();
     } catch (error) { if (current === epoch) conceal(availabilityState(error)); }

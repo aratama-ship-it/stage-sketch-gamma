@@ -16,7 +16,7 @@
 ${fig("release401-header", "The header. Logo and version on the left, tabs at the top right, and on the second row TC, volume, undo/redo, feedback, AI, the gear and the other icons.", "Header layout")}
 ${table(["Where", "Name", "What it does"], [
   ["Left", "Logo and version", "The version number (for example 0.2.19). Please include it when reporting a problem"],
-  ["Top right", "Tabs (Stage / Theatre settings / Equipment placement / Light design / Lines / 3D / Run of show)", "Switch where you are working (" + ref("tabs", "2-2") + ")"],
+  ["Top right", "Tabs (Stage / Theatre design / Lighting / Lines / 3D / Run of show / Rehearsal)", "Switch where you are working (" + ref("tabs", "2-2") + ")"],
   ["Controls", ui("TC"), "Current playhead timecode (hours:minutes:seconds.tenths)"],
   ["Controls", ui("Volume"), "Playback volume for audio"],
   ["Controls", ui("Undo") + " / " + ui("Redo"), kbd("⌘Z") + " / " + kbd("⇧⌘Z") + " (Ctrl on Windows). The first thing to try after a mistake"],
@@ -30,7 +30,7 @@ ${table(["Where", "Name", "What it does"], [
   ["Controls", ui("Sharing"), "Performer links and received-note exports on Gamma's dedicated host (" + ref("share", "Part 11, 11-4") + ")"],
   ["Controls", "Bell — " + ui("Notifications and update history"), "What changed in each version. A dot appears when there is something new"]
 ])}
-<p>In the Mac app, ${ui("Edit")} → ${ui("Undo")} and redo follow the current editor: text while typing, stage edits on Stage, lighting drafts in Equipment placement or Light design, the theatre draft in Theatre settings, or marks on a rehearsal drawing. Each reverses the same single action as the keyboard and on-screen controls. If that editor has no history, the command does not switch to another editor's history. While a confirmation is open, it does not undo edits behind the window (a confirmation's text field keeps its own text editing history).</p>`
+<p>In the Mac app, ${ui("Edit")} → ${ui("Undo")} and redo follow the current editor: text while typing, stage edits on Stage, lighting drafts in Equipment placement or Lighting, the theatre draft in Theatre design, or marks on a rehearsal drawing. Each reverses the same single action as the keyboard and on-screen controls. If that editor has no history, the command does not switch to another editor's history. While a confirmation is open, it does not undo edits behind the window (a confirmation's text field keeps its own text editing history).</p>`
       },
       {
         id: "tabs", editions: ["studio", "company"], title: "The seven tabs (number keys 1–7)", status: "verified",
@@ -45,8 +45,8 @@ ${table(["Tab", "Key", "What it is for", "Part"], [
   [ui("Run of show"), kbd("6"), "Edit scenes and cues; use the left menu to open, print or export the master, performer and department Q sheets", ref("print", "Part 11")],
   [ui("Rehearsal"), kbd("7"), "Front/plan views, GO and run-specific notes. Studio/Company only", ref("tabs", "This section")]
 ])}
-<p>Number keys do nothing while you are typing or while a confirmation window is open. When you leave ${ui("Light design")} with unapplied LX cues, the app asks whether to apply them (${ref("lx-apply", "Part 7, 7-6")}).</p>
-${note("In a new show some tabs are closed", "Until the theatre has been applied, " + ui("Equipment placement") + ", " + ui("Light design") + " and " + ui("3D") + " cannot be opened. They open once you press " + ui("Apply this theatre") + " in " + ui("Theatre design") + " (" + ref("venue-gate", "Part 3, 3-2") + ").")}`
+<p>Number keys do nothing while you are typing or while a confirmation window is open. When you leave ${ui("Lighting")} with unapplied LX cues, the app asks whether to apply them (${ref("lx-apply", "Part 7, 7-6")}).</p>
+${note("In a new show some tabs are closed", "Until the theatre has been applied, " + ui("Lighting") + " and " + ui("3D") + " cannot be opened. They open once you press " + ui("Apply this theatre") + " in " + ui("Theatre design") + " (" + ref("venue-gate", "Part 3, 3-2") + ").")}`
       },
       {
         id: "columns", title: "Panels and drawings in the Stage tab (two columns by default)", status: "verified",
@@ -70,7 +70,7 @@ ${fig("release401-stage", "The default two-column layout: show and scene lists o
         id: "panels", editions: ["studio", "company"], title: "The panels, and showing or hiding them", status: "sourced",
         keywords: ["panels", "list", "show", "hide", "missing", "disappeared", "music", "backdrop", "alternatives", "dialogue cues", "second seat", "ai instructions", "on", "off"],
         html: `
-<p>A first-time desk does not show every tool. Saved sets, backdrop, alternatives, dialogue cues and second seat are “show it when you need it” panels and start hidden. Show them with ${ui("Panels")} at the end of the Stage toolbar or the same item in Settings. <strong>This setting belongs to the device, not the show.</strong></p>
+<p>A first-time desk does not show every tool. Backdrop, alternatives, dialogue cues and second seat are “show it when you need it” panels and start hidden. Show them with ${ui("Panels")} at the end of the Stage toolbar or the same item in Settings. <strong>This setting belongs to the device, not the show.</strong></p>
 <p>Load and assign audio in the timeline's soundtrack lane (${ref("music", "9-2")}). There is no music panel.</p>
 ${fig("44-panels-menu", "The Panels menu when captured. Music is no longer listed; audio is controlled in the timeline.", "Panels menu")}
 ${table(["Panel", "At first", "What it holds", "Section"], [
@@ -79,25 +79,24 @@ ${table(["Panel", "At first", "What it holds", "Section"], [
   [ui("Set pieces"), "Shown", "Register set pieces with dimensions and colour", ref("sets", "4-6")],
   [ui("Props"), "Shown", "Register props with shape, dimensions and colour", ref("props", "4-7")],
   [ui("Stage machinery"), "Shown", "Check and adjust the theatre's machinery. Adding it is done in Theatre settings", ref("machinery-panel", "6-4")],
-  [ui("Saved sets"), "Hidden", "Name the current arrangement of scenery and recall it in another scene", ref("set-builder", "4-10")],
   [ui("Backdrop"), "Hidden", "Base colour, brush colour and size, photo, screen text", ref("backdrop", "8-3")],
   [ui("Scenes"), "Shown", "Add, reorder and step through scenes", ref("scene-list", "3-3")],
   [ui("Second seat"), "Hidden", "A second small drawing from another seat (heavier to draw; no lighting shown)", ref("viewpoints", "5-6")],
   [ui("Alternatives"), "Hidden", "Make A/B versions of a scene, compare them and adopt one", ref("alternatives", "3-8")],
   [ui("Dialogue cues"), "Hidden", "All the show's dialogue cues and the current line shown large", ref("vox-panel", "9-5")],
-  [ui("Selection"), "Shown", "Pose, facing and layering of the piece you selected", ref("inspector", "2-5")],
+  [ui("Selection"), "When a piece is selected", "Pose, facing and layering of the piece you selected", ref("inspector", "2-5")],
   [ui("AI instructions"), "Shown", "Write instructions for an AI", "—"]
 ])}
-<p>The ${ui("Info")} panel shows the last-saved time. The ${ui("Lights")} panel in the Stage tab is hidden. Use Equipment placement and Light design to work with lights.</p>
+<p>The ${ui("Info")} panel shows the last-saved time. The ${ui("Lights")} panel in the Stage tab is hidden. Use Equipment placement in Theatre design, and the Lighting tab, to work with lights.</p>
 ${note("Not on iPad or iPhone", "The panel switches are a computer-screen feature. The iPad and iPhone layouts are built differently (" + ref("device-table", "Part 13") + ").")}`
       },
       {
         id: "inspector", title: "The Selection panel, and details beside the drawing", status: "sourced",
         keywords: ["selection", "inspector", "details", "size", "facing", "colour", "layering", "pose", "select", "beside"],
         html: `
-<p>Select a piece on the drawing and ${ui("Selection")} on the right shows the fields that suit it: pose, facing, costume and held items for a performer; dimensions or angle for a set piece; height or angle for machinery. The name, colour and dimensions themselves are set in the detail window of the list on the left.</p>
-<p>With ${ui("Show the selection beside the drawing")} switched on in Settings (on by default), a helper appears next to the selected piece. Switched off, the details appear only in the side panel.</p>
-<p><strong>A single click</strong> on a name in a list opens its detail window (not a double click). To select the piece on stage instead, press the mark at the left of the row.</p>`
+<p>Select a piece on the drawing and ${ui("Selection")} shows the fields that suit it: pose, facing, costume and held items for a performer; dimensions or angle for a set piece; height or angle for machinery. The name, colour and dimensions themselves are set in the detail window of the list on the left.</p>
+<p>With ${ui("Show the selection beside the drawing")} switched on in Settings (on by default), a helper appears next to the selected piece. With the setting off, the panel appears in the panel column. Clear the selection to close it. Editing on iPad and other tablets is planned. Please use a computer to edit.</p>
+<p><strong>A single click</strong> on a name in a list opens its detail window (not a double click). To select the piece on stage instead, press the mark at the left of the row. With a keyboard, Tab to the mark and press Enter, or use ↑ and ↓ to select the adjacent entries.</p>`
       },
       {
         id: "tools", editions: ["studio", "company"], title: "Tools on the drawing (top-left row and top-right of each view)", status: "verified",
@@ -115,7 +114,7 @@ ${table(["Icon", "Name", "Key", "What it does"], [
   ["▾", "Which views", kbd("T"), ui("Front") + " / " + ui("Plan") + " / " + ui("Front + plan") + " (front on top) / " + ui("Plan + front") + " (plan on top). The lower right of the drawing also has front/plan switches"]
 ])}
 <p>Each view has its own row at its top right. The plan has ${ui("Draw route")}, ${ui("Draw from next")} and ${ui("Clear route")}; both views have ${ui("Add a note")}, name tags and — while the arrow tool is in hand — ${ui("Clear arrows")} (clears that view's arrows only). ＋ and − at the lower right zoom the view, and ${ui("Front")} / ${ui("Plan")} show one view large.</p>
-<p>Idle motion during playback is off by default in Settings. With it on, standing performers gently shift their weight while both feet stay in place. Saved positions and facing do not change. Performer names stay steady in the front view, plan and 3D while idle motion moves their bodies. During a scene transition, the names follow the performers as they change position.</p>
+<p>Idle motion during playback is off by default. In supported editions, switch it from the timeline. With it on, standing performers gently shift their weight while both feet stay in place. Saved positions and facing do not change. Performer names stay steady in the front view, plan and 3D while idle motion moves their bodies. During a scene transition, the names follow the performers as they change position.</p>
 ${fig("release057-idle-names", "H-1 with idle motion enabled. Name tags stay steady as the bodies move.", "Idle motion and performer names")}
 ${fig("11-G-arrows", "With the arrow tool in hand, a button to clear that view's arrows appears at the top right of the view.", "Drawing with the arrow tool")}
 <p>With ${ui("Icon tips")} on in Settings (on by default), hovering over an icon shows its name, key and how to use it. Switch it off once you know them.</p>`
@@ -126,16 +125,17 @@ ${fig("11-G-arrows", "With the arrow tool in hand, a button to clear that view's
         html: `
 <p>The most used keys are below. The full table is in ${ref("shortcut-table", "Appendix A-1")}.</p>
 ${table(["Key", "What it does"], [
-  [kbd("1") + "–" + kbd("5"), "Stage / Theatre settings / Equipment placement / Light design / 3D"],
+  [kbd("1") + "–" + kbd("5"), "Stage / Theatre design / Lights / Lines / 3D (defaults)"],
   [kbd("V") + " / " + kbd("A"), "Move objects / draw an arrow"],
   [kbd("C") + " / " + kbd("G"), "Lighting effects / work lights"],
   [kbd("F"), "Full screen. " + kbd("F") + " or " + kbd("Esc") + " to return"],
+  [kbd("Shift+B"), "Toggle presentation in full screen"],
   [kbd("X"), "Swap front and plan (also in full screen)"],
   [kbd("E"), "Open or close the timeline"],
   [kbd("R") + " / " + kbd("N"), "Draw route / add a note"],
   [kbd("P") + " / " + kbd("Shift+E"), "Paint backdrop / erase backdrop"],
   [kbd("T"), "Switch which views are shown"],
-  [kbd("⌘S"), "Export show (works even while typing)"],
+  [kbd("⌘S"), "Save the show in the Mac app or export it in the browser (works even while typing)"],
   [kbd("Delete"), "Delete what is selected"],
   [kbd("↑") + " / " + kbd("↓"), "Previous / next scene"],
   [kbd("←") + " / " + kbd("→"), "Nearest cue (can be limited to dialogue cues in Settings)"],

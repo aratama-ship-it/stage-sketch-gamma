@@ -14,6 +14,11 @@
   const MACHINERY_TYPES = new Set(["seri", "revolve", "deck", "curtain", "pool"]);
   const MACHINERY_STATE_KEYS = ["seriH", "spin", "spinRate", "tilt", "deckH", "curtainKind", "open", "water", "poolH"];
   const CUE_SHEET_WINGS = new Set(["in-sl", "in-sr", "out-sl", "out-sr", "none"]);
+  // The editor can be embedded one directory below this script. A bundled
+  // classic script uses the same directory as the preserved print helper.
+  const onePageScriptUrl = root.document?.currentScript?.src
+    ? new URL('./stage-cue-sheet.js', root.document.currentScript.src).href
+    : '/stage-cue-sheet.js';
 
   const list = (value) => (Array.isArray(value) ? value : []);
   const text = (value) => (value === null || value === undefined ? "" : String(value));
@@ -130,7 +135,7 @@
   function cueSceneId(project, cue) {
     if (cue?.positionUnspecified && cue.sceneId) return cue.sceneId;
     if (project?.timecode && root.STAGE_TIME_DOMAIN) return root.STAGE_TIME_DOMAIN.cuePosition(root.STAGE_TIME_DOMAIN.resolve(project), cue)?.sceneId || null;
-    if (cue && cue.sceneId) return cue.sceneId;
+    if (cue?.sceneId && !cue.sectionId) return cue.sceneId;
     const scenes = sectionScenes(project && project.scenes, cue && cue.sectionId);
     if (!scenes.length) return null;
     const atSeconds = Math.max(0, finite(cue && cue.atSeconds, 0));
@@ -194,17 +199,24 @@
     /* #8: 呼び名が通し番号なら displayName が Q番号そのもの＝角括弧の中で繰り返さない。1.2.2 のときは通し番号を添える。 */
     const label = lx && lx.label && lx.label !== cue.displayName ? lx.label : "";
     const extra = lx ? ` [${[label, lx.notation, lx.fadeText].filter(Boolean).join(" ")}]${lx.trigger ? ` きっかけ: ${lx.trigger}` : ""}` : "";
-    return `${cue.displayName}${extra}${cue.memo ? ` ${cue.memo}` : ""}`;
+    return `${cue.displayName}${extra}${cue.memo ? ` ${cue.memo}` : ""}${cue.rangeText ? ` · ${cue.rangeText}` : ""}`;
   }
 
   function cuePresentations(project, helpers = {}) {
     const rows = list(project && project.scenes);
     const numbers = sceneNumberMap(rows);
     const order = new Map(rows.map((row, index) => [row && row.id, index]));
+    const D = root.STAGE_TIME_DOMAIN, domain = D?.resolve(project);
     const retired = new Set(list(project?.musicCueAudio?.sceneStarts?.retiredCueIds));
     const resolved = list(project && project.cues).filter(cue => !retired.has(cue?.id))
       .filter((cue) => cue && ["timeline", "light-unplaced", "light-disabled"].includes(cue.kind) && ["light", "music", "dialogue"].includes(cue.cueType))
-      .map((cue, sourceIndex) => ({ ...cue, sourceIndex, ...(project?.timecode && root.STAGE_TIME_DOMAIN ? { showSeconds: root.STAGE_TIME_DOMAIN.cuePosition(root.STAGE_TIME_DOMAIN.resolve(project), cue)?.seconds } : {}), sceneId: cueSceneId(project, cue) }))
+      .map((cue, sourceIndex) => {
+        const position = project?.timecode && D ? D.cuePosition(domain, cue) : null;
+        const rangeText = D?.cueRangeText(domain, cue, numbers, key => translate(helpers, key));
+        return { ...cue, sourceIndex, ...(project?.timecode && D ? { showSeconds: position?.seconds } : {}),
+          ...(rangeText ? { rangeText } : {}),
+          sceneId: project?.timecode && D && !cue.positionUnspecified ? position?.sceneId : cueSceneId(project, cue) };
+      })
       .filter((cue) => cue.sceneId)
       .sort((a, b) => (order.get(a.sceneId) || 0) - (order.get(b.sceneId) || 0)
         || finite(a.atSeconds, a.offsetSeconds) - finite(b.atSeconds, b.offsetSeconds)
@@ -269,6 +281,7 @@
   // Missing timeline positions require an explicit policy from the caller.
   function synchronizeLightCues(project, sourceDesign, { missingPosition, removedLxIds = [] } = {}) {
     if (!Array.isArray(sourceDesign?.scenes)) return null;
+    if(sourceDesign.format==="shosai.light-design" && ![1,2,3,4].includes(sourceDesign.version))return null;
     const clone = value => JSON.parse(JSON.stringify(value));
     const design = clone(sourceDesign), removed = new Set(removedLxIds);
     const prior = cuePresentations(project).filter(row => row.cueType === "light");
@@ -317,19 +330,30 @@
       || JSON.stringify(cues) !== JSON.stringify(list(project.cues))};
   }
 
-  function placeLightCue(project, lxId, sectionId, atSeconds, timelineId) {
+  function placeLightCue(project, lxId, sectionId, atSeconds, timelineId, { confirmed } = {}) {
     const clone = value => JSON.parse(JSON.stringify(value));
     const next = clone(project), q = next.lightingDesign?.scenes.flatMap(s=>list(s.lxq)).find(q=>q.id===lxId);
     if (!q || !next.scenes.some(s=>s.id===sectionId && s.kind==="section") || !Number.isFinite(atSeconds) || atSeconds<0) return null;
     const mark = list(next.cues).find(c=>c.cueType==="light" && c.lxId===lxId);
     if (!mark || mark.locked) return null;
-    Object.assign(mark,{kind:"timeline",sectionId,atSeconds:Math.round(atSeconds*10)/10});
-    delete mark.sceneId;delete mark.offsetSeconds;delete mark.positionUnspecified;delete mark.timelineId;
-    if(timelineId)mark.timelineId=timelineId;
-    const owner = cueSceneId(next,mark);
+    const alternatives = root.STAGE_SCENE_ALTERNATIVES;
+    alternatives?.transferViews(project, next);
+    const edited = { ...mark, kind:"timeline", sectionId, atSeconds:Math.round(atSeconds*10)/10 };
+    delete edited.sceneId;delete edited.offsetSeconds;delete edited.positionUnspecified;delete edited.timelineId;
+    if(timelineId)edited.timelineId=timelineId;
+    const owner = cueSceneId(next,edited);
     if (!owner) return null;
+    const move = alternatives?.planCueMove(next,mark,edited,{lxId, lightSceneId:owner, cuePresentations, confirmed});
+    if (move?.moveConfirmation) return move;
+    next.cues[next.cues.indexOf(mark)] = edited;
     // Registry identity and number survive re-placement, including another scene.
-    return synchronizeLightCues(next,next.lightingDesign,{missingPosition:()=>({positionUnspecified:true})});
+    const synced = synchronizeLightCues(next,next.lightingDesign,{missingPosition:()=>({positionUnspecified:true})});
+    if (move) {
+      next.cues = synced.cues; next.lightingDesign = synced.design;
+      move.apply(next.cues.find(cue => cue.id === mark.id));
+      return {...synced, scenes:next.scenes};
+    }
+    return synced;
   }
 
   function castDisplayName(project, member) {
@@ -390,8 +414,62 @@
     )) || null;
   }
 
+  function performerPosition(project, current, previous, helpers, stored) {
+    let inferredEntranceExit = "";
+    // The editor keeps the automatic value ready when the user clears an explicit choice.
+    if (current && !previous) inferredEntranceExit = inferredWing(current, project, helpers, "enter");
+    else if (!current && previous) inferredEntranceExit = inferredWing(previous, project, helpers, "exit");
+    return {
+      position: current && helpers.formatPosition ? helpers.formatPosition(current) : "",
+      entranceExit: stored.wing ? wingLabel(stored.wing, helpers) : inferredEntranceExit,
+      inferredEntranceExit, entranceExitInferred: !stored.wing && Boolean(inferredEntranceExit),
+    };
+  }
+
+  function performerPositions(project, stageSize) {
+    const rows = list(project.scenes).filter(row => row?.kind === "scene");
+    const numbers = sceneNumberMap(project.scenes);
+    const {width = 12, depth = 9} = stageSize;
+    // The snapshot uses the Japanese bāmiri notation from the performer sheet, regardless of UI language.
+    const helpers = {stageWidth: width, formatPosition(piece) {
+      const offset = (finite(piece.u, 0.5) - 0.5) * width;
+      const across = Math.abs(offset) < 0.15 ? "中央" : `${offset > 0 ? "上手" : "下手"}${Math.abs(offset).toFixed(1)}m`;
+      return `${across} / ${((1 - finite(piece.v, 0.5)) * depth).toFixed(1)}m`;
+    }};
+    // Keep the exact Q display strings in a shared table, including each axis separately.
+    const scenes = new Map(), values = new Map(), performers = new Map();
+    const index = (table, value) => {
+      if (!table.has(value)) table.set(value, table.size);
+      return table.get(value);
+    };
+    for (const performer of performerGroups(project)) {
+      const marks = new Map();
+      let previous = null;
+      for (const scene of rows) {
+        const current = performerPiece(scene, performer);
+        const stored = normalizeCueSheet(current?.cueSheet);
+        const {position, entranceExit} = performerPosition(project, current, previous, helpers, stored);
+        previous = current;
+        if (!position && !entranceExit) continue;
+        const sceneIndex = index(scenes, scene.id);
+        const mark = [sceneIndex];
+        if (position) mark.push(...position.split(" / ").map(part => index(values, part)));
+        if (entranceExit) mark.push(index(values, entranceExit));
+        marks.set(sceneIndex, mark);
+      }
+      performers.set(performer.key, [performer.key, performer.displayName || performer.name, [...marks.values()]]);
+    }
+    return {
+      scenes: [...scenes.keys()].map(id => [id, numbers.get(id)]),
+      values: [...values.keys()],
+      performers: [...performers.values()],
+    };
+  }
+
   function inferredWing(piece, project, helpers, action) {
     if (!piece) return "";
+    const wing = normalizeCueSheet(piece.cueSheet).wing;
+    if (action === "exit" && (wing === "out-sl" || wing === "out-sr")) return "";
     const width = Math.max(0.1, finite(project && project.venueDims && project.venueDims.width,
       finite(helpers && helpers.stageWidth, 12)));
     const offset = (finite(piece.u, 0.5) - 0.5) * width;
@@ -452,8 +530,12 @@
   }
 
   function matchingText(values, performer) {
-    const name = performer && performer.name;
-    return list(values).filter((value) => !name || text(value).includes(name)).join(" ／ ");
+    return list(values).filter((value) => {
+      if (typeof value === "string") return !performer.name || value.includes(performer.name);
+      return list(value?.holders).some((holder) => performer.registered
+        ? holder.castId && holder.holderKey === performer.key
+        : !holder.castId && holder.name === performer.name);
+    }).map((value) => typeof value === "string" ? value : value.text).join(" ／ ");
   }
 
   // Read the existing responsibilities only; never normalise or write the run-of-show document.
@@ -480,7 +562,7 @@
     if (!performer) throw new Error(`Unknown performer sheet: ${castKey}`);
     const rows = list(project && project.scenes).filter((row) => row && row.kind === "scene");
     const numbers = sceneNumberMap(project && project.scenes);
-    const cues = (typeof helpers.cuePresentations === "function" ? helpers.cuePresentations(project) : cuePresentations(project));
+    const cues = (typeof helpers.cuePresentations === "function" ? helpers.cuePresentations(project) : cuePresentations(project, helpers));
     const cuesByScene = new Map();
     cues.forEach((cue) => {
       if (!cuesByScene.has(cue.sceneId)) cuesByScene.set(cue.sceneId, []);
@@ -494,26 +576,30 @@
     ].map(([key, label, width]) => ({ key, label: t(label), width, className: key === "notes" ? "cue-sheet-notes" : "" }));
     const dataRows = rows.map((scene, index) => {
       const current = performerPiece(scene, performer);
-      const previous = index > 0 ? performerPiece(rows[index - 1], performer) : null;
-      let inferredEntranceExit = "";
-      if (current && !previous) inferredEntranceExit = inferredWing(current, project, helpers, "enter");
-      else if (!current && previous) inferredEntranceExit = inferredWing(previous, project, helpers, "exit");
+      const previousScene = rows[index - 1] || null;
+      const previous = performerPiece(previousScene, performer);
       const stored = normalizeCueSheet(current && current.cueSheet);
-      const entranceExit = stored.wing ? wingLabel(stored.wing, helpers) : inferredEntranceExit;
+      const marks = performerPosition(project, current, previous, helpers, stored);
       const route = current && helpers.normalizeRoute ? helpers.normalizeRoute(current.route) : (current && current.route);
-      const props = helpers.propSceneSummary ? helpers.propSceneSummary(scene) : [];
-      const moves = helpers.propMovesBetweenScenes ? helpers.propMovesBetweenScenes(index > 0 ? rows[index - 1] : null, scene) : [];
+      const { props, moves } = helpers.propPerformerRows?.(previousScene, scene) || {
+        props: helpers.propSceneSummary?.(scene),
+        moves: helpers.propMovesBetweenScenes?.(previousScene, scene),
+      };
+      const onStage = current && (helpers.onStageArea?.(current.u, current.v) ?? true);
+      const present = onStage ? "●" : current ? t("舞台裏") : "—";
       const selection = performerCueSelection(project, performer, scene.id, cuesByScene.get(scene.id));
+      // The timecode cell on a performer sheet belongs to the scene. Mark individual cues in their own text.
+      const cueTextLine = (cue) => project?.timecode && cue.positionUnspecified === true
+        ? `${cueLine(cue)} · ${t("時刻未指定")}` : cueLine(cue);
       const cueText = selection.inferred
-        ? selection.selected.map((cue) => `${cueLine(cue)} ${t("※推定")}`)
-          .concat(selection.unassigned.map((cue) => `${cueLine(cue)} ${t("※担当未記入・要確認")}`)).join(" ／ ") || t("該当キューなし（推定）")
-        : selection.selected.map(cueLine).join(" ／ ");
+        ? selection.selected.map((cue) => `${cueTextLine(cue)} ${t("※推定")}`)
+          .concat(selection.unassigned.map((cue) => `${cueTextLine(cue)} ${t("※担当未記入・要確認")}`)).join(" ／ ") || t("該当キューなし（推定）")
+        : selection.selected.map(cueTextLine).join(" ／ ");
       return {
-        scene: numbers.get(scene.id) || String(index + 1), title: scene.title || "", present: current ? "●" : "—",
-        position: current && helpers.formatPosition ? helpers.formatPosition(current) : "",
+        scene: numbers.get(scene.id) || String(index + 1), title: scene.title || "", present,
+        ...marks,
         route: route && helpers.formatRoute ? helpers.formatRoute(route) : (route ? "→" : ""),
         pose: poseAndFacing(current, scene, helpers), props: matchingText(props, performer), handoffs: matchingText(moves, performer),
-        entranceExit, inferredEntranceExit, entranceExitInferred: !stored.wing && Boolean(inferredEntranceExit),
         cueSheetWing: stored.wing || "", cues: cueText, cuesInferred: selection.inferred, notes: stored.note || "",
         sceneId: scene.id, pieceId: current && current.id || "", cueSheetEditable: Boolean(current),
       };
@@ -561,7 +647,7 @@
         : column.key === "entranceExit" ? { width: "10%" } : column.key === "title" ? { width: "11%" } : {}) }));
     const view = options.view === "front" ? "front" : "plan";
     return { ...sheet, kind: "handover", title: `${sheet.title} — ${translate(helpers, "引き継ぎパック")}`,
-      diagrams: sheet.rows.filter((row) => row.present === "●").map((row) => ({
+      diagrams: sheet.rows.filter((row) => row.cueSheetEditable).map((row) => ({
         sceneId: row.sceneId, scene: row.scene, title: row.title, view,
         viewLabel: translate(helpers, view === "front" ? "正面図" : "平面図"),
       })), diagramMissingLabel: translate(helpers, "図を作成できませんでした。シーンを開いて確認してください。") };
@@ -631,7 +717,7 @@
     if (!DEPARTMENTS.some((entry) => entry.key === dept)) throw new Error(`Unknown department sheet: ${dept}`);
     const scenes = list(project && project.scenes).filter((row) => row && row.kind === "scene");
     const numbers = sceneNumberMap(project && project.scenes);
-    const presentations = (typeof helpers.cuePresentations === "function" ? helpers.cuePresentations(project) : cuePresentations(project));
+    const presentations = (typeof helpers.cuePresentations === "function" ? helpers.cuePresentations(project) : cuePresentations(project, helpers));
     const cuesByScene = new Map();
     presentations.forEach((cue) => {
       if (!cuesByScene.has(cue.sceneId)) cuesByScene.set(cue.sceneId, []);
@@ -645,7 +731,14 @@
         const cues = list(cuesByScene.get(scene.id)).filter((cue) => cue.cueType === type);
         const base = { scene: sceneCell(scene, index), sceneId: scene.id };
         if (!cues.length) { rows.push({ ...base, cue: "—", memo: "", ...(extra ? extra(scene, index, true) : {}) }); return; }
-        cues.forEach((cue, cueIndex) => rows.push({ ...base, ...(project?.timecode ? { showSeconds: cue.showSeconds } : {}), cue: cue.displayName, memo: text(cue.memo), ...(extra ? extra(scene, index, cueIndex === 0, cue) : {}) }));
+        cues.forEach((cue, cueIndex) => {
+          const row = { ...base,
+            ...(project?.timecode ? { showSeconds: cue.showSeconds, ...(cue.positionUnspecified === true ? { positionUnspecified: true } : {}) } : {}),
+            cue: cue.displayName, memo: text(cue.memo), ...(extra ? extra(scene, index, cueIndex === 0, cue) : {}),
+          };
+          if (cue.rangeText) row.cue += " · " + cue.rangeText;
+          rows.push(row);
+        });
       });
       return rows;
     };
@@ -696,7 +789,7 @@
       props: buildDepartmentSheet(project, "props", helpers),
     };
     // 照明・音楽・セリフはキュー単位の表になったので、全体表の欄はシーンごとにキューをまとめ直す
-    const presentations = (typeof helpers.cuePresentations === "function" ? helpers.cuePresentations(project) : cuePresentations(project));
+    const presentations = (typeof helpers.cuePresentations === "function" ? helpers.cuePresentations(project) : cuePresentations(project, helpers));
     const cueTextByScene = new Map();
     presentations.forEach((cue) => {
       if (!cueTextByScene.has(cue.sceneId)) cueTextByScene.set(cue.sceneId, { light: [], music: [], dialogue: [] });
@@ -794,14 +887,41 @@
     return `\uFEFF${lines.join("\r\n")}`;
   }
 
-  function csvFileName(sheet, dateStamp = "") {
+  let csvRelease = null;
+  function withDistributionRelease(release, action) {
+    const before = csvRelease;
+    csvRelease = release;
+    try { return action(); } finally { csvRelease = before; }
+  }
+
+  function distributionStamp(release, lang) {
+    const at = new Date(release?.createdAt);
+    if (!release?.label || !Number.isFinite(at.getTime())) return '';
+    const domain = root.STAGE_TIME_DOMAIN || (typeof require === "function" ? require("./stage-time-domain.js") : null);
+    const stamp = domain?.dateText(at, lang, { time:true, seconds:true }) || at.toISOString().slice(0,19);
+    return release.label + ' · ' + stamp + '.' + String(at.getMilliseconds()).padStart(3, '0');
+  }
+
+  function csvFileName(sheet, dateStamp = "", release = csvRelease) {
     const safe = (value, fallback) => {
       const cleaned = text(value).replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").replace(/[. ]+$/g, "_").trim();
       return (cleaned || fallback).slice(0, 80);
     };
     const rawVersion = safe(sheet && sheet.versionLabel, "v1").replace(/^v+/i, "");
     const date = /^\d{4}-\d{2}-\d{2}$/.test(dateStamp) ? dateStamp : "date";
-    return `${safe(sheet && sheet.showTitle, "show")}_v${rawVersion}_${safe(`Qシート-${sheet && sheet.title}`, "Qシート")}_${date}.csv`;
+    const base = `${safe(sheet && sheet.showTitle, "show")}_v${rawVersion}_${safe(`Qシート-${sheet && sheet.title}`, "Qシート")}`;
+    const at = new Date(release?.createdAt);
+    if (sheet?.kind !== "performer" || !release?.label || !Number.isFinite(at.getTime())) return `${base}_${date}.csv`;
+    const label = Array.from(safe(release.label, "release")).slice(0, 24).join("");
+    const suffix = `_${label}_${at.toISOString().replace(/[:.]/g, "-")}_${date}.csv`;
+    const encoder = new TextEncoder(), budget = 255 - encoder.encode(suffix).length;
+    let prefix = "", bytes = 0;
+    for (const char of base) {
+      bytes += encoder.encode(char).length;
+      if (bytes > budget) break;
+      prefix += char;
+    }
+    return prefix + suffix;
   }
 
   function renderSheetHtml(sheet, lang = "ja", options = {}) {
@@ -836,9 +956,10 @@
       return `<${tag}${scope}${symbolTitle} class="${escapeHtml(column.className || "")}">${content}</${tag}>`;
       }).join("")}</tr>`;
     }).join("");
+    const release = sheet?.kind === "performer" && distributionStamp(options.distributionRelease, lang);
     const footnotes = list(sheet && sheet.footnotes).map((note) => `<p class="cue-sheet-footnote">${escapeHtml(note)}</p>`).join("");
     return `<article class="cue-sheet-paper" data-cue-sheet-kind="${escapeHtml(sheet && sheet.kind)}">
-  <header class="cue-sheet-paper-head"><div><h1>${escapeHtml(sheet && sheet.title)}</h1><p data-no-i18n="">${escapeHtml(sheet && sheet.showTitle)}</p>${sheet && sheet.pageLabel ? `<p class="cue-sheet-page-label">${escapeHtml(sheet.pageLabel)}</p>` : ""}</div><p class="cue-sheet-stamp">${escapeHtml(sheet && sheet.versionLabel || "v1")} · ${escapeHtml((root.STAGE_TIME_DOMAIN || (typeof require === "function" ? require("./stage-time-domain.js") : null))?.dateText(new Date(), lang) || "—")}</p></header>
+  <header class="cue-sheet-paper-head"><div><h1>${escapeHtml(sheet && sheet.title)}</h1><p data-no-i18n="">${escapeHtml(sheet && sheet.showTitle)}</p>${sheet && sheet.pageLabel ? `<p class="cue-sheet-page-label">${escapeHtml(sheet.pageLabel)}</p>` : ""}</div><p class="cue-sheet-stamp">${escapeHtml(sheet && sheet.versionLabel || "v1")} · ${escapeHtml((root.STAGE_TIME_DOMAIN || (typeof require === "function" ? require("./stage-time-domain.js") : null))?.dateText(new Date(), lang) || "—")}${release ? " · " + escapeHtml(release) : ""}</p></header>
   ${sheet && sheet.castNote ? `<p class="cue-sheet-cast-note"><strong>${escapeHtml(sheet.castNoteLabel)}:</strong> <span data-no-i18n="">${escapeHtml(sheet.castNote)}</span></p>` : ""}
   <table class="cue-sheet-table">${colgroup}<caption>${escapeHtml(sheet && sheet.title)}</caption><thead><tr>${head}</tr></thead><tbody data-no-i18n="">${body}</tbody></table>
   ${footnotes}<footer class="cue-sheet-legend">${escapeHtml(sheet && sheet.legend || "")}</footer>
@@ -871,7 +992,7 @@
     const minimumWidth = columns.reduce((sum, column) => sum + compactWidth(column), 0);
     // Replace saved screen widths only in this export; preserve space for the scene and departments.
     const printable = { ...sheet, columns: columns.map(column => ({ ...column, width: `${compactWidth(column) / minimumWidth * 100}%` })) };
-    return `<!DOCTYPE html><html lang="${escapeHtml(lang)}"><head><meta charset="utf-8"><title>${escapeHtml(sheet && sheet.title)}</title>
+    return `<!DOCTYPE html><html lang="${escapeHtml(lang)}" data-cue-sheet-one-page><head><meta charset="utf-8"><title>${escapeHtml(sheet && sheet.title)}</title>
 <style>
 @page { size: A4 ${portrait ? 'portrait' : 'landscape'}; margin: 10mm; }
 * { box-sizing: border-box; }
@@ -891,14 +1012,7 @@ html, body { margin: 0; padding: 0; color: #1c1a17; background: #fff; font-famil
 .cue-sheet-footnote { margin: 4px 0 0; }
 .cue-sheet-legend { margin-top: 4px; padding-top: 4px; border-top: 1px solid #bbb; overflow-wrap: anywhere; }
 @media screen { body { padding: 10mm; } }
-</style></head><body><div class="cue-sheet-one-page">${renderSheetHtml(printable, lang)}</div><script>
-${onePageScale.toString()}
-${fitOnePagePaper.toString()}
-fitOnePagePaper();
-window.addEventListener('beforeprint', fitOnePagePaper);
-window.addEventListener('resize', fitOnePagePaper);
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitOnePagePaper);
-<\/script></body></html>`;
+</style></head><body><div class="cue-sheet-one-page">${renderSheetHtml(printable, lang)}</div><script src="${escapeHtml(onePageScriptUrl)}"></script></body></html>`;
   }
 
   function withTimecode(sheet, project, helpers = {}) {
@@ -911,7 +1025,9 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitOnePage
       if (row.isSection) continue;
       const sceneId = row.sceneId || scenes[index]?.id;
       const seconds = Number.isFinite(row.showSeconds) ? row.showSeconds : domain.byId.get(sceneId)?.start;
-      row.timecode = domain.valid ? D.clock(D.toDisplay(domain, seconds, 'timecode')) : '—'; index++;
+      row.timecode = row.positionUnspecified === true ? translate(helpers, '時刻未指定')
+        : domain.valid ? D.clock(D.toDisplay(domain, seconds, 'timecode')) : '—';
+      index++;
     }
     if (!domain.valid) sheet.footnotes = [...(sheet.footnotes || []), ...domain.errors.map(e => D.errorText(e, message => translate(helpers, message)))];
     return sheet;
@@ -925,6 +1041,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitOnePage
     synchronizeLightCues,
     placeLightCue,
     performerCueSelection,
+    performerPositions,
     castDisplayName,
     buildHandoverPack,
     renderHandoverDiagrams,
@@ -943,6 +1060,8 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitOnePage
     onePageScale,
     sheetToCsv,
     csvFileName,
+    distributionStamp,
+    withDistributionRelease,
     cuePrefix,
     formatCueDisplayName,
     cueNamingOf,
@@ -953,4 +1072,10 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitOnePage
     setPieceCueSheet,
     wingOptions,
   });
+  if (root.document?.documentElement?.dataset?.cueSheetOnePage !== undefined) {
+    fitOnePagePaper();
+    root.addEventListener('beforeprint', fitOnePagePaper);
+    root.addEventListener('resize', fitOnePagePaper);
+    root.document.fonts?.ready?.then(fitOnePagePaper);
+  }
 }(typeof window !== "undefined" ? window : globalThis));

@@ -137,7 +137,7 @@ html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"]
 html[data-gamma-embedded] #panel-insp .gamma-light-state-row {
   border-top: 1px solid var(--line-dark); margin-top: 6px; padding: 6px 0 0; gap: 6px;
 }
-html[data-gamma-embedded] #panel-insp #gamma-light-save-status { flex: 1 1 100%; min-width: 0; }
+html[data-gamma-embedded] #panel-insp :is(#gamma-light-save-status,#gamma-light-simple-draft-preview) { flex: 1 1 100%; min-width: 0; }
 
 /* v0.3.84（実機受入 便115）: 固定灯の食い違い警告（#conflicts）が長いと、パネル（overflow:hidden）の中で縮められない警告が高さを取り、
    調整本体（#insp）が0の高さに潰れ、状態行と操作の結果が枠の外へ押し出されて届かなくなる。警告があるときだけ、警告枠を縮めて内側で
@@ -176,7 +176,7 @@ html[data-gamma-embedded] .gamma-light-state-row {
   flex:0 0 auto; padding:4px 0;
 }
 html[data-gamma-embedded] .gamma-light-state-row[hidden], html[data-gamma-embedded] #gamma-light-save-controls[hidden], html[data-gamma-embedded] #gamma-light-return-saved[hidden], html[data-gamma-embedded] #gamma-light-recovery-notice[hidden] { display:none; }
-html[data-gamma-embedded] #gamma-light-save-status {
+html[data-gamma-embedded] :is(#gamma-light-save-status,#gamma-light-simple-draft-preview) {
   flex:1 1 240px; min-width:min(100%,240px); margin:0;
   font-size:var(--fs-4); line-height:1.6; color:var(--milk-dim); overflow-wrap:anywhere;
 }
@@ -195,6 +195,7 @@ html[data-gamma-embedded] #conflicts .btn { white-space:normal; height:auto; tex
 
 /* Preserve the deliberately compact controls inside the drawing itself. */
 html[data-gamma-embedded] :is(.planwrap .btn.small,.sec .btn.small,.fmode button) { min-height:24px; font-size:10.5px; padding:2px 8px; }
+html[data-gamma-embedded] .fmode button[aria-controls="gamma-options-seat"] { min-height:var(--light-target-hit); }
 /* Display toggles moved into the front header; keep their shared toolbar scale. */
 html[data-gamma-embedded] #showtoggles button { min-height:var(--ctrl-sm); font-size:var(--fs-3); padding:3px 8px; }
 /* Translated captions may be wider: retain every action and wrap the compact filter row. */
@@ -349,10 +350,9 @@ html[data-gamma-embedded] #panel-lxq.gamma-stack-panel label:has(input[type=chec
 .figgrid.detail-columns:not([data-solo]) > .leftcol {
   box-sizing:border-box; height:var(--detail-panels-height); max-height:var(--detail-panels-height);
 }
-.transport .btn.small#light-program-play {
-  display:inline-flex; align-items:center; justify-content:center; width:auto; gap:4px; padding:0 6px;
-}
-.transport #light-program-play .light-program-lamp { fill:none; stroke:currentColor; stroke-width:1.3; }
+.transport .btn.small#light-program-play { display:inline-grid; place-items:center; width:34px; min-width:34px; padding:0; }
+.transport #light-program-play .light-program-glyph { display:block; width:24px; height:24px; fill:currentColor; }
+.transport #light-program-play .light-program-lamp { fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
 
 /* U1: shared rails flank the figure; one column is a viewport-only fallback.
    Side solo uses the base hidden-children rule so the rail cannot cover its exit button. */

@@ -52,15 +52,18 @@ export function mount({panel,t,send,bridge,analyzeCheck,checkPayload,summarizeCh
   const box=doc.createElement('section');box.className='assist-batch';box.setAttribute('aria-label',t('batch.title'));
   const bar=doc.createElement('div');bar.className='assist-batch-bar';
   const scope=doc.createElement('select');scope.dataset.assistBatch='scope';scope.setAttribute('aria-label',t('batch.scope'));
+  const scopeLabel=doc.createElement('label');scopeLabel.className='assist-context';
+  const scopeText=doc.createElement('span');scopeText.dataset.assistText='batch.scope';scopeLabel.append(scopeText,scope);
   for(const value of ['scene','show']){const o=doc.createElement('option');o.value=value;o.dataset.assistText='batch.'+value;scope.append(o);}
   const button=doc.createElement('button');button.type='button';button.className='assist-check';button.dataset.assistBatch='run';button.dataset.assistText='batch.title';button.addEventListener('click',()=>send('batchCheck'));
   const summaryNotice=doc.createElement('p');summaryNotice.className='assist-notice';summaryNotice.dataset.assistText='batch.summaryNotice';
   const notice=doc.createElement('p');notice.className='assist-notice';notice.dataset.assistText='batch.notice';notice.id='assist-batch-notice';button.setAttribute('aria-describedby',notice.id);
+  notice.hidden=summaryNotice.hidden=true;
   const status=doc.createElement('p');status.className='assist-status';status.setAttribute('role','status');status.dataset.assistBatch='status';
   const results=doc.createElement('div');results.dataset.assistBatch='results';results.dataset.featureSearchSkip='';
   const advice=doc.createElement('div');advice.className='assist-batch-advice';advice.hidden=true;
   const adviceTitle=doc.createElement('strong');adviceTitle.dataset.assistText='batch.advice';const adviceText=doc.createElement('p');advice.append(adviceTitle,adviceText);
-  bar.append(scope,button);box.append(bar,notice,summaryNotice,status,results,advice);panel.querySelector('[data-assist=log]').before(box);
+  bar.append(scopeLabel,button);box.append(bar,notice,summaryNotice,status,results,advice);panel.querySelector('[data-assist=log]').before(box);
   const snapshot=()=>{const p=JSON.parse(bridge().exportDocumentString());delete p.project.activeSceneId;return JSON.stringify(p);};
   let result=null,basis=null,statusKey='',busy=false,ended=false,routeController=null;
   const fmt=f=>{const v=f.values,side=v[1]===0?t('stageRight'):t('stageLeft');return t('batch.'+f.code,{n:v[0],side,mean:v[0],a:v[0],b:v[1],c:v[2],d:v[3],e:v[4],f:v[5],g:v[6],h:v[7],i:v[8],j:v[9],names:f.subjects.slice(0,2).join(' · ')+(f.subjects.length>2?' · '+t('batch.otherNames',{n:f.subjects.length-2}):''),m:v[0]??'—',seconds:v[1]??'—',speed:v[2]??'—',limit:v[3]??'—'});};
@@ -129,21 +132,8 @@ export function mount({panel,t,send,bridge,analyzeCheck,checkPayload,summarizeCh
       results.append(coverage);
     }
   }
-  const entry=doc.createElement('button');entry.type='button';entry.className='assist-check assist-batch-entry';entry.dataset.assistBatch='entry';entry.hidden=true;
-  doc.getElementById('stage-workspace-tabs')?.append(entry);
-  function syncEntry(){const mode=w.GAMMA_WORKSPACE?.mode();entry.hidden=panel.dataset.assistAvailable!=='true'||!['light-design','light-placement','run-of-show'].includes(mode);}
-  entry.addEventListener('click',async()=>{
-    if(busy||ended)return;
-    try{
-      await w.GAMMA_WORKSPACE?.normal();if(w.GAMMA_WORKSPACE?.mode()!=='normal')return;
-      if(panel.classList.contains('is-collapsed'))panel.querySelector('.stage-panel-head')?.click();
-      await w.GAMMA_FEATURE_SEARCH?.reveal(box);box.scrollIntoView({block:'center'});button.focus();
-    }catch{statusKey='batch.routeFailed';refresh(busy,ended);}
-  });
-  w.addEventListener('gamma-assist-availability',syncEntry);
-  new w.MutationObserver(syncEntry).observe(doc.body,{attributes:true,attributeFilter:['data-gamma-workspace']});
   function refresh(isBusy=false,isEnded=false){
-    const wasBusy=busy;busy=isBusy;ended=isEnded;entry.textContent=t('batch.title');entry.disabled=busy||ended;syncEntry();
+    const wasBusy=busy;busy=isBusy;ended=isEnded;
     box.setAttribute('aria-label',t('batch.title'));scope.setAttribute('aria-label',t('batch.scope'));
     for(const n of box.querySelectorAll('[data-assist-text]'))n.textContent=t(n.dataset.assistText);
     for(const b of box.querySelectorAll('button,select'))b.disabled=busy||ended;
@@ -158,7 +148,7 @@ export function mount({panel,t,send,bridge,analyzeCheck,checkPayload,summarizeCh
       const b=bridge();const raw=b.exportDocumentString();basis=snapshot();const project=JSON.parse(raw).project;
       let settings;try{settings=JSON.parse(w.localStorage.getItem('gamma:transition-speed-settings-v1')||'{}');}catch{}
       const venue=w.SHOSAI_VENUES?.v2?.byId(project.venue);
-      result=analyzeCheck(project,b.getActiveSceneId(),scope.value,{TD:w.STAGE_TIME_DOMAIN,E:w.RIG_ENGINE,geometry:b.transitionGeometry?.(),speedSettings:settings,venue,venueLines:w.SHOSAI_VENUE_LINES});
+      result=analyzeCheck(project,b.getActiveSceneId(),scope.value,{TD:w.STAGE_TIME_DOMAIN,E:w.RIG_ENGINE,geometry:b.transitionGeometry?.(),speedSettings:settings,venue,venueLines:w.SHOSAI_VENUE_LINES,performerTransitionPaths:b.performerTransitionPaths});
       render();for(const b of results.querySelectorAll('button'))b.disabled=true;let payload;
       try{payload=checkPayload(result);}catch{statusKey='batch.tooLarge';refresh(true,ended);return null;}
       statusKey=payload?'batch.thinking':'batch.empty';refresh(true,ended);return payload;

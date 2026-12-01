@@ -14,10 +14,13 @@
 /* サイズは文書の投影だけを切り替える。内容・編集の正本は共通。 */
 :root{--a4-long:297mm;--a4-short:210mm}
 @media screen{
-.doc-frame[data-paper-format^="a4"]{background:var(--bg);padding:var(--s4)}
+.doc-frame[data-paper-format^="a4"]{background:var(--desk,var(--bg));padding:var(--s4)}
 .doc-frame[data-paper-format^="a4"] .paper{background:var(--surface);border:var(--rule) solid var(--line);padding:var(--paper-margin);margin-inline:auto;min-width:0}
 .doc-frame[data-paper-format="a4-landscape"] .paper{width:var(--a4-long);min-height:var(--a4-short)}
 .doc-frame[data-paper-format="a4-portrait"] .paper{width:var(--a4-short);min-height:var(--a4-long)}
+.doc-frame[data-paper-format^="a4"] > #paper-source:not([hidden]){width:auto;min-height:0}
+.doc-frame[data-paper-format="a4-portrait"] > #paper-source:not([hidden]) > .paper-table{display:table!important}
+.doc-frame[data-paper-format="a4-portrait"] > #paper-source:not([hidden]) > #portrait-view{display:none}
 }
 .doc-frame[data-paper-format="a4-portrait"] .paper-header{display:block}
 .doc-frame[data-paper-format="a4-portrait"] .paper-meta{text-align:left;margin-top:var(--s3);white-space:normal}
@@ -279,6 +282,8 @@ html[data-stage-skin] .paper-band select{padding-inline:var(--s1)}
 .distribution-dialog li{margin-bottom:var(--s2)}
 .distribution-dialog .distribution-error{color:var(--call);font-weight:700}
 .distribution-dialog table{font-size:var(--fs-body)}
+.distribution-preview .pre{white-space:pre-wrap}
+.distribution-preview img{max-width:200px;height:auto}
 .distribution-dialog .distribution-close{min-width:var(--control)}
 /* P-02: dialog chrome follows the host; the printable paper keeps its palette. */
 html[data-stage-skin] .distribution-dialog{--surface:var(--desk-2);--ink:var(--chrome-ink);--muted:var(--chrome-ink);--line:var(--line-dark);background:var(--surface);color:var(--ink);border-color:var(--line)}
@@ -345,6 +350,22 @@ html[data-stage-skin] .distribution-dialog button.primary{background:var(--gamma
   .paper-resize:hover::after,.paper-resize:focus-visible::after,.paper-resize.is-active::after,.page-resize:hover::after,.page-resize.is-active::after,.ros-index-resize:hover::after,.ros-index-resize:focus-visible::after,.ros-index-resize.is-active::after{background:var(--accent);opacity:1}
   .paper-resize:focus-visible,.ros-index-resize:focus-visible{outline:none}
   #page-output{transform:scale(var(--page-scale));transform-origin:0 0;width:calc(100% / var(--page-scale));margin-bottom:calc(var(--page-out-h,0px) * (var(--page-scale) - 1))}
+  .ros-page-stack{--screen-page-width:var(--a4-long);--screen-page-gap:var(--page-gap);display:none}
+  [data-paper-format="a4-portrait"] > .ros-page-stack{--screen-page-width:var(--a4-short)}
+  .ros-page-stack:has(> #page-output:not([hidden])){
+    display:flow-root;
+    min-width:max(100%,calc(var(--screen-page-width) * var(--page-scale) + 2 * var(--s4)));
+    padding:var(--s4);
+    overflow:clip;
+  }
+  .ros-page-stack > #page-output{--page-gap:calc(var(--screen-page-gap) / var(--page-scale))}
+  .ros-page-slot{box-shadow:0 calc(4px / var(--page-scale)) calc(12px / var(--page-scale)) #0006}
+  .paginated-pages[data-cue-preview]{--cue-hit:var(--ctrl-md)}
+  @media (pointer:coarse){.paginated-pages[data-cue-preview]{--cue-hit:var(--ctrl-lg)}}
+  .paginated-pages[data-cue-preview] .cue-link{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:calc(var(--cue-hit) / var(--cue-preview-scale));min-height:calc(var(--cue-hit) / var(--cue-preview-scale));
+  }
   .output-page{position:relative}
   .page-resize{position:absolute;top:0;right:0;bottom:0;width:var(--resize-hit);cursor:col-resize;touch-action:none;z-index:2}
   .ros-index:not([hidden]){display:flex;flex-direction:column;min-width:0;background:var(--desk);color:var(--chrome-ink)}
@@ -504,8 +525,6 @@ html[data-paper-ink=white] .ink-swatch[data-ink=white],html[data-paper-ink=black
 /* Only the centre switches to Q sheets; the run-of-show DOM and preferences remain. */
 .band-cues{flex-basis:100%;border-top:var(--rule) solid var(--line-dark);padding-top:var(--s2)}
 .band-cues .band-heading{display:block;margin:0;font-size:var(--fs-table)}
-.band-cues .band-field{display:flex;flex-direction:column;align-items:stretch;gap:var(--s1);width:100%;margin:0}
-.band-cues select{width:100%;min-width:0}
 .cue-sheet-frame{display:block;width:100%;height:max(600px,calc(100vh - var(--s4)));min-width:0;border:var(--rule) solid var(--line-dark);background:var(--bg);grid-area:paper}
 body.showing-cue-sheet .doc-frame,body.showing-cue-sheet #ros-index{display:none!important}
 @media screen and (min-width:900px){
@@ -539,8 +558,15 @@ body.readonly-cue-shell #paper-band>:not(#band-cues):not(.ros-panel-column),body
 #band-settings .band-size-value{display:flex;align-items:center;gap:var(--s1)}
 #band-settings select,#paper-size-range{width:100%;min-width:0}
 .cue-choice-list{display:flex;flex-direction:column;gap:var(--s1);width:100%}
-.cue-performer-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#band-cues :is(#cue-return,#cue-master),.cue-choice-list button{width:100%;min-width:0;text-align:left;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#band-cues :is(#cue-return,#cue-master,#cue-performer),#band-cues .cue-choice-list button{
+  width:100%;min-width:0;padding-inline-start:var(--s2);text-align:left;justify-content:flex-start;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+#band-cues #cue-performer{cursor:pointer}
+/* Keep the shared select chevron visible over the selected button fill. */
+#band-cues #cue-performer[data-cue-active=true]{
+  background-color:var(--brass);color:var(--desk);border-color:var(--brass);background-blend-mode:difference;
+}
 #q-column-list{width:100%;display:flex;flex-direction:column;gap:var(--s1)}
 #q-column-list label{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-table)}
 #q-column-list input{min-height:0}
@@ -642,10 +668,11 @@ html[data-stage-skin] :is(.paper-panel,.item-editor,:where(#band-selection)) .is
 }
 @media print {
   /* Screen padding must not spill past the last full-height printed page. */
+  .ros-page-slot:not(:last-child) { break-after:page; }
   #preview { padding:0; }
   body:not(.lite-paper),body:not(.lite-paper) main,body:not(.lite-paper) #preview { height:auto; overflow:visible; }
   #preview .doc-frame { overflow:visible; max-height:none; height:auto; scrollbar-gutter:auto; }
-  .ros-left-toggle,.ros-left-resize { display:none!important; }
+  .ros-left-toggle,.ros-left-resize,.ros-right-resize { display:none!important; }
 }
 
 @media print { #authoring { display:none!important; } }
@@ -796,7 +823,6 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   /* The shared SVG pass adds .gamma-icon-button to Duplicate. Override its
      important square box here, while retaining the shared glyph and colours. */
   width:100%!important; min-width:0!important; max-width:100%!important;
-  height:var(--ctrl-lg)!important; min-height:var(--ctrl-lg)!important; max-height:var(--ctrl-lg)!important;
   flex:1 1 auto!important;
 }
 .ros-row-menu {
@@ -828,6 +854,10 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   body.ros-unified-panels #preview[data-ros-panels=split] {
     grid-template-areas:"panel note index" "panel paper index";
     grid-template-columns:var(--left-w,240px) minmax(0,1fr) var(--ros-right-w,var(--left-w,240px));
+  }
+  #preview > .ros-right-resize {
+    grid-area:index;
+    left:calc((var(--gamma-gap) + var(--resize-hit)) / -2);
   }
   body.ros-unified-panels #preview .paper-panel { padding-top:0; display:flex; visibility:visible; pointer-events:auto; min-height:0; height:100%; max-height:none; position:relative; }
   body.ros-unified-panels #preview .paper-sticky { overflow:auto; min-height:0; max-height:none; flex:1 1 auto; position:static; }
@@ -901,9 +931,17 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   body.ros-unified-panels #preview #band-selection .cell-format-size { display:flex; align-items:center; gap:calc(var(--gamma-gap) / 2); min-width:0; }
   body.ros-unified-panels #preview #band-selection .cell-format-size input { flex:0 1 5rem; width:5rem; max-width:100%; min-width:0; }
   body.ros-unified-panels #preview #band-selection .band-subgroup { display:flex; align-items:center; align-self:center; justify-self:start; justify-content:flex-start; width:auto; min-width:0; flex-wrap:nowrap; gap:calc(var(--gamma-gap) / 2); }
-  body.ros-unified-panels #preview #band-selection .band-subgroup > :is(button,.action-tip-target) { flex:0 0 var(--ctrl-lg); width:var(--ctrl-lg); min-width:var(--ctrl-lg); max-width:var(--ctrl-lg); }
-  body.ros-unified-panels #preview #band-selection .band-subgroup .is-icon { width:var(--ctrl-lg); height:var(--ctrl-lg); min-width:var(--ctrl-lg); min-height:var(--ctrl-lg); }
-  body.ros-unified-panels #preview #band-selection input[type=color] { width:var(--ctrl-lg); height:var(--ctrl-lg); min-height:var(--ctrl-lg); flex:none; justify-self:start; }
+  body.ros-unified-panels #preview #band-selection .band-subgroup :is(button,.action-tip-target) { flex:0 0 var(--gamma-icon-box); width:var(--gamma-icon-box); min-width:var(--gamma-icon-box); max-width:var(--gamma-icon-box); }
+  body.ros-unified-panels #preview #band-selection input[type=color] { width:var(--gamma-icon-box); min-width:var(--gamma-icon-box); flex:none; justify-self:start; }
+  /* The formatting squares, edit controls and output buttons share one height. */
+  body.ros-unified-panels #preview :is(
+    #band-selection .band-subgroup button, #band-selection input[type=color],
+    #paper-item-picker, #paper-item-picker + .gamma-short-select-trigger,
+    #paper-add, #paper-duplicate, #paper-up, #paper-down, .band-output .band-layer-button
+  ) { height:var(--gamma-icon-box); min-height:var(--gamma-icon-box); }
+  @media (pointer:coarse) {
+    body.ros-unified-panels #preview :is(#band-selection,.band-items,.band-output) { --gamma-icon-box:var(--ctrl-lg); }
+  }
   body.ros-unified-panels #preview #band-selection .cell-format-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start; gap:calc(var(--gamma-gap) / 2); min-width:0; }
   body.ros-unified-panels #preview #band-selection .cell-format-actions > :is(button,.action-tip-target) { align-self:center; max-width:100%; margin:0; }
 

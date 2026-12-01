@@ -45,7 +45,7 @@
   /* ショーのデータから作られる行（演者名・シーン・セリフ・キュー・音源・保存したショー…）は「機能」ではないので索引に入れない。
      ★ここに無い一覧が増えたら足す（名前や台詞が検索結果に出てしまう）。 */
   const DATA_SELECTOR = ["#stage-show-list", "#stage-scene-list", "#stage-cast-list", "#stage-set-list", "#stage-prop-list", "#stage-light-list",
-    "#stage-rig-list", "#stage-machinery-list", "#stage-screentext-list", "#stage-cue-sheet-list", "#stage-held-list", "#stage-music-scene-list",
+    "#stage-machinery-list", "#stage-screentext-list", "#stage-cue-sheet-list", "#stage-held-list", "#stage-music-scene-list",
     "#stage-timeline-audio-scene-list", "#stage-timeline-audio-source-library-list", "#stage-beat-template-list", "#stage-scene-create-list",
     "#stage-new-show-return-list", "#stage-lite-legacy-list", "#stage-venue-import-list", "#stage-venue-import-use-list", "#stage-venue-apply-report-list",
     ".stage-vox-stream", ".stage-vox-list", "#stage-scene-alternatives", ".stage-scene-row", ".stage-cast-row", ".stage-set-row", ".stage-cue-sheet-row",

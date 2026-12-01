@@ -1,13 +1,30 @@
 "use strict";
+const SCREEN_PAPER_INSET=16;
+const a4Width=portrait=>(portrait?210:297)*96/25.4;
 /* G1: the native Q editor remains the only writer. Paper is a measured snapshot of its current table. */
-window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
+window.ROSCuePaper={create({doc,settings,columns,onColumns,text,screenScale,distributionRelease=()=>null}){
   const source=doc.getElementById('stage-cue-sheet-content'),view=doc.getElementById('stage-cue-sheet-view');
   let key='',hidden=new Set(),enabled=new Set(),ready=Promise.resolve(),revision=0;
   function loadColumns(){const project=JSON.parse(parent.SHOSAI_STAGE_SESSION_BRIDGE.exportDocumentString()).project,next='gamma:ros:q-columns:'+project.id;if(next===key)return;key=next;hidden=new Set(project.cueSheetLayout?.hidden||[]);enabled=new Set();try{const saved=JSON.parse(localStorage.getItem(key));if(saved){hidden=new Set(saved.hidden||[]);enabled=new Set(saved.enabled||[]);}}catch(_){} }
   loadColumns();
   const style=doc.createElement('style');doc.head.append(style);
   const output=doc.createElement('div');output.id='ros-cue-pages';source.after(output);
-  const paperCSS=orientation=>`@page{size:A4 ${orientation};margin:0}*{box-sizing:border-box}.q-page{width:${orientation==='portrait'?210:297}mm;height:${orientation==='portrait'?297:210}mm;padding:10mm;background:var(--q-bg,#fff);color:var(--q-ink,#25352f);overflow:hidden;break-after:page;font:var(--q-font,10pt)/1.5 system-ui,sans-serif}.q-page:last-child{break-after:auto}.q-page h1{font-size:1.3em;margin:0 0 4mm}.q-page p{margin:0 0 2mm}.q-page table{width:100%!important;table-layout:fixed;border-collapse:collapse;font:inherit}.q-page caption{display:none}.q-page h1,.q-page p,.q-page span,.q-page footer{color:inherit!important}.q-page th,.q-page td{padding:1.5mm;border:1px solid #79877e;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap;font:inherit;color:inherit!important;background:transparent!important}.q-page thead th{font-weight:700;word-break:keep-all;overflow-wrap:normal}.q-page footer{margin-top:3mm;font-size:.9em}.q-page [hidden]{display:none!important}.q-page .cue-sheet-stamp{font-size:.9em}.q-page .cue-sheet-paper-head{display:flex;justify-content:space-between;gap:4mm}.q-page input,.q-page select{font:inherit}`;
+  const screenStyle=doc.createElement('style');
+  screenStyle.textContent=`@media screen{
+    #ros-cue-pages[data-paper-stack]{padding:${SCREEN_PAPER_INSET}px;background:var(--desk)}
+    #ros-cue-pages[data-paper-stack] > .q-slot{margin:0 auto 24px;overflow:clip;box-shadow:0 4px 12px #0006}
+    #ros-cue-pages[data-paper-stack] > .q-slot:last-child{margin-bottom:0}
+  }`;
+  doc.head.append(screenStyle);
+  const paperCSS=orientation=>`@page{size:A4 ${orientation};margin:0}*{box-sizing:border-box}.q-page{width:${orientation==='portrait'?210:297}mm;height:${orientation==='portrait'?297:210}mm;padding:10mm;background:var(--q-bg,#fff);color:var(--q-ink,#25352f);overflow:hidden;break-after:page;font:var(--q-font,10pt)/1.5 system-ui,sans-serif}.q-page:last-child{break-after:auto}.q-page h1{font-size:1.3em;margin:0 0 4mm}.q-page p{margin:0 0 2mm}.q-page table{width:100%!important;table-layout:fixed;border-collapse:collapse;font:inherit}.q-page caption{display:none}.q-page h1,.q-page p,.q-page span,.q-page footer{color:inherit!important}.q-page th,.q-page td{padding:1.5mm;border:1px solid #79877e;text-align:left;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap;font:inherit;color:inherit!important;background:transparent!important}.q-page thead th{font-weight:700;word-break:keep-all;overflow-wrap:normal}.q-page footer{margin-top:3mm;font-size:.9em}.q-page .q-page-number{text-align:right;font-variant-numeric:tabular-nums}.q-page [hidden]{display:none!important}.q-page .cue-sheet-stamp{font-size:.9em}.q-page .cue-sheet-paper-head{display:flex;justify-content:space-between;gap:4mm}.q-page input,.q-page select{font:inherit}
+.q-page[data-cue-sheet-kind=performer] .cue-sheet-paper-head{align-items:flex-start;margin:0}
+.q-page[data-cue-sheet-kind=performer] h1{font:600 1.3em/1.5 system-ui,sans-serif}
+.q-page[data-cue-sheet-kind=performer] .cue-sheet-stamp{max-width:55%;white-space:normal;overflow-wrap:anywhere}
+.q-page[data-cue-sheet-kind=performer] .cue-sheet-table :is(th,td){min-width:0;height:auto;position:static}
+.q-page[data-cue-sheet-kind=performer] .cue-sheet-inferred{display:block;margin-top:3px}
+.q-page[data-cue-sheet-kind=performer] .cue-sheet-inferred-mark{white-space:nowrap}
+.q-page[data-cue-sheet-kind=performer] .cue-sheet-cast-note{white-space:pre-wrap;overflow-wrap:anywhere}
+.q-page[data-cue-sheet-kind=performer] .cue-sheet-legend{padding-top:6px;border-top:1px solid currentColor}`;
   function prefs(){const p=settings();return {...p,orientation:(p.format==='free'?p.lastA4:p.format)==='a4-portrait'?'portrait':'landscape'};}
   function cleanClone(article){
     const clone=article.cloneNode(true),p=prefs();
@@ -38,13 +55,13 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
       for(const c of all){const label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.dataset.qColumn=c.key;
         if(String(c.key||'').startsWith('performer:')||c.label.hasAttribute?.('data-no-i18n'))label.setAttribute('data-no-i18n',''); // review R2b: performer names stay show content
         label.append(input,document.createTextNode(c.label.textContent.trim()));columns.append(label);
-        input.addEventListener('change',()=>{if(!input.checked){hidden.add(c.key);enabled.delete(c.key);}else{hidden.delete(c.key);enabled.add(c.key);}try{localStorage.setItem(key,JSON.stringify({hidden:[...hidden],enabled:[...enabled]}));}catch(e){onColumns(e);}
+        input.addEventListener('change',()=>{if(parent.SHOSAI_STAGE_CUE_SHEET_HOST.readOnly())return;if(!input.checked){hidden.add(c.key);enabled.delete(c.key);}else{hidden.delete(c.key);enabled.add(c.key);}try{localStorage.setItem(key,JSON.stringify({hidden:[...hidden],enabled:[...enabled]}));}catch(e){onColumns(e);}
           const nativeControl=[...source.querySelectorAll('.cue-column-options input')][all.indexOf(c)];
           if(nativeControl&&input.checked&&!nativeControl.checked){nativeControl.checked=true;nativeControl.dispatchEvent(new doc.defaultView.Event('change',{bubbles:true}));}
           refresh();});
       }
     }
-    const restore=all.find(c=>c.checkbox&&!c.checkbox.checked&&enabled.has(c.key));if(restore){restore.checkbox.checked=true;restore.checkbox.dispatchEvent(new doc.defaultView.Event('change',{bubbles:true}));return;}
+    const restore=!parent.SHOSAI_STAGE_CUE_SHEET_HOST.readOnly()&&all.find(c=>c.checkbox&&!c.checkbox.checked&&enabled.has(c.key));if(restore){restore.checkbox.checked=true;restore.checkbox.dispatchEvent(new doc.defaultView.Event('change',{bubbles:true}));return;}
     const nativeByKey=new Map(all.filter(c=>c.checkbox).map(c=>[c.key,c.checkbox.checked]));
     for(const input of columns.querySelectorAll('input'))input.checked=!hidden.has(input.dataset.qColumn)&&nativeByKey.get(input.dataset.qColumn)!==false;
     const checked=[...columns.querySelectorAll('input:checked')];for(const input of columns.querySelectorAll('input'))input.disabled=input.checked&&checked.length===1;
@@ -53,15 +70,33 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
       [...table.querySelectorAll('col')].forEach((col,i)=>col.hidden=hidden.has(keys[i]));
     }
   }
-  function fit(){const p=prefs(),width=(p.orientation==='portrait'?210:297)*96/25.4;
-    const scale=p.scale===null?Math.max(.1,(output.clientWidth-8)/width):p.scale/100;
+  function fit(){const p=prefs(),width=a4Width(p.orientation==='portrait');
+    const selection=parent.SHOSAI_STAGE_CUE_SHEET_HOST.selection();
+    output.toggleAttribute('data-paper-stack',p.format!=='free'&&selection?.kind==='department'&&selection.key!=='marks');
+    const available=output.clientWidth,stack=output.hasAttribute('data-paper-stack')&&available>0;
+    const scale=stack?screenScale(available)/100:p.scale===null?Math.max(.1,(available-8)/width):p.scale/100;
+    if(p.format!=='free'&&available&&!stack)screenScale(0);
     for(const slot of output.children){const page=slot.firstElementChild;if(!page)continue;slot.style.height=(page.offsetHeight*scale)+'px';slot.style.width=(width*scale)+'px';page.style.transform=`scale(${scale})`;}
   }
+  function syncDistributionStamp(article){
+    const host=article.querySelector('.cue-sheet-stamp');
+    if(!host)return;
+    const previous=host.querySelector('.q-distribution-stamp');
+    const release=article.dataset.cueSheetKind==='performer'?distributionRelease():null;
+    const stamp=release?parent.SHOSAI_CUE_SHEET.distributionStamp(release,prefs().language):'';
+    if(!stamp){previous?.remove();return;}
+    const value=' · '+stamp;
+    if(previous){if(previous.textContent!==value)previous.textContent=value;return;}
+    const span=doc.createElement('span');
+    span.className='q-distribution-stamp';span.setAttribute('data-no-i18n','');span.textContent=value;
+    host.append(span);
+  }
   function paginate(article){
+    syncDistributionStamp(article);
     const p=prefs();style.textContent=paperCSS(p.orientation)+`#stage-cue-sheet-view-a4,#stage-cue-sheet-view:not(.is-handover) #stage-cue-sheet-view-orient,#stage-cue-sheet-view-one-page,#stage-cue-sheet-view:not(.is-handover) #stage-cue-sheet-view-print,.cue-column-options{display:none!important}#ros-cue-pages{width:100%;overflow:auto;padding:4px;--q-font:${p.font}pt;--q-bg:${p.ink==='black'?'#232421':'#fff'};--q-ink:${p.ink==='black'?'#eee9df':'#25352f'}}#ros-cue-pages .q-slot{position:relative;margin-bottom:8px}#ros-cue-pages .q-page{transform-origin:top left}#stage-cue-sheet-content.q-paper-source{position:absolute;left:-100000px;visibility:hidden;width:1000px}#stage-cue-sheet-view{overflow:auto}#stage-cue-sheet-view-bar{flex:none}#stage-cue-sheet-content .cue-sheet-paper{width:${p.format==='free'&&p.freeWidth?p.freeWidth+'px':'auto'};max-width:none;background:${p.ink==='black'?'#232421':'#fff'};color:${p.ink==='black'?'#eee9df':'#25352f'};font-size:${p.font}pt;padding:8px}#stage-cue-sheet-content .cue-sheet-paper :is(h1,p,th,td,input,select,span,footer){color:inherit!important;background:transparent!important}#stage-cue-sheet-content .cue-sheet-paper :is(table,th,td,input,select){font-size:inherit!important}`;
     output.hidden=false;output.dataset.ready='false';output.replaceChildren();const snapshot=cleanClone(article),original=snapshot.querySelector('table');if(!original)return;
     const header=snapshot.querySelector('header'),children=[...snapshot.children],at=children.indexOf(original),before=children.slice(0,at).filter(n=>n!==header),after=children.slice(at+1);
-    const allHeads=[...original.querySelectorAll('thead th')],master=article.dataset.cueSheetKind==='master';let cap=p.orientation==='portrait'?8:12;
+    const allHeads=[...original.querySelectorAll('thead th')],master=article.dataset.cueSheetKind==='master',performer=article.dataset.cueSheetKind==='performer';let cap=p.orientation==='portrait'?8:12;
     const cast=allHeads.map((h,i)=>({key:h.dataset.cueColumn,i})).filter(c=>c.key?.startsWith('performer:'));
     if(master&&cast.length){
       // Keep the existing cap unless whole heading words need fewer cast columns.
@@ -76,7 +111,20 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     for(const group of groups){
       const tableSource=original.cloneNode(true);for(const row of tableSource.rows){if(row.classList.contains('cue-sheet-section-row')){row.cells[0].colSpan=group.length;continue;}[...row.cells].forEach((c,i)=>{if(!group.includes(i))c.remove();});}[...tableSource.querySelectorAll('col')].forEach((c,i)=>{if(!group.includes(i))c.remove();});
       let page,tbody;
-      function addPage(){const slot=doc.createElement('div');slot.className='q-slot';page=doc.createElement('section');page.className='q-page';page.dataset.orientation=p.orientation;slot.append(page);output.append(slot);if(header)page.append(header.cloneNode(true));const table=tableSource.cloneNode(false);const cols=tableSource.querySelector('colgroup');if(cols)table.append(cols.cloneNode(true));table.append(tableSource.tHead.cloneNode(true));tbody=doc.createElement('tbody');tbody.setAttribute('data-no-i18n','');table.append(tbody);page.append(table);return page;}
+      function addPage(){
+        const slot=doc.createElement('div');slot.className='q-slot';
+        page=doc.createElement('section');page.className='q-page';page.dataset.orientation=p.orientation;slot.append(page);output.append(slot);
+        if(header)page.append(header.cloneNode(true));
+        const table=tableSource.cloneNode(false),cols=tableSource.querySelector('colgroup');
+        if(cols)table.append(cols.cloneNode(true));
+        table.append(tableSource.tHead.cloneNode(true));
+        tbody=doc.createElement('tbody');tbody.setAttribute('data-no-i18n','');table.append(tbody);page.append(table);
+        if(performer){
+          page.dataset.cueSheetKind='performer';
+          const pageNumber=doc.createElement('footer');pageNumber.className='q-page-number';pageNumber.textContent='1 / 1';page.append(pageNumber);
+        }
+        return page;
+      }
       addPage();
       // UI-5: reserve the longest heading word plus padding on every page.
       // Derive one column group before pagination; body content cannot change it.
@@ -93,25 +141,120 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
         let cols=table.querySelector('colgroup');if(!cols){cols=doc.createElement('colgroup');table.prepend(cols);}
         cols.replaceChildren(...heads.map((head,i)=>{const col=doc.createElement('col');col.style.width=((fixed.get(i)??share)/available*100)+'%';return col;}));
       }
-      for(const node of before)page.insertBefore(node.cloneNode(true),page.querySelector('table'));for(const row of tableSource.tBodies[0].rows){const clone=row.cloneNode(true);tbody.append(clone);
-        if(page.scrollHeight>page.clientHeight&&tbody.rows.length>1){clone.remove();addPage();tbody.append(clone);}
-        // A tall text row can span pages at print time; do not clip its content.
-        if(page.scrollHeight>page.clientHeight)page.style.height='auto';
+      const overflows=()=>page.scrollHeight>page.clientHeight;
+      for(const node of before)page.insertBefore(node.cloneNode(true),page.querySelector('table'));
+      for(const row of tableSource.tBodies[0].rows){
+        const clone=row.cloneNode(true);tbody.append(clone);
+        if(overflows()&&tbody.rows.length>1){clone.remove();addPage();tbody.append(clone);}
+        if(!overflows())continue;
+        if(!performer){page.style.height='auto';continue;}
+        // Split an oversized performer row here so print and preview keep the same page boundaries.
+        for(const hidden of clone.querySelectorAll('[hidden]'))hidden.remove();
+        const cells=[...clone.cells],fields=cells.map(cell=>Array.from(cell.textContent));
+        const length=Math.max(...fields.map(chars=>chars.length));
+        let from=0,part=clone;
+        while(from<length){
+          const nextCells=[...part.cells];
+          const fill=to=>nextCells.forEach((cell,i)=>{cell.textContent=fields[i].slice(from,to).join('');});
+          let low=from+1,high=length,best=from;
+          while(low<=high){
+            const mid=Math.floor((low+high)/2);fill(mid);
+            if(overflows())high=mid-1;
+            else{best=mid;low=mid+1;}
+          }
+          if(best===from){
+            if(page===firstTable.parentElement&&before.length){
+              part.remove();addPage();tbody.append(part);continue;
+            }
+            throw Error(text('演者Qの行を用紙に収められません。'));
+          }
+          fill(best);from=best;
+          if(from<length){addPage();part=clone.cloneNode(true);tbody.append(part);}
+        }
       }
-      for(const node of after){const foot=node.cloneNode(true);page.append(foot);if(page.scrollHeight>page.clientHeight){foot.remove();addPage().append(foot);}}
+      for(const node of after){
+        const foot=node.cloneNode(true);
+        const place=()=>page.insertBefore(foot,page.querySelector('.q-page-number'));
+        place();if(overflows()){addPage();place();}
+      }
     }
+    numberPages();
     source.classList.toggle('q-paper-source',p.format!=='free');output.hidden=p.format==='free';fit();output.dataset.ready='true';
   }
-  function refresh(){const rev=++revision;ready=new Promise(resolve=>requestAnimationFrame(()=>{if(rev!==revision){resolve();return;}updateColumns();const article=source.querySelector('.cue-sheet-paper');if(article)paginate(article);else{output.hidden=true;source.classList.remove('q-paper-source');}resolve();}));return ready;}
+  function numberPages(){
+    const pages=[...output.querySelectorAll('.q-page')];
+    pages.forEach((page,index)=>{
+      const pageNumber=page.querySelector('.q-page-number');
+      if(pageNumber)pageNumber.textContent=`${index + 1} / ${pages.length}`;
+    });
+  }
+  function refresh(){
+    const rev=++revision;
+    ready=new Promise(resolve=>requestAnimationFrame(()=>{
+      if(rev!==revision){resolve(false);return;}
+      try{
+        if(parent.SHOSAI_STAGE_CUE_SHEET_HOST.readOnly()){
+          style.textContent='';
+          output.hidden=true;
+          source.classList.remove('q-paper-source');
+          resolve(false);
+          return;
+        }
+        updateColumns();const article=source.querySelector('.cue-sheet-paper');
+        if(article){
+          paginate(article);
+          const overflow=output.hasAttribute('data-paper-stack')&&[...output.children]
+            .find(slot=>slot.firstElementChild?.style.height==='auto')?.firstElementChild;
+          if(overflow){
+            const height=Math.ceil(overflow.offsetHeight*25.4/96),limit=prefs().orientation==='portrait'?297:210;
+            // Hide the preview but keep the measured pages available to print().
+            output.hidden=true;output.dataset.ready='false';source.classList.remove('q-paper-source');
+            const message=text('この行は A4 に入りきらないため、連続表で表示しています（行の高さ {height} mm／紙 {limit} mm）。')
+              .replace('{height}',height).replace('{limit}',limit);
+            onColumns(Error(message));
+          }
+          resolve(true);return;
+        }
+        if(prefs().format!=='free')screenScale(0);
+        output.hidden=true;source.classList.remove('q-paper-source');
+      }catch(error){output.hidden=true;source.classList.remove('q-paper-source');onColumns(error);}
+      resolve(false);
+    }));
+    return ready;
+  }
   new MutationObserver(refresh).observe(source,{childList:true,subtree:true});
   source.addEventListener('input',refresh);source.addEventListener('change',refresh);
   // Size writes inside ResizeObserver can retrigger WebKit's notification loop.
   let observedWidth=-1,fitFrame=0;
   new ResizeObserver(()=>{const width=output.clientWidth;if(width===observedWidth)return;observedWidth=width;cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fit);}).observe(output);
-  function print(){doc.activeElement?.blur();const win=window.open('','_blank');if(!win)return Promise.reject(Error(text('印刷画面を開けませんでした。')));return refresh().then(()=>{const p=prefs();
-    win.document.open();win.document.write('<!doctype html><html data-gamma-print-orientation="'+p.orientation+'"><head><meta charset="utf-8"><title></title><style>'+paperCSS(p.orientation)+'body{margin:0}.q-page{--q-font:'+p.font+'pt;transform:none!important}</style></head><body>'+[...output.querySelectorAll('.q-page')].map(page=>{const c=page.cloneNode(true);c.style.removeProperty('transform');return c.outerHTML;}).join('')+'</body></html>');win.document.close();win.document.title=source.querySelector('h1')?.textContent||'Q';win.focus();win.print();parent.SHOSAI_STAGE_CUE_SHEET_HOST.printOpened();return true;});}
-  doc.getElementById('stage-cue-sheet-view-print').addEventListener('click',e=>{if(parent.SHOSAI_STAGE_CUE_SHEET_HOST.selection()?.kind==='handover')return;e.stopImmediatePropagation();print().catch(onColumns);},true);
-  return {refresh,print,get ready(){return ready;}};
+  function print(){doc.activeElement?.blur();const win=window.open('','_blank');if(!win)return Promise.reject(Error(text('印刷画面を開けませんでした。')));const printing=refresh();
+    return (async()=>{
+      let measured=printing;
+      // An input or source observer can supersede a scheduled measurement.
+      let ok=await measured;
+      while(measured!==ready){measured=ready;ok=await measured;}
+      if(!ok){win.close();return false;}
+      const p=prefs();
+    win.document.open();win.document.write('<!doctype html><html data-gamma-print-orientation="'+p.orientation+'"><head><meta charset="utf-8"><title></title><style>'+paperCSS(p.orientation)+'body{margin:0}.q-page{--q-font:'+p.font+'pt;transform:none!important}</style></head><body>'+[...output.querySelectorAll('.q-page')].map(page=>{const c=page.cloneNode(true);c.style.removeProperty('transform');return c.outerHTML;}).join('')+'</body></html>');win.document.close();win.document.title=source.querySelector('h1')?.textContent||'Q';win.focus();win.print();parent.SHOSAI_STAGE_CUE_SHEET_HOST.printOpened();return true;})();}
+  doc.getElementById('stage-cue-sheet-view-print').addEventListener('click',e=>{
+    const host=parent.SHOSAI_STAGE_CUE_SHEET_HOST;
+    if(host.readOnly()||host.selection()?.kind==='handover')return;
+    e.stopImmediatePropagation();print().catch(onColumns);
+  },true);
+  const csv=doc.getElementById('stage-cue-sheet-view-csv');
+  let forwardingCsv=false;
+  csv?.addEventListener('click',event=>{
+    const release=distributionRelease();
+    if(forwardingCsv||!release||parent.SHOSAI_STAGE_CUE_SHEET_HOST.selection()?.kind!=='performer')return;
+    event.stopImmediatePropagation();
+    forwardingCsv=true;
+    try{
+      parent.SHOSAI_CUE_SHEET.withDistributionRelease(release,()=>{
+        csv.dispatchEvent(new doc.defaultView.MouseEvent('click',{bubbles:true,cancelable:true}));
+      });
+    }finally{forwardingCsv=false;}
+  },true);
+  return {refresh,print,get ready(){return ready;},get screenWidth(){return output.hasAttribute('data-paper-stack')?output.clientWidth:0;}};
 }};
 (() => {
   const $ = id => document.getElementById(id);
@@ -122,7 +265,7 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
   const runOnly=Boolean(parent.RUN_SHELL_CORE)&&new URLSearchParams(location.search).get("host")==="run";
   const lite=bridge?.edition?.()==="lite";
   const readOnlyPaper=()=>Boolean(parent.SHOSAI_STAGE_CUE_SHEET_HOST?.readOnly?.());
-  if(runOnly||lite){document.body.classList.add(lite?"lite-paper":"run-paper");const css=document.createElement("link");css.rel="stylesheet";css.href="../run.css?v=20261115-v0420";if(lite)css.media="screen";document.head.append(css);}
+  if(runOnly||lite){document.body.classList.add(lite?"lite-paper":"run-paper");const css=document.createElement("link");css.rel="stylesheet";css.href="../run.css?v=20261116-v0421";if(lite)css.media="screen";document.head.append(css);}
   if(!bridge){document.body.textContent="舞台スケッチγの進行表タブから開いてください。";return;}
   let packet;try{packet=bridge.read();}catch(error){document.body.textContent=error.message;return;}
   let token=packet.token,syncing=true;
@@ -135,7 +278,7 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
   const undo=[],redo=[];
   const files=window.ROSFiles,timing=window.ROSTiming,assets=new Map();
   let documentInfo=files.documentInfo(packet.document);
-  let cueView=false,cueMounted=false,cueMounting=false,cuePending=null,cuePaper=null;
+  let cueView=false,cueMounted=false,cueMounting=false,cuePending=null,cuePaper=null,cueRelease=null;
   let busy=false,dirty=false,storageReady=false,savedRevision=null,previousDocument=null,documentBase={},paperEditor=null;
 
   function copySkin(){
@@ -591,7 +734,7 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     const sceneActionKey=row.sceneId?(runOnly?'シーンの項目を選ぶ':'舞台で開く'):'舞台シーンを作る';
     $('paper-scene').dataset.rosSceneAction=sceneActionKey;
     const sceneAction=uiText(sceneActionKey);
-    $('paper-scene').setAttribute('aria-label',sceneAction);$('paper-scene').title=sceneAction;$('paper-scene').innerHTML='<svg viewBox="0 0 15 15" aria-hidden="true"><path d="M1 13h13M2 12V2h11v10M2 2l3 3-3 4M13 2l-3 3 3 4"/></svg><span></span>';$('paper-scene').lastChild.textContent=sceneAction;
+    $('paper-scene').setAttribute('aria-label',sceneAction);$('paper-scene').innerHTML='<svg viewBox="0 0 15 15" aria-hidden="true"><path d="M1 13h13M2 12V2h11v10M2 2l3 3-3 4M13 2l-3 3 3 4"/></svg><span></span>';$('paper-scene').lastChild.textContent=sceneAction;
     if(lite){$('make-scene').textContent=uiText(row.sceneId?'この行を舞台で開く':'舞台シーンを作る');$('scene-help').hidden=!!row.sceneId;}
     syncSelectionBar();
   }
@@ -607,8 +750,10 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
       const begin=sceneTiming[item.sceneId]?.start,end=Number.isFinite(begin)&&item.hold!==null?begin+item.hold:null;
       const entries=cues.filter(c=>c.sceneId===item.sceneId).sort((a,b)=>(a.showSeconds??Infinity)-(b.showSeconds??Infinity));
       result.set(item.sceneId,entries.map((cue,at)=>({...cue,no:`${String(index+1).padStart(2,"0")}-${at+1}`,ordinal:at+1,
+        // The bridge gives unplaced LX cues a null show position. A placed cue can still lack a paper clock.
+        positionUnspecified:cue.cueType==="light"&&cue.showSeconds===null,
         // A cue at or after the end of the hold belongs to the transition row; unknown positions stay with the scene.
-        inTransition:end!==null&&Number.isFinite(cue.showSeconds)&&cue.showSeconds>=end-1e-6,
+        inTransition:cue.range ? cue.range === "in-transition" : end!==null&&Number.isFinite(cue.showSeconds)&&cue.showSeconds>=end-1e-6,
         clock:start===null||!Number.isFinite(begin)||!Number.isFinite(cue.showSeconds)?null:start+Math.max(0,cue.showSeconds-begin)})));
     }
     return result;
@@ -616,9 +761,12 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
   function paperRows(byScene){
     const scenes=sceneRows();if(rowMode==='scene-transition')return scenes;
     if(rowMode==='scene')return scenes.filter(r=>!r.isTransition);
+    const timeUnspecified="時刻未指定";
+    const englishUnspecified=parent.SHOSAI_STAGE_I18N_MODEL?.text("en",timeUnspecified)||timeUnspecified;
+    const unplaced=language==="en"?englishUnspecified:language==="bilingual"?`${timeUnspecified} / ${englishUnspecified}`:timeUnspecified;
     return scenes.filter(r=>!r.isTransition).flatMap(row=>{
       const entries=byScene.get(row.sceneId)||[];
-      return [{...row,kind:'head',empty:!entries.length},...entries.map((cue,index)=>({...cue,kindLabel:cue.kind,kind:'cue',cueId:cue.id,itemId:row.itemId,sceneNo:row.no,sceneTitle:row.title,start:pclock(cue.clock),first:index===0}))];
+      return [{...row,kind:'head',empty:!entries.length},...entries.map((cue,index)=>({...cue,kindLabel:cue.kind,kind:'cue',cueId:cue.id,itemId:row.itemId,sceneNo:row.no,sceneTitle:row.title,start:cue.positionUnspecified?unplaced:pclock(cue.clock),first:index===0}))];
     });
   }
   // The cue column of the scene units: short links "LX 1・SD 2" that open the same cue in the cue unit.
@@ -628,7 +776,10 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     entries.forEach((cue,i)=>{if(i)td.append(document.createTextNode("・"));
       const link=el("button",`${cue.kind} ${cue.ordinal}`,"cue-link");link.type="button";link.dataset.cueLink=cue.id;
       const label=uiFormat("キュー {number}（{detail}）をキューの行で開く",{number:cue.no,detail:`${cue.kind}${cue.tc&&cue.tc!=="—"?` · TC ${cue.tc}`:""}${cue.memo?` · ${cue.memo}`:""}`});
-      link.setAttribute("aria-label",label);link.title=label;td.append(link);});
+      const description = [label, cue.rangeText].filter(Boolean).join(" · ");
+      link.setAttribute("aria-label",description);link.title=description;td.append(link);
+      if (cue.rangeText) td.append(el("span", " " + cue.rangeText, "small"));
+    });
     return td;
   }
   let pendingReveal=null,pendingBlock="center";
@@ -777,53 +928,74 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     $("ros-table").hidden=portrait;$("portrait-view").hidden=!portrait;
     $("paper-page-rule").textContent=`@page{size:${portrait?"A4 portrait":free?"auto":"A4 landscape"};margin:0}`;
     $("print-sample").disabled=true;
-    queuePagination();
     applyPaperSize();
+    queuePagination();
     $("paper-size-note").textContent=free?"連続入力：用紙に固定せず、列幅・内容に合わせます。進行表を印刷するときはA4横またはA4縦を選びます。":`${portrait?"A4縦 210 × 297 mm：項目ごとのブロック表示。":`A4横 297 × 210 mm：${orderedColumns().filter(c=>!layoutFor().hidden.includes(c.id)).length}列の一覧。`} 印刷画面ではA4・倍率100%・ブラウザのヘッダーとフッターをオフにしてください。`;
   }
   let pageRevision=0,pageFrame=0,paginationDeferred=false;
-  // Chromium does not lay out a hidden parent iframe. Paginate only after
-  // the paper tab has a measurable viewport; no content has overflowed yet.
+  // Both the parent tab and Q view can hide the measurement mount.
+  const canMeasurePages=()=>!cueView&&frame.clientWidth>0&&document.documentElement.getBoundingClientRect().width>0;
   let paginationResumeFrame=0;
-  new ResizeObserver(() => {
+  const paginationObserver=new ResizeObserver(() => {
     if (!paginationDeferred || paginationResumeFrame) return;
     paginationResumeFrame=requestAnimationFrame(()=>{
       paginationResumeFrame=0;
-      if(paginationDeferred && document.documentElement.getBoundingClientRect().width > 0) queuePagination();
+      if(paginationDeferred&&canMeasurePages())queuePagination();
     });
-  }).observe(document.documentElement);
+  });
+  paginationObserver.observe(document.documentElement);
+  paginationObserver.observe(frame);
   function queuePagination(){
     const revision=++pageRevision,status=$("pagination-status"),source=$("paper-source"),host=$("page-output");
     document.body.classList.remove("pages-ready");$("print-sample").disabled=true;
     host.hidden=true;source.hidden=paperFormat!=="free";
     cancelAnimationFrame(pageFrame);
+    paginationDeferred=false;
     if(paperFormat==="free"){status.textContent=uiText("Enterで同じ欄を次の行へ · Tabで横へ · 印刷はA4を選択");status.dataset.state="free";return;}
+    // The read-only shell only shows Q sheets. Use the existing completion state for a view without pages.
+    if(readOnlyPaper()){status.textContent="";status.dataset.state="free";return;}
     status.textContent="ページを整えています…";status.dataset.state="building";
-    const format=paperFormat,table=$("ros-table").cloneNode(true);
-    const context=table.querySelector("caption").textContent;
-    const scope=$("paper-scope-note").hidden?"":$("paper-scope-note").textContent;
-    const sourceSnapshot=source.cloneNode(true),lang=language;
-    const text={notSet:P("notSet"),runOfShow:P("runOfShow"),abbreviations:P("abbreviations"),continued:(no,part,first)=>layout.paperText(lang,"continued",no,part,first)};
+    const isCurrent=()=>{
+      if(revision!==pageRevision)return false;
+      paginationDeferred=!canMeasurePages();
+      return !paginationDeferred;
+    };
     pageFrame=requestAnimationFrame(async()=>{
-      paginationDeferred = document.documentElement.getBoundingClientRect().width <= 0;
-      if (paginationDeferred) return;
-      const mount=el("div","","paginated-pages page-building");document.querySelector(".doc-frame").append(mount);
+      if(!isCurrent())return;
+      const format=paperFormat,table=$("ros-table").cloneNode(true);
+      const context=table.querySelector("caption").textContent;
+      const scope=$("paper-scope-note").hidden?"":$("paper-scope-note").textContent;
+      const sourceSnapshot=source.cloneNode(true),lang=language;
+      const text={notSet:P("notSet"),runOfShow:P("runOfShow"),abbreviations:P("abbreviations"),continued:(no,part,first)=>layout.paperText(lang,"continued",no,part,first)};
+      const mount=el("div","","paginated-pages page-building");frame.append(mount);
+      if (table.querySelector('td:not([hidden]) [data-cue-link]')) {
+        mount.dataset.cuePreview="";
+        mount.style.setProperty("--cue-preview-scale",document.documentElement.style.getPropertyValue("--page-scale")||"1");
+      }
       try{
-        const result=await window.ROSPages.render({source:sourceSnapshot,table,mount,portrait:format==="a4-portrait",scope,context,text,isCurrent:()=>revision===pageRevision});
-        if(revision!==pageRevision||!result)return;
+        const result=await window.ROSPages.render({source:sourceSnapshot,table,mount,portrait:format==="a4-portrait",scope,context,text,isCurrent});
+        if(!result||!isCurrent())return;
+        for(const page of [...mount.children]){
+          const slot=el("div","","ros-page-slot");page.replaceWith(slot);slot.append(page);
+        }
         mount.classList.remove("page-building");host.replaceChildren(mount);host.hidden=false;
         translateAddedControls();
         status.textContent=uiText("進行表の紙面: {format} · 全{pages}ページ · 続き{continuations}か所。画像と説明文は同じページに配置。")
           .replace("{format}",uiText(paperNames[format])).replace("{pages}",result.pages).replace("{continuations}",result.continuations);
         status.dataset.state="ready";document.body.classList.toggle("pages-ready",!busy&&!paperEditor?.active);$("print-sample").disabled=busy||paperEditor?.active;paperEditor?.refresh();decoratePages();applySelectionClasses();restorePendingColumnFocus();revealRow();layoutIndex();queueTrack();
       }catch(error){
-        if(revision===pageRevision){status.textContent=parent.SHOSAI_STAGE_I18N_MODEL?.say(uiLanguage(),error.message)||error.message;status.dataset.state="error";host.replaceChildren();}
+        if(isCurrent()){
+          status.textContent=parent.SHOSAI_STAGE_I18N_MODEL?.say(uiLanguage(),error.message)||error.message;
+          status.dataset.state="error";host.hidden=true;host.replaceChildren();source.hidden=false;
+          document.body.classList.remove("pages-ready");$("print-sample").disabled=true;
+          applySelectionClasses();paperEditor?.refresh();restorePendingColumnFocus();revealRow();queueTrack();
+        }
       }finally{if(mount.classList.contains("page-building"))mount.remove();}
     });
   }
   $("paper-format").addEventListener("change",e=>{if(!paperEditor.finish()){$('paper-format').value=paperFormat;return;}paperFormat=e.target.value;if(paperFormat!=="free"){lastA4=paperFormat;store(LAST_A4_KEY,lastA4);}markDirty();renderPaper();cuePaper?.refresh();});
   $("undo-layout").addEventListener("click",()=>restoreLayout("undo"));$("redo-layout").addEventListener("click",()=>restoreLayout("redo"));
-  function render(){if(files)pruneAssets();renderDocumentInfo();renderFlow();renderFields();renderPaper();}
+  function render(){if(files)pruneAssets();renderDocumentInfo();renderFlow();renderFields();renderPaper();refreshCueTimingCount();}
   function updateField(id,key,numeric=false){$(id).addEventListener("input",e=>{
     try{bridge.canEdit(token);}catch(error){showError(error);return;}
     let value=e.target.value;if(numeric){if(value==="")value=null;else{value=Number(value);if(!Number.isFinite(value)||value<0||value>Number.MAX_SAFE_INTEGER/4000){e.target.setCustomValidity("0以上の秒数、または未定の空欄にしてください。");notice("時間は0以上の秒数で入力してください");return;}}e.target.setCustomValidity("");}
@@ -885,7 +1057,13 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     }finally{mount.remove();}
   }
   async function printCurrent(reservedWindow=null){
-    if(cueView){if(cueHost.selection()?.kind==='handover'){cueFrame.contentDocument.getElementById('stage-cue-sheet-view-print').click();return true;}return cuePaper?.print();}
+    if(cueView){
+      if(cueHost.selection()?.kind==='handover'||cueHost.contractViewing?.()||cueHost.readOnly?.()){
+        cueFrame.contentDocument.getElementById('stage-cue-sheet-view-print').click();
+        return true;
+      }
+      return cuePaper?.print();
+    }
     if(!paperEditor.finish()||!infoValid())return false;
     const printWindow=reservedWindow||window.open('','_blank');if(!printWindow)throw Error(uiText('印刷画面を開けませんでした。'));
     // Provisional: measure normal CSS loading in both browsers before release.
@@ -1042,16 +1220,38 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     $(field+"-add-image").addEventListener("click",()=>$(field+"-files").click());
     $(field+"-files").addEventListener("change",event=>addImages(field,key,Array.from(event.target.files),pendingImageTarget?.itemId??selected));
   }
+  function saveFailureMessage(code, fallback){
+    switch(code){
+      case "NATIVE_SAVE_CANCELLED": return uiText("保存を取り消しました。");
+      case "NATIVE_SAVE_TIMEOUT": return uiText("保存の確認が時間内に届きませんでした。γの保存欄を確認してください。");
+      case "NATIVE_SAVE_UNSUPPORTED": return uiText("このMac版では進行表から保存を確認できません。Mac版を更新してください。");
+      case "NATIVE_SAVE_STALE": return uiText("ショーが切り替わったため、保存の確認を終了しました。");
+      case "NATIVE_SAVE_UNNAMED": return uiText("名前を付けてショーファイルを保存してください。");
+      case "NATIVE_SAVE_PENDING": return uiText("保存中です。完了を待ってからもう一度お試しください。");
+      default: return fallback;
+    }
+  }
+  let draftSavePending=false;
   async function saveDraft(){
-    if(busy||!paperEditor.finish()||!infoValid())return;
-    try{const result=await bridge.save();$("storage-status").textContent=result.ok?"ショーを保存しました。":"保存を完了できません。γの保存欄を確認し、ファイルへ書き出してください。";}
-    catch(error){showError(error);}
+    if(busy||draftSavePending||!paperEditor.finish()||!infoValid())return;
+    draftSavePending=true;
+    $("storage-status").textContent=uiText("保存中…");
+    try{const result=await bridge.save();$("storage-status").textContent=result.ok?uiText("ショーを保存しました。"):saveFailureMessage(result.error?.code, "保存を完了できません。γの保存欄を確認し、ファイルへ書き出してください。");}
+    catch(error){$("storage-status").textContent="";showError(error);}
+    finally{draftSavePending=false;}
   }
   $("save-draft").addEventListener("click",saveDraft);
   $("export-document").addEventListener("click",()=>{if(paperEditor.finish())bridge.export();});
   const tooltip=document.createElement('div');tooltip.id='ros-action-tooltip';tooltip.className='ros-action-tooltip';tooltip.setAttribute('role','tooltip');tooltip.hidden=true;document.body.append(tooltip);
   let tooltipTarget=null;
-  const hideTooltip=()=>{tooltip.hidden=true;tooltipTarget?.removeAttribute('aria-describedby');tooltipTarget=null;};
+  const hideTooltip=()=>{
+    tooltip.hidden=true;
+    if(!tooltipTarget)return;
+    const ids=(tooltipTarget.getAttribute('aria-describedby')||'').split(/\s+/).filter(id=>id&&id!==tooltip.id);
+    if(ids.length)tooltipTarget.setAttribute('aria-describedby',ids.join(' '));
+    else tooltipTarget.removeAttribute('aria-describedby');
+    tooltipTarget=null;
+  };
   for(const button of document.querySelectorAll('.band-items button,#band-selection button')){
     const wrapper=document.createElement('span');wrapper.className='action-tip-target';button.before(wrapper);wrapper.append(button);
     const reason=()=>button.id.startsWith('align-')?'セルか列を選択してください':button.id==='paper-up'?'先頭の項目です':button.id==='paper-down'?'最後の項目です':button.id==='paper-undo'?'戻せる操作がありません':button.id==='paper-redo'?'やり直せる操作がありません':'項目を選択してください';
@@ -1065,44 +1265,68 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
       if(button.hasAttribute('title'))button.removeAttribute('title');
     };
     update();new MutationObserver(update).observe(button,{attributes:true,attributeFilter:['disabled','aria-label','title']});
-    const show=()=>{hideTooltip();update();tooltip.textContent=tooltipText;tooltip.hidden=false;const r=wrapper.getBoundingClientRect();tooltip.style.left=Math.max(8,Math.min(innerWidth-tooltip.offsetWidth-8,r.left))+'px';tooltip.style.top=Math.max(8,Math.min(innerHeight-tooltip.offsetHeight-8,r.bottom+6))+'px';tooltipTarget=button.disabled?wrapper:button;tooltipTarget.setAttribute('aria-describedby',tooltip.id);};
+    const show=()=>{
+      hideTooltip();update();
+      if(!button.disabled&&GAMMA_UI.isRedundantTip(button,tooltipText))return;
+      tooltip.textContent=tooltipText;tooltip.hidden=false;
+      const r=wrapper.getBoundingClientRect();
+      tooltip.style.left=Math.max(8,Math.min(innerWidth-tooltip.offsetWidth-8,r.left))+'px';
+      tooltip.style.top=Math.max(8,Math.min(innerHeight-tooltip.offsetHeight-8,r.bottom+6))+'px';
+      tooltipTarget=button.disabled?wrapper:button;
+      const ids=(tooltipTarget.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean);
+      tooltipTarget.setAttribute('aria-describedby',[...ids,tooltip.id].join(' '));
+    };
     wrapper.addEventListener('pointerenter',show);wrapper.addEventListener('focusin',show);wrapper.addEventListener('pointerleave',hideTooltip);wrapper.addEventListener('focusout',hideTooltip);
   }
   document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTooltip();});
   window.addEventListener("beforeunload",event=>{if(paperEditor?.hasDraft){event.preventDefault();event.returnValue="";}});
   /* ---------- G1 #2: paper width / page scale (screen only, per device) ---------- */
   function maxFreeWidth(){let outer=0;try{outer=parent.innerWidth||0;}catch(_){}return Math.max(layout.FREE_WIDTH.min,Math.round(Math.max(innerWidth,outer)));}
-  function autoPageScale(){
-    const base=(paperFormat==="a4-portrait"?210:297)*96/25.4+11;
-    if(lite&&innerWidth>=1200){
-      const style=getComputedStyle(document.body),gutter=parseFloat(style.getPropertyValue('--pane-gutter'))||16,right=parseFloat(style.getPropertyValue('--ros-right-min'))||320,gap=parseFloat(style.getPropertyValue('--ros-gap'))||24;
-      return Math.min(80,layout.pageScale((document.documentElement.clientWidth-2*gutter-right-gap-8)/base*100));
-    }
-    // The frame is the actual centre track after the left controls and an
-    // open companion column have taken their space.  Measuring it prevents a
-    // right panel, language change, or resize from leaving the page clipped.
-    const centre=frame.clientWidth||document.documentElement.clientWidth-panelWidth()-16;
-    return lite?Math.min(80,layout.pageScale((centre-8)/base*100)):Math.max(10,Math.round((centre-8)/base*100));
+  function litePaperSpace(){
+    const style=getComputedStyle(document.body),right=parseFloat(style.getPropertyValue('--ros-right-min'))||320,gap=parseFloat(style.getPropertyValue('--ros-gap'))||24,gutter=parseFloat(style.getPropertyValue('--pane-gutter'))||16;
+    return document.documentElement.clientWidth-2*gutter-right-gap;
+  }
+  function autoPageScale(cueWidth=cueView?cuePaper?.screenWidth:0){
+    const width=a4Width(paperFormat==="a4-portrait"),frameWidth=frame.clientWidth||document.documentElement.clientWidth-panelWidth()-16;
+    if(cueView&&!cueWidth)return Math.max(10,Math.round((frameWidth-8)/(width+11)*100));
+    const style=getComputedStyle(frame),padding=parseFloat(style.paddingLeft)+parseFloat(style.paddingRight);
+    const centre=cueWidth||frameWidth-padding;
+    const scale=Math.max(1,Math.floor((centre-2*SCREEN_PAPER_INSET)/width*100));
+    return lite?Math.min(80,scale):scale;
+  }
+  function syncPageSizeControls(scale,{free=false,width=null,shown=scale}={}){
+    const input=$("paper-size-input"),range=$("paper-size-range");
+    if(document.activeElement!==input){input.value=free?(width===null?"":String(width)):(pageScaleManual?String(scale):"");input.placeholder=String(shown||scale);}
+    // Auto-fit can fall outside the range of saved manual values.
+    range.min=String(free?input.min:Math.min(layout.PAGE_SCALE.min,shown));
+    range.max=String(free?input.max:Math.max(layout.PAGE_SCALE.max,shown));
+    range.value=String(shown);
   }
   function applyPaperSize(){
     const free=paperFormat==="free",paper=$("paper-source"),input=$("paper-size-input"),handle=$("paper-resize"),width=free?layout.freeWidth(freeWidthPref,maxFreeWidth()):null;
     paper.classList.toggle("has-width",width!==null);paper.style.setProperty("--free-width",width===null?"auto":`${width}px`);
-    const scale=free?pageScalePref:(pageScaleManual?pageScalePref:autoPageScale());
-    document.documentElement.style.setProperty("--page-scale",String(scale/100));
     if(lite){
-      const need=paperNeed(),style=getComputedStyle(document.body),right=parseFloat(style.getPropertyValue('--ros-right-min'))||320,gap=parseFloat(style.getPropertyValue('--ros-gap'))||24,gutter=parseFloat(style.getPropertyValue('--pane-gutter'))||16;
-      document.body.style.setProperty('--lite-paper-min',`${need}px`);
-      document.body.classList.toggle('lite-stacked',document.documentElement.clientWidth-2*gutter<need+right+gap);
+      const available=litePaperSpace(),need=paperNeed(),stacked=available<need;
+      // Reserve the new paper margins only where they fit within the existing two-column layout.
+      const paperMin=free||stacked?need:Math.min(available,need+2*SCREEN_PAPER_INSET);
+      document.body.style.setProperty('--lite-paper-min',`${paperMin}px`);
+      document.body.classList.toggle('lite-stacked',stacked);
     }
+    const scale=free||pageScaleManual?pageScalePref:autoPageScale();
+    document.documentElement.style.setProperty("--page-scale",String(scale/100));
     $("paper-size-label").textContent=uiText(free?"表の幅":"表示の倍率");$("paper-size-unit").textContent=free?"px":"%";
     input.min=String(free?layout.FREE_WIDTH.min:layout.PAGE_SCALE.min);input.max=String(free?maxFreeWidth():layout.PAGE_SCALE.max);input.step=String(free?layout.FREE_WIDTH.step:layout.PAGE_SCALE.step);
     input.setAttribute("aria-label",uiText(free?"連続入力の表の幅（px・空欄で画面に合わせる）":"A4の画面表示の倍率（%・印刷は実寸）"));
     $("paper-size-control").title=uiText(free?"連続入力の表の幅（この端末の設定）。表の右端のドラッグでも変えられます。空欄で画面に合わせます":"A4の画面表示の倍率（この端末の設定）。ページの右端のドラッグでも変えられます。印刷は実寸のままです");
     const shown=free?Math.round(paper.getBoundingClientRect().width):scale;
-    if(document.activeElement!==input){input.value=free?(width===null?"":String(width)):(pageScaleManual?String(scale):"");input.placeholder=free&&shown?String(shown):String(scale);}
+    syncPageSizeControls(scale,{free,width,shown});
     handle.setAttribute("aria-valuemin",String(layout.FREE_WIDTH.min));handle.setAttribute("aria-valuemax",String(maxFreeWidth()));if(free&&shown)handle.setAttribute("aria-valuenow",String(shown));
-    const range=$("paper-size-range");range.min=input.min;range.max=input.max;range.step="1";range.value=String(shown);range.setAttribute("aria-label",uiText(free?"表の幅":"表示の倍率"));
+    $("paper-size-range").setAttribute("aria-label",uiText(free?"表の幅":"表示の倍率"));
     layoutIndex();
+  }
+  function repaginateCuePreview(){
+    const preview=$("page-output").querySelector("[data-cue-preview]");
+    if(paperFormat!=="free" && preview && preview.style.getPropertyValue("--cue-preview-scale")!==document.documentElement.style.getPropertyValue("--page-scale")) queuePagination();
   }
   // Scale with transform, not zoom: WebKit clamps text under zoom (9px minimum), which regrew the page text and pushed rows into the footer below ~80%.
   let outputHeightFrame=0;
@@ -1114,7 +1338,7 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     });
   }).observe($("page-output"));
   function setFreeWidth(value){freeWidthPref=value===null?null:layout.freeWidth(value,maxFreeWidth());store(FREE_WIDTH_KEY,freeWidthPref);applyPaperSize();cuePaper?.refresh();fitEntryNumberColumn();queueTrack();}
-  function setPageScale(value){pageScaleManual=value!==null;pageScalePref=layout.pageScale(value??autoPageScale());store(PAGE_SCALE_KEY,pageScaleManual?pageScalePref:null);applyPaperSize();cuePaper?.refresh();queueTrack();}
+  function setPageScale(value){pageScaleManual=value!==null;pageScalePref=layout.pageScale(value??autoPageScale());store(PAGE_SCALE_KEY,pageScaleManual?pageScalePref:null);applyPaperSize();repaginateCuePreview();cuePaper?.refresh();queueTrack();}
   $("paper-size-input").addEventListener("change",event=>{const raw=event.target.value.trim();if(paperFormat==="free")setFreeWidth(raw===""?null:raw);else setPageScale(raw===""?null:raw);event.target.value=paperFormat==="free"?(freeWidthPref===null?"":String(layout.freeWidth(freeWidthPref,maxFreeWidth()))):(pageScaleManual?String(pageScalePref):"");});
   function applyPaperFont(){
     const style=document.documentElement.style;
@@ -1124,7 +1348,7 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
   function setPaperFont(value){if(!paperEditor.finish())return;const next=layout.paperFontSize(value);if(next===paperFontSize)return;checkpoint();paperFontSize=next;markDirty();render();}
   $('paper-font-size').addEventListener('change',e=>setPaperFont(e.target.value));
   $('paper-size-range').addEventListener('input',e=>{if(paperFormat==='free')setFreeWidth(e.target.value);else setPageScale(e.target.value);});
-  $('display-reset').addEventListener('click',()=>{setPaperFont(layout.PAPER_FONT.initial);setFreeWidth(null);setPageScale(pageScaleDefault);indexWidthPref=null;indexPinned=true;leftWidthPref=null;store(LEFT_WIDTH_KEY,null);store(INDEX_WIDTH_KEY,null);store(INDEX_OPEN_KEY,null);layoutIndex();});
+  $('display-reset').addEventListener('click',()=>{setPaperFont(layout.PAPER_FONT.initial);setFreeWidth(null);setPageScale(pageScaleDefault);indexWidthPref=null;indexPinned=true;leftWidthPref=null;rightWidthPref=null;store(LEFT_WIDTH_KEY,null);store(RIGHT_WIDTH_KEY,null);store(INDEX_WIDTH_KEY,null);store(INDEX_OPEN_KEY,null);layoutIndex();});
   $('paper-size-label').title=uiText('左右にドラッグして変更（Escで取消）');
   for(const scrubTarget of [$('paper-size-label'),$('paper-size-input')])scrubTarget.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;if(event.currentTarget.tagName==='INPUT'&&event.clientX>event.currentTarget.getBoundingClientRect().right-20)return;const target=event.currentTarget,start=paperFormat==='free'?$('paper-source').getBoundingClientRect().width:pageScalePref;
@@ -1157,27 +1381,119 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
   // open them, but they must not consume the initial paper width.
   const canDockCompanions=()=>!lite&&matchMedia("screen and (min-width:1200px)").matches;
   const wideLayout=()=>!lite&&matchMedia("screen and (min-width:1600px)").matches;
-  // Width the paper column needs beside a docked index: A4 at its scale (+4px mat each side, 3px border), or the continuous
+  // Width the paper column needs beside a docked index: A4 at its scale with its screen margins, or the continuous
   // table at its width (chosen width or the 1080px minimum) + frame border + the frame's vertical scrollbar. Where they do not
   // fit side by side the index folds and opens over the paper from the list button (本人決定 2026-10-07: the table never
   // scrolls sideways because of the index).
   function paperNeed(){
     if(paperFormat==="free"){const table=layout.freeWidth(freeWidthPref,maxFreeWidth())??layout.FREE_WIDTH.min,bar=Math.max(0,frame.offsetWidth-frame.clientWidth-2);return table+2+bar;}
-    const mm=paperFormat==="a4-portrait"?210:297,scale=pageScaleManual?pageScalePref:autoPageScale();return mm*96/25.4*scale/100+11;
+    // Above the Lite breakpoint, derive the old automatic scale before sizing either track.
+    const width=a4Width(paperFormat==="a4-portrait"),centre=innerWidth>=1200?litePaperSpace():(frame.clientWidth||document.documentElement.clientWidth-16);
+    const scale=pageScaleManual?pageScalePref:Math.min(80,layout.pageScale((centre-8)/(width+11)*100));
+    return width*scale/100+11;
   }
   // The control panel keeps the width of 2026-10-06b #14 for every paper: clamp(160px, grid − 8px gap − A4 landscape, 240px).
-  const LEFT_WIDTH_KEY='gamma:ros:left-width',LEFT_OPEN_KEY='gamma:ros:left-open';
-  let leftWidthPref=readNumber(LEFT_WIDTH_KEY),leftOpen=true;
+  const LEFT_WIDTH_KEY='gamma:ros:left-width',RIGHT_WIDTH_KEY='gamma:ros:right-width',LEFT_OPEN_KEY='gamma:ros:left-open';
+  let leftWidthPref=layout.indexWidth(readNumber(LEFT_WIDTH_KEY)),rightWidthPref=layout.indexWidth(readNumber(RIGHT_WIDTH_KEY)),leftOpen=true;
+  let leftWidthHandle,rightWidthHandle;
   // G-09: keep the retired saved key for rollback; the rail is always visible.
-  const clampLeft=w=>Math.min(480,Math.max(160,Math.round(w)));
-  const panelWidth=()=>lite?0:Math.min(clampLeft(leftWidthPref??240),Math.max(160,innerWidth/(leftPanels?.mode==='split'?3:2)));
+  const railBounds=layout.INDEX_WIDTH;
+  const panelWidth=(pref=leftWidthPref)=>lite?0:Math.min(layout.indexWidth(pref??240),Math.max(railBounds.min,innerWidth/(leftPanels?.mode==='split'?3:2)));
+
+  function rightRailLimit(preview,leftWidth){
+    const css=getComputedStyle(preview);
+    const gutter=parseFloat(css.columnGap)||0;
+    const padding=(parseFloat(css.paddingLeft)||0)+(parseFloat(css.paddingRight)||0);
+    const scrollbar=Math.max(0,frame.offsetWidth-frame.clientWidth);
+    const mm=paperFormat==='a4-portrait'?210:297;
+    const paper=paperFormat==='free'?paperNeed():mm*96/25.4*layout.PAGE_SCALE.min/100+11+scrollbar;
+    return Math.min(railBounds.max,Math.floor(preview.clientWidth-padding-2*gutter-leftWidth-paper));
+  }
+
+  function paintRailWidths({left=leftWidthPref,right=rightWidthPref}={}){
+    const preview=$('preview'),leftWidth=panelWidth(left);
+    preview.style.setProperty('--left-w',`${leftWidth}px`);
+    preview.style.setProperty('--panel-w',`${leftWidth}px`);
+    const companionMax=parseFloat(getComputedStyle(preview).getPropertyValue('--gamma-ros-companion-max'))||leftWidth;
+    const defaultRight=left===null?Math.min(leftWidth,companionMax):leftWidth;
+    const split=preview.dataset.rosPanels==='split'&&!parent.document.documentElement.matches('.stage-pwa-tablet,.stage-phone-viewer');
+    const limit=split?rightRailLimit(preview,leftWidth):railBounds.max;
+    const rightWidth=split?layout.indexWidth(right??defaultRight,limit):defaultRight;
+    preview.style.setProperty('--ros-right-w',`${rightWidth}px`);
+    leftWidthHandle?.paint(leftWidth,railBounds.max);
+    if(rightWidthHandle){
+      rightWidthHandle.element.hidden=!split||limit<=railBounds.min;
+      rightWidthHandle.paint(rightWidth,Math.max(railBounds.min,limit));
+    }
+  }
+
+  function bindRailWidth(side,panel,host,label,save){
+    const handle=el('div','','ros-index-resize ros-'+side+'-resize');
+    handle.id='ros-'+side+'-resize';handle.tabIndex=0;handle.dataset.noI18n='';
+    handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','vertical');handle.setAttribute('aria-controls',panel.id);
+    handle.setAttribute('aria-valuemin',String(railBounds.min));
+    const relabel=()=>handle.setAttribute('aria-label',uiText(label));
+    const width=()=>Math.round(panel.getBoundingClientRect().width);
+    const direction=side==='right'?-1:1;
+    const set=value=>{save(value===null?null:layout.indexWidth(value));applyPaperSize();};
+    host.append(handle);relabel();
+    new MutationObserver(relabel).observe(parent.document.documentElement,{attributes:true,attributeFilter:['lang']});
+    handle.addEventListener('pointerdown',event=>{
+      if(event.button!==0)return;
+      const start=width();
+      startDrag(event,handle,dx=>paintRailWidths({[side]:layout.indexWidth(start+direction*dx)}),(dx,cancel)=>{
+        if(cancel||!dx)applyPaperSize();
+        else set(start+direction*dx);
+      });
+      handle.focus({preventScroll:true});
+    });
+    handle.addEventListener('dblclick',event=>{event.preventDefault();set(null);});
+    handle.addEventListener('keydown',event=>{
+      if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
+      event.preventDefault();event.stopPropagation();
+      const dx=(event.key==='ArrowRight'?1:-1)*(event.shiftKey?64:16);
+      set(width()+direction*dx);
+    });
+    return {element:handle,paint(value,max){
+      handle.setAttribute('aria-valuemax',String(max));
+      handle.setAttribute('aria-valuenow',String(Math.round(value)));
+    }};
+  }
+
+  // Keep the Q sheet beside a scrollable rail within this iframe's viewport.
+  // Desktop WebKit can expose the hyphenation property without touch callouts.
+  const narrowCueRailStyle = document.createElement('style');
+  narrowCueRailStyle.textContent = `
+    @media screen and (max-width: 899px) {
+      @supports (-webkit-touch-callout: none) or (-webkit-hyphenate-limit-after: 2) {
+        body.ros-unified-panels.showing-cue-sheet #preview {
+          height: 100dvh;
+        }
+        body.ros-unified-panels.showing-cue-sheet #preview > #paper-panel {
+          grid-area: panel;
+          flex-direction: column;
+        }
+        body.ros-unified-panels.showing-cue-sheet #preview > #document-error {
+          grid-area: note;
+        }
+        body.ros-unified-panels.showing-cue-sheet #preview > #cue-sheet-frame {
+          height: 100%;
+        }
+        body.ros-unified-panels.showing-cue-sheet #paper-panel #band-settings
+          :is(button, select) {
+          min-width: var(--ctrl-lg);
+          min-height: var(--ctrl-lg);
+        }
+      }
+    }`;
+  document.head.append(narrowCueRailStyle);
 
   // Room available to a docked companion while an A4 page remains usable at
   // its minimum automatic scale.  Its final scale is measured from the
   // resulting centre track in autoPageScale(), not guessed from this reserve.
   function indexSpace(){
     if(paperFormat==="free")return Math.floor(document.documentElement.clientWidth-8-panelWidth()-16-paperNeed());
-    const mm=paperFormat==="a4-portrait"?210:297,minimum=mm*96/25.4*layout.PAGE_SCALE.min/100+11;
+    const minimum=a4Width(paperFormat==="a4-portrait")*layout.PAGE_SCALE.min/100+2*SCREEN_PAPER_INSET+11;
     return Math.floor(document.documentElement.clientWidth-8-panelWidth()-16-minimum);
   }
   let autoScaleFrame=0;
@@ -1185,16 +1501,13 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     if(lite||paperFormat==="free"||pageScaleManual)return;
     cancelAnimationFrame(autoScaleFrame);autoScaleFrame=requestAnimationFrame(()=>{
       const next=autoPageScale(),current=Math.round(Number(document.documentElement.style.getPropertyValue("--page-scale")||1)*100);
-      if(next!==current)applyPaperSize();
+      if(next!==current){applyPaperSize();repaginateCuePreview();}
     });
   }
   function layoutIndex(){
     if(leftPanels){
       const preview=$('preview');indexMode='docked';preview.dataset.index='unified';preview.dataset.leftOpen='true';
-      preview.style.setProperty('--left-w',`${panelWidth()}px`);
-      preview.style.setProperty('--panel-w',`${panelWidth()}px`);
-      const companionMax=parseFloat(getComputedStyle(preview).getPropertyValue('--gamma-ros-companion-max'));
-      preview.style.setProperty('--ros-right-w',`${leftWidthPref===null?Math.min(panelWidth(),companionMax):panelWidth()}px`);
+      paintRailWidths();
       queueAutomaticPageScale();updateStageFigures();leftPanels.refreshHeights();return;
     }
     // 1600px keeps the owner's default two-companion layout.  At 1200–1599px
@@ -1289,6 +1602,18 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     for(const node of document.querySelectorAll('#paper-band > :not(.ros-panel-column):not(#band-cues),.ros-unified-panel:not(#band-cues),#band-selection,.doc-frame,#authoring,#ros-index'))node.inert=readOnly;
     // Q browsing stays interactive both before and after the panel is reparented.
     $('band-cues').inert=false;
+    const doc=cueMounted?cueFrame.contentDocument:null, cueSheet=doc?.getElementById('stage-cue-sheet-view');
+    if(cueSheet){
+      const owner=doc.getElementById('q-owner');
+      if(owner)owner.inert=Boolean(cueHost.contractViewing?.());
+      if(!readOnly&&!cuePaper)cuePaper=window.ROSCuePaper.create({doc,settings:()=>({format:paperFormat,lastA4,font:paperFontSize,ink:paperInk,freeWidth:freeWidthPref,scale:pageScaleManual?pageScalePref:null,language}),columns:$('q-column-list'),onColumns:showError,text:uiText,
+        screenScale:width=>{
+          const scale=pageScaleManual?pageScalePref:autoPageScale(width);
+          if(cueView)syncPageSizeControls(scale);
+          return scale;
+        },
+        distributionRelease:()=>cueRelease&&documentBase.distributions?.releases.some(r=>r.id===cueRelease.id)?cueRelease:null});
+    }
     syncSelectionBar();
     return readOnly;
   }
@@ -1296,32 +1621,47 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     const readOnly=syncCueReadOnly();
     const available=!lite&&!runOnly&&Boolean(cueHost?.available?.());
     $("band-cues").dataset.rosUnavailable=String(!available);
-    $("band-cues").hidden=!available||Boolean(leftPanels?.isHidden('band-cues'));
+    $("band-cues").hidden=!available||(!cueHost.contractViewing?.()&&Boolean(leftPanels?.isHidden('band-cues')));
     const selected=cueHost?.selection?.();
     $("ros-csv").hidden=cueView;
     $("cue-handover").hidden=!available||!cueView||!["performer","handover"].includes(selected?.kind);
     $("cue-handover").textContent=uiText("引継ぎ Q シート");
     if(!available)return;
-    const selection=cueHost.selection(),choices=cueHost.choices();
-    const performers=choices.filter(c=>c.kind==='performer');
-    const performerLabel=choice=>uiFormat('{name}（Q シート）',{name:choice.label});
-    const picker=$('cue-performer');picker.setAttribute('data-no-i18n','');picker.setAttribute('aria-label',uiText('演者'));picker.replaceChildren(new Option('—',''),...performers.map(c=>new Option(performerLabel(c),c.key)));
-    picker.value=cueView&&['performer','handover'].includes(selection?.kind)?selection.key:'';
-    $('cue-performer-field').hidden=performers.length<=10;
-    for(const [id,kind] of [['cue-performer-list','performer'],['cue-department-list','department']]){
-      const list=$(id);list.hidden=kind==='performer'&&performers.length>10;list.replaceChildren();
-      if(list.hidden)continue;
-      for(const choice of choices.filter(c=>c.kind===kind)){
-        const label=kind==='performer'?performerLabel(choice):uiText(choice.label);
-        const button=el('button');button.type='button';button.title=label;
-        if(kind==='performer'){
-          button.setAttribute('data-no-i18n',''); // Names remain show content; only the Q-sheet suffix is translated.
-          button.append(el('span',label,'cue-performer-label'));
-        }else button.textContent=label;
-        button.dataset.cueKind=kind;button.dataset.cueKey=choice.key;
-        button.setAttribute('aria-pressed',String(cueView&&selection?.kind===kind&&selection?.key===choice.key));
-        button.addEventListener('click',()=>showCueSheet(kind,choice.key));list.append(button);
-      }
+    const selection=selected,choices=cueHost.choices();
+    const performers=choices.filter(c=>c.kind==='performer'&&c.key?.trim()&&c.label?.trim());
+    const activePerformer=cueView&&['performer','handover'].includes(selection?.kind)
+      ? performers.find(choice=>choice.key===selection.key) : null;
+    const picker=$('cue-performer'),performerText=uiText('演者');
+    picker.setAttribute('aria-label',uiText('演者Qシート'));
+    picker.replaceChildren(new Option(performerText,''));
+    const unregistered=[];
+    for(const choice of performers){
+      // The name: key carries the name without the translated roster status.
+      const name=choice.registered?choice.label:choice.key.slice('name:'.length);
+      const label=choice===activePerformer?`${performerText}: ${name}`:uiFormat('{name}（Q シート）',{name});
+      const option=new Option(label,choice.key);
+      if(choice.registered)picker.append(option);
+      else unregistered.push({name,option});
+    }
+    if(unregistered.length){
+      const group=el('optgroup');
+      group.label=uiText('名簿未登録');
+      const compare=new Intl.Collator(uiLanguage()).compare;
+      unregistered.sort((a,b)=>compare(a.name,b.name));
+      group.append(...unregistered.map(entry=>entry.option));
+      picker.append(group);
+    }
+    picker.value=activePerformer?.key??'';
+    picker.dataset.cueActive=String(Boolean(activePerformer));
+    const list=$('cue-department-list'),kind='department';
+    list.replaceChildren();
+    for(const choice of choices.filter(c=>c.kind===kind)){
+      const label=uiText(choice.label);
+      const button=el('button');button.type='button';
+      button.textContent=label;
+      button.dataset.cueKind=kind;button.dataset.cueKey=choice.key;
+      button.setAttribute('aria-pressed',String(cueView&&selection?.kind===kind&&selection?.key===choice.key));
+      button.addEventListener('click',()=>showCueSheet(kind,choice.key));list.append(button);
     }
     $('cue-master').setAttribute('aria-pressed',String(cueView&&selection?.kind==='master'));
     $('cue-return').hidden=readOnly;$('cue-return').setAttribute('aria-pressed',String(!cueView));
@@ -1332,26 +1672,28 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     const doc=cueFrame.contentDocument;if(!doc?.documentElement)return;
     doc.documentElement.lang=parent.document.documentElement.lang||"ja";
     doc.documentElement.dataset.stageSkin=parent.document.documentElement.dataset.stageSkin||"warm-black";
+    doc.documentElement.toggleAttribute('data-stage-desktop-host',document.documentElement.hasAttribute('data-stage-desktop-host'));
     parent.GAMMA_UI?.translateDOM?.(doc.body,{language:uiLanguage(),lookup:uiText});
   }
   function finishCueOpen(){
     if(!cueMounted||!cuePending)return;
     const requested=cuePending;cuePending=null;
     if(!cueHost.show(requested.kind,requested.key)){showRunOfShow();return;}
+    cueRelease=requested.release||null;
     cueView=true;selectionBar.hidden=true;document.body.classList.add("showing-cue-sheet");cueFrame.hidden=false;
     const a4=cueFrame.contentDocument.getElementById('stage-cue-sheet-view-a4');if(requested.kind!=='handover'&&a4?.getAttribute('aria-pressed')==='true')a4.click();
-    syncCueSkin();syncCueChoices();cuePaper?.refresh();
+    syncCueSkin();syncCueChoices();refreshCueTimingCount();cuePaper?.refresh();
   }
   function mountCueFrame(){
     cueFrame.addEventListener("load",()=>{
       const doc=cueFrame.contentDocument;if(cueMounted||!doc?.getElementById("gamma-cuesheet-workspace"))return;
+      if(window.GAMMA_BROWSER_PREVIEW?.active)window.GAMMA_BROWSER_PREVIEW.install(cueFrame.contentWindow);
       for(const sheet of parent.document.querySelectorAll('link[rel="stylesheet"]')){
         if(!/\/(?:style|gamma|gamma-ui|gamma-ui-tokens|stage-q-link)\.css(?:\?|$)/.test(sheet.href))continue;
         const link=doc.createElement("link");link.rel="stylesheet";link.href=sheet.href;doc.head.append(link);
       }
       const style=doc.createElement("style");style.textContent="html,body{height:100%;margin:0;padding:0;overflow:hidden}#gamma-cuesheet-workspace{height:100%;padding:0}#stage-cue-sheet-back{display:none}#gamma-cuesheet-workspace .stage-modal-body{padding:12px}#gamma-cuesheet-workspace .stage-cue-sheet-view-bar{flex-wrap:wrap}";doc.head.append(style);
       cueMounted=cueHost.mount(doc.getElementById("gamma-cuesheet-workspace"));
-      cuePaper=readOnlyPaper()?null:window.ROSCuePaper.create({doc,settings:()=>({format:paperFormat,lastA4,font:paperFontSize,ink:paperInk,freeWidth:freeWidthPref,scale:pageScaleManual?pageScalePref:null,language}),columns:$('q-column-list'),onColumns:showError,text:uiText});
       doc.addEventListener("keydown",event=>{
         if(event.isComposing)return;
         if(event.key==="Escape"&&!event.target.matches("input,textarea,select,[contenteditable=true]")){event.preventDefault();if(cueHost.readOnly())parent.GAMMA_WORKSPACE.normal();else{showRunOfShow();$("cue-performer").focus({preventScroll:true});}}
@@ -1362,23 +1704,26 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
       });
       syncCueSkin();finishCueOpen();
     });
-    const previewGuard=window.GAMMA_BROWSER_PREVIEW?.active
-      ? '<script>parent.GAMMA_BROWSER_PREVIEW.install(window);<\/script>' : '';
-    cueFrame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+previewGuard+'</head><body><section id="gamma-cuesheet-workspace" aria-label="Qシート"></section></body></html>';
+    cueFrame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><section id="gamma-cuesheet-workspace" aria-label="Qシート"></section></body></html>';
   }
-  function showCueSheet(kind,key){
+  function showCueSheet(kind,key,release=null){
     if(!cueHost?.available?.()||lite||runOnly)return false;
     if(!syncCueReadOnly()&&!paperEditor?.finish()) {syncCueChoices();return false;}
     closeBandLayers();
     const choices=cueHost.choices(),saved=cueHost.selection();
     const pick=kind?{kind,key}:saved&&choices.some(choice=>choice.kind===(saved.kind==="handover"?"performer":saved.kind)&&choice.key===saved.key)?saved:choices.find(choice=>choice.kind==="performer")||choices[0];
     if(!pick)return false;
-    cuePending={kind:pick.kind,key:pick.key};
+    cuePending={kind:pick.kind,key:pick.key,release:pick.kind==='performer'?(release||(cueView?cueRelease:null)):null};
     if(!cueMounted){if(!cueMounting){cueMounting=true;mountCueFrame();}}else finishCueOpen();
     return true;
   }
   function showRunOfShow(){
-    cuePending=null;cueView=false;cueFrame.hidden=true;document.body.classList.remove("showing-cue-sheet");cueHost?.close?.();syncCueChoices();return true;
+    const returningFromCue=cueView;
+    cuePending=null;cueView=false;cueFrame.hidden=true;document.body.classList.remove("showing-cue-sheet");cueHost?.close?.();syncCueChoices();refreshCueTimingCount();
+    if(returningFromCue)applyPaperSize();
+    if(paginationDeferred&&canMeasurePages())queuePagination();
+    else if(returningFromCue&&!$("page-output").hidden)repaginateCuePreview();
+    return true;
   }
   $("cue-performer").addEventListener("change",event=>{if(event.target.value)showCueSheet("performer",event.target.value);else syncCueChoices();});
 
@@ -1395,7 +1740,22 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
   $('paper-band').addEventListener('click',event=>{if(cueView&&event.target.closest('.band-items,.band-row-mode'))showRunOfShow();},true);
   $('paper-band').addEventListener('change',()=>{if(cueView)cuePaper?.refresh();});
   new MutationObserver(()=>{syncCueSkin();syncCueChoices();if(cueView)cueHost.refresh();}).observe(parent.document.documentElement,{attributes:true,attributeFilter:["lang","data-stage-skin"]});
-  new MutationObserver(()=>{if(document.body.classList.contains("readonly-cue-shell")===readOnlyPaper())return;syncCueChoices();if(cueView)cueHost?.refresh?.(true);}).observe(parent.document.body,{attributes:true,attributeFilter:["class"]});
+  new MutationObserver(syncCueSkin).observe(document.documentElement,{attributeFilter:['data-stage-desktop-host']});
+  const refreshCueReadOnly=()=>{
+    if(document.body.classList.contains("readonly-cue-shell")===readOnlyPaper())return;
+    syncCueChoices();
+    if(paperFormat!=="free")queuePagination();
+    if(cueView)cueHost?.refresh?.(true);
+    else if(parent.document.body.dataset.gammaWorkspace==='run-of-show'&&cueHost?.contractViewing?.())showCueSheet();
+  };
+  new MutationObserver(refreshCueReadOnly).observe(parent.document.body,{attributes:true,attributeFilter:["class"]});
+  new MutationObserver(refreshCueReadOnly).observe(parent.document.documentElement,{attributes:true,attributeFilter:["data-gamma-contract-state"]});
+  const cueBand=$('band-cues');
+  // Panel layout can reapply a saved hidden preference on resize.
+  // Keep the only Q picker reachable during contract viewing without saving a preference.
+  new MutationObserver(()=>{
+    if(cueBand.hidden&&cueBand.dataset.rosUnavailable==='false'&&cueHost?.contractViewing?.())cueBand.hidden=false;
+  }).observe(cueBand,{attributes:true,attributeFilter:["hidden"]});
   syncCueChoices();
   if(!lite){
     leftPanels=window.ROSLeftPanels.install($('paper-band'),{
@@ -1403,17 +1763,14 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
       onCollapse:(id,closed)=>{if(id==='ros-stage-panel')stagePanelOpen=!closed;if(id==='ros-index')indexPanelCollapsed=closed;},
       onLayout:()=>{layoutIndex();queueTrack();},
     });
-    const handle=el('div','','ros-index-resize ros-left-resize');handle.id='ros-left-resize';handle.tabIndex=0;handle.dataset.noI18n='';
-    handle.setAttribute('role','separator');handle.setAttribute('aria-orientation','vertical');handle.setAttribute('aria-controls','paper-panel');
-    const syncHandle=()=>{handle.setAttribute('aria-label',uiText('操作パネルの幅（ダブルクリックで既定に戻す）'));handle.setAttribute('aria-valuemin','160');handle.setAttribute('aria-valuemax','480');handle.setAttribute('aria-valuenow',String(panelWidth()));};
-    $('paper-panel').append(handle);syncHandle();
-    new MutationObserver(syncHandle).observe(parent.document.documentElement,{attributes:true,attributeFilter:['lang']});
-    handle.addEventListener('pointerdown',event=>{
-      if(event.button!==0)return;const start=$('paper-panel').getBoundingClientRect().width;
-      startDrag(event,handle,dx=>{$('preview').style.setProperty('--left-w',`${clampLeft(start+dx)}px`);},(dx,cancel)=>{if(!cancel){leftWidthPref=clampLeft(start+dx);store(LEFT_WIDTH_KEY,leftWidthPref);}applyPaperSize();syncHandle();});
+    const left=$('paper-panel');
+    leftWidthHandle=bindRailWidth('left',left,left,'操作パネルの幅（ダブルクリックで既定に戻す）',width=>{
+      leftWidthPref=width;store(LEFT_WIDTH_KEY,width);
     });
-    handle.addEventListener('dblclick',event=>{event.preventDefault();leftWidthPref=null;store(LEFT_WIDTH_KEY,null);applyPaperSize();syncHandle();});
-    handle.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();leftWidthPref=clampLeft(panelWidth()+(event.key==='ArrowRight'?1:-1)*(event.shiftKey?64:16));store(LEFT_WIDTH_KEY,leftWidthPref);applyPaperSize();syncHandle();});
+    rightWidthHandle=bindRailWidth('right',$('ros-right-panel'),$('preview'),'右のパネルの幅（ダブルクリックで既定に戻す）',width=>{
+      rightWidthPref=width;store(RIGHT_WIDTH_KEY,width);
+    });
+    layoutIndex();
   }
   // F-02: preserve scrolling from the surrounding mat without stealing wheel
   // events from controls, the index, the paper itself, or browser zoom.
@@ -1450,6 +1807,15 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     return result;
   }
 
+  const cueTimingCount = el("span", "", "small");
+  cueTimingCount.id = "ros-cue-timing-count";
+  cueTimingCount.setAttribute("role", "status");
+  $("band-output-button").after(cueTimingCount);
+  function refreshCueTimingCount() {
+    cueTimingCount.textContent = bridge.cueTimingCount?.() || "";
+    cueTimingCount.hidden = cueView || !cueTimingCount.textContent;
+  }
+  parent.addEventListener("stage-cue-timing-review-change", refreshCueTimingCount);
   $("ros-csv").disabled = typeof bridge.exportCsv !== "function";
   $("ros-csv").addEventListener("click", async () => {
     if (cueView || !paperEditor.finish()) return;
@@ -1625,9 +1991,16 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
   // The editor lives in an iframe: parent chrome clicks also dismiss the menu.
   if(parent!==window)parent.document.addEventListener('pointerdown',()=>closeRowMenu(),{signal:rowMenuAbortSignal()});
   function rowMenuAbortSignal(){const controller=new AbortController();window.addEventListener('pagehide',()=>controller.abort(),{once:true});return controller.signal;}
-  const distributionUI=window.ROSDistributionUI.create({read:packDocument,basis:()=>token,language:()=>{syncLanguage();return language;},finish:()=>{if(!paperEditor.finish())return false;refresh();return true;},report:error=>{console.warn(error.message);},
-    async persist(){const result=await bridge.save();if(!result.ok)throw Error('ショーを保存できませんでした。配布ファイルは作成していません。γの保存欄を確認してください。');},
-    async apply(doc,basis){const result=bridge.apply(doc,basis);token=result.token;accept(result.document);render();const saved=await bridge.save();if(!saved.ok)throw Error('ショーの保存を完了できませんでした。配布・返答の内容は画面内に保持しています。再保存してから配布してください。');}
+  const distributionUI=window.ROSDistributionUI.create({
+    canOpenPerformerQ:()=>!lite&&!runOnly&&!readOnlyPaper()&&cueHost?.available()&&cueHost.choices().some(c=>c.kind==='performer'),
+    openPerformerQ(release){
+      const choices=cueHost.choices().filter(c=>c.kind==='performer'),selection=cueHost.selection();
+      const actor=choices.find(c=>c.key===selection?.key)||choices[0];
+      return actor?showCueSheet('performer',actor.key,release):false;
+    },
+    read:packDocument,basis:()=>token,text:uiText,language:()=>{syncLanguage();return language;},finish:()=>{if(!paperEditor.finish())return false;refresh();return true;},report:error=>{console.warn(error.message);},
+    async persist(){const result=await bridge.save();if(!result.ok)throw Error(saveFailureMessage(result.error?.code,'ショーを保存できませんでした。配布ファイルは作成していません。γの保存欄を確認してください。'));return result;},
+    async apply(doc,basis){const result=bridge.apply(doc,basis);token=result.token;accept(result.document);render();const saved=await bridge.save();if(!saved.ok)throw Error(saveFailureMessage(saved.error?.code,'ショーの保存を完了できませんでした。配布・返答の内容は画面内に保持しています。再保存してから配布してください。'));}
   });
   $('distribution-open').addEventListener('click',event=>distributionUI.open(event.currentTarget));
   function openAuxiliary(){if(location.hash==="#authoring"||location.hash==="#document-info-editor")$("aux-editor").open=true;}
@@ -1666,7 +2039,7 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,text}){
     for(const page of document.querySelectorAll('#page-output .output-page'))page.setAttribute('aria-label',uiFormat('{page} / {pages}ページ',{page:page.dataset.page,pages:document.querySelectorAll('#page-output .output-page').length}));
     const reset=$('reorder-warning-reset');reset.dataset.rosAddedText ||= reset.textContent;reset.textContent=uiText(reset.dataset.rosAddedText);
     $('paper-item-picker').setAttribute('aria-label',uiText('編集する項目'));
-    const scene=$('paper-scene');if(scene.dataset.rosSceneAction){scene.title=uiText(scene.dataset.rosSceneAction);scene.setAttribute('aria-label',scene.title);if(scene.lastChild?.nodeName==='SPAN')scene.lastChild.textContent=scene.title;}
+    const scene=$('paper-scene');if(scene.dataset.rosSceneAction){const label=uiText(scene.dataset.rosSceneAction);scene.setAttribute('aria-label',label);if(scene.lastChild?.nodeName==='SPAN')scene.lastChild.textContent=label;}
     $('paper-size-label').title=uiText('左右にドラッグして変更（Escで取消）');
     for(const node of document.querySelectorAll('[data-ros-text]'))node.textContent=uiText(node.dataset.rosText);
     for(const head of document.querySelectorAll('#paper-band .ros-side-head'))head.title=uiText('Alt + ↑ / ↓ でパネルを並べ替え');

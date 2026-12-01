@@ -52,7 +52,8 @@
         if(Object.hasOwn(input,'color')){if(!color(input.color))throw Error('color');o.color=color(input.color);}
         // Validate the whole candidate with the existing model before touching UI.
         const made=simple().makeCue(rig().state.rig,rig().state.dims,rig().hooks.scene().pieces,p.id,o);
-        w.GAMMA_SIMPLE_LIGHT_UI.previewForAssist(p.id,o);
+        const selection=w.GAMMA_SIMPLE_LIGHT_UI.selectionForAssist?.();
+        w.GAMMA_SIMPLE_LIGHT_UI.previewForAssist(p.id,o,selection?.active?selection.cueId:c.cueId);
         return {ok:true,kind:'simple',changes:[{presetId:p.id,name:p.name,targets:input.targets,options:o}],warnings:made.warnings};
       }catch(e){return {ok:false,reasons:[e.message]};}
     }
@@ -87,31 +88,66 @@
     }
     // LIGHT2 v2 uses detached review data. Only stageReview enters an existing
     // draft owner; the ordinary Apply button remains the sole durable write.
+    function singleTarget() {
+      if(!editor()?.status().active||w.GAMMA_SIMPLE_LIGHT_UI?.active())return null;
+      return rig()?.hooks.selectionForAssist?.()||null;
+    }
+    const editorOwner=s=>[s.showId,s.documentSessionId,s.pageGeneration,s.deliveryGeneration,s.contextGeneration,s.baseBasis,s.alternativeVector];
+    const hostOwner=s=>[s.projectId,s.sceneId,s.alternativeId,s.generation];
+    function singleApplyGuard(saved,input) {
+      const {sceneId,cueId,fixtureId}=saved.single;
+      const lamp=design=>design.scenes.find(s=>s.id===sceneId)?.lxq.find(q=>q.id===cueId)?.cue.lights[fixtureId];
+      const original=canonical(lamp(saved.design));
+      const fields=[];
+      if(Object.hasOwn(input,'level'))fields.push('level','on');
+      if(Object.hasOwn(input,'color')) {
+        fields.push('color');
+        if(saved.design.rig.fixtures.find(f=>f.id===fixtureId)?.mount.type==='cyc')fields.push('cycGradient');
+      }
+      const target={sceneId,cueId,fixtureId,fields};
+      return {target,check:candidate=>{
+        if(canonical(lamp(candidate))===original)return true;
+        const status=editor().status(),host=w.parent.GAMMA_STAGE_EDIT?.currentContext?.();
+        const valid=!status.readOnly&&!status.changedElsewhere&&!status.playbackPreview&&!status.historyBlocked&&
+          rig().hooks.playbackPreviewStatus().ready&&host?.reasons?.length===0&&
+          canonical(singleTarget())===canonical(saved.single)&&canonical(editorOwner(status))===canonical(saved.editorOwner)&&
+          canonical(hostOwner(host))===canonical(saved.hostOwner)&&!(w.parent.GAMMA_LIGHT_HOST?.assistReasons?.()||['unavailable']).length;
+        return valid ? target : false;
+      }};
+    }
     function reviewContext(scope='scene') {
-      if(!['scene','show'].includes(scope))throw Error('scope');
+      if(!['scene','show','single'].includes(scope))throw Error('scope');
       const c=context(),r=rig(),P=w.GAMMA_PART_LIGHTING,host=w.parent.GAMMA_STAGE_EDIT?.currentContext?.();
       c.reasons=[...new Set([...c.reasons,...(host?.reasons||['unavailable'])])];
       if(w.parent.document?.querySelector('[data-panel=assist]')?.dataset.assistAvailable!=='true')c.reasons.push('unavailable');
       c.ready=!c.reasons.length;
       if(!c.ready||!P)return {...c,ready:false,reasons:[...c.reasons,'unavailable']};
+      const single=scope==='single'?singleTarget():null;
+      if(scope==='single'&&(!single||single.sceneId!==c.sceneId))throw Error('lightScope.singleMissing');
       const design=clone(editor().build());delete design.savedAt;
       const row=design.scenes.find(s=>s.id===c.sceneId);
       const selection=w.GAMMA_SIMPLE_LIGHT_UI?.selectionForAssist?.();
-      const cueId=selection?.active?selection.cueId:c.cueId;
+      const cueId=single?.cueId||(selection?.active?selection.cueId:c.cueId);
       const cue=cueId?row.lxq.find(q=>q.id===cueId)?.cue:row.cue;
       if(!cue)throw Error('stale');
       c.cueId=cueId||null;
       c.fixtures=c.fixtures.map(f=>({...f,level:cue.lights[f.fid]?.on?r.E.levelOf(cue.lights[f.fid]):0,color:cue.lights[f.fid]?.color||'#f2ead6'}));
-      const compatible=P.compatible(design.rig,design.stage,editor().status().venueType);
+      if(single){
+        c.fixtures=c.fixtures.filter(f=>f.fid===single.fixtureId).map(f=>({...f,name:single.fixture}));
+        if(c.fixtures.length!==1)throw Error('lightScope.singleMissing');
+        c.performers=[];
+      }
+      const compatible=!single&&P.compatible(design.rig,design.stage,editor().status().venueType);
       const layers=compatible?P.parts(design.rig).map(part=>{
         const m=cue.simpleComposition?.parts?.[part.id],adjusted=P.detailAdjusted(cue,design.rig,part.id);
         return {id:part.id,name:part.name,function:m?.patternId||(adjusted?'custom':'off'),level:m?.level??(adjusted?100:0),color:m?.color||'white',adjusted};
       }):[];
-      const cues=design.scenes.filter(s=>scope==='show'||s.id===row.id).flatMap(s=>(s.lxq||[]).map(q=>({id:q.id,sceneId:s.id,scene:s.name||'',no:String(q.no),name:q.name||'',timing:clone(q.timing||{})})));
+      const cues=design.scenes.filter(s=>scope==='show'||s.id===row.id).flatMap(s=>(s.lxq||[])
+        .filter(q=>!single||q.id===cueId).map(q=>({id:q.id,sceneId:s.id,scene:s.name||'',no:String(q.no),name:q.name||'',timing:clone(q.timing||{})})));
       if(layers.length>80||cues.length>256)throw Error('too-large');
       // Full authored design stays local, covering hidden cues/metadata as well
       // as visible values. savedAt is an incidental serialization timestamp.
-      return {...c,light2:{scope,layers,cues},design,editorOwner:((s)=>[s.showId,s.documentSessionId,s.pageGeneration,s.deliveryGeneration,s.contextGeneration,s.baseBasis,s.alternativeVector])(editor().status()),hostOwner:[host.projectId,host.sceneId,host.alternativeId,host.generation]};
+      return {...c,light2:{scope,layers,cues},...(single?{single}:{}),design,editorOwner:editorOwner(editor().status()),hostOwner:hostOwner(host)};
     }
     const canonical=x=>JSON.stringify(x,(_k,v)=>obj(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
     function reviewMatches(saved) {
@@ -119,8 +155,11 @@
     }
     function planReview(input,saved) {
       if(!reviewMatches(saved))return {ok:false,reasons:['stale']};
+      if(saved.single&&(input?.kind!=='detail'||input.fid!==saved.single.fixtureId))return {ok:false,reasons:['invalid']};
       try {
-        const next=clone(saved.design),row=next.scenes.find(s=>s.id===saved.sceneId),q=row.lxq.find(q=>q.id===saved.cueId),base=q?.cue||row.cue;
+        const next=clone(saved.design),row=next.scenes.find(s=>s.id===saved.sceneId);
+        const base=saved.cueId===null?row.cue:row.lxq.find(q=>q.id===saved.cueId)?.cue;
+        if(!base)throw Error('stale');
         const P=w.GAMMA_PART_LIGHTING,changes=[];
         if(input?.kind==='layer') {
           if(!keys(input,['kind','id','function','level','color'])||(!Object.hasOwn(input,'level')&&!Object.hasOwn(input,'color')))throw Error('invalid');
@@ -149,7 +188,6 @@
           if(canonical(old)===canonical(l))throw Error('no-change');
           base.lights[f.id]=l;
           changes.push({name:saved.fixtures.find(x=>x.fid===f.id).name,from:{level:old?.on?rig().E.levelOf(old):0,color:old?.color||'#f2ead6'},to:{level:l.on?rig().E.levelOf(l):0,color:l.color}});
-          if(q)row.cue=clone(base);
         } else if(input?.kind==='cues') {
           if(!keys(input,['kind','ids','prefix','start','fadeInSec','fadeOutSec'])||!Array.isArray(input.ids)||!input.ids.length||input.ids.length>256||new Set(input.ids).size!==input.ids.length)throw Error('invalid');
           const rename=Object.hasOwn(input,'prefix');
@@ -178,11 +216,16 @@
       const runtime=editor().captureRuntime();
       try {
         if(plan.kind==='layer')w.GAMMA_SIMPLE_LIGHT_UI.previewLayerForAssist(input.id,plan.cue,saved.cueId);
-        else {w.GAMMA_SIMPLE_LIGHT_UI.detailForAssist();editor().stageDraft(plan.design);}
+        else {
+          w.GAMMA_SIMPLE_LIGHT_UI.detailForAssist();
+          editor().stageDraft(plan.design,saved.single?singleApplyGuard(saved,plan.input):undefined);
+          // Staging a design clears the view selection. Keep the edited Q in view.
+          if(plan.kind==='detail'&&saved.cueId)rig().hooks.viewLightCue(saved.sceneId,saved.cueId,{fixtureId:saved.single?.fixtureId});
+        }
         return plan;
       }catch(e){editor().restoreRuntime(runtime);return {ok:false,reasons:[e.message]};}
     }
-    return Object.freeze({context,previewSimple,draftDetail,reviewContext,reviewMatches,planReview,stageReview});
+    return Object.freeze({context,previewSimple,draftDetail,singleTarget,reviewContext,reviewMatches,planReview,stageReview});
   }
   if(typeof module!=='undefined'&&module.exports)module.exports={createLightAssist};
   if(root.document&&root.__RIG)root.GAMMA_LIGHT_ASSIST=createLightAssist(root);

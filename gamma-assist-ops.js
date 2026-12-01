@@ -9,6 +9,9 @@
   if(JSON.stringify(draft.scene).length>8000)throw Error('too-large');
   draft.opsRequest={...draft.edit,dimensions:clone(context.dimensions)};
   draft.expected.selectionBasis=context.selectionBasis;
+  const selected=new Set(JSON.parse(context.selectionBasis ?? '[]'));
+  draft.opsRequest.selected=context.pieces.flatMap((piece,i)=>
+   piece.type==='performer'&&selected.has(piece.id)?[draft.scene.pieces[i].k]:[]);
   draft.original=clone(context.pieces);
   draft.stashedFacing=clone(context.stashedFacing||{});
   return draft;
@@ -159,7 +162,7 @@
   rows.sort((a,b)=>order.get(a.sceneId)-order.get(b.sceneId)||Number(a.automatic)-Number(b.automatic));
   return {rows,people:new Set(diff.rows.filter(r=>!r.info).map(r=>r.castId)).size,scenes:diff.scenes,automatic:rows.some(r=>r.automatic),names:[...new Set(diff.rows.filter(r=>targets.has(r.castId)).map(r=>r.name))].join(t('opsSummarySeparator'))};
  }
- function attach({panel,t,send,isBusy,buildEditSnapshot,resolveEditOps,sceneContext,addMessage}){
+ function attach({panel,t,send,isBusy,buildEditSnapshot,resolveEditOps,facingWord,addMessage}){
   const input=panel.querySelector('[data-assist=input]'),actions=panel.querySelector('.assist-scene-actions');
   const button=document.createElement('button');button.type='button';button.className='assist-draft';button.dataset.assist='ops';button.setAttribute('aria-describedby','assist-ops-reason');actions.append(button);
   const reason=document.createElement('p');reason.className='assist-notice';reason.dataset.assist='opsReason';reason.id='assist-ops-reason';actions.after(reason);
@@ -179,7 +182,7 @@
     else pending.apply.disabled=isBusy()||pending.blocked;
    }
   }
-  const point=p=>p?t('opsPosition',{x:Math.round(p.u*1000)/10,y:Math.round(p.v*1000)/10,n:p.facing??0}):t('opsBackstage');
+  const point=p=>p?t('opsPosition',{x:Math.round(p.u*1000)/10,y:Math.round(p.v*1000)/10,n:p.facing??0})+(facingWord?' ('+facingWord(p.facing??0,t)+')':''):t('opsBackstage');
   function show(ops,draft,rejected){
    cancel();if(rejected?.length)throw Error('rejected');
    const extended=ops.some(o=>['formation','scene'].includes(o?.op));
@@ -236,7 +239,11 @@
   button.addEventListener('click',()=>send('ops'));input.addEventListener('input',refresh);
   for(const event of ['stage-scene-change','stage-session-view-change','gamma-workspace-change','gamma-contract-change','gamma-license-change','storage'])root.addEventListener(event,refresh);
   document.addEventListener('focusout',()=>queueMicrotask(refresh));
-  return {refresh,cancel,show,prepare:()=>snapshot(context(),sceneContext().sceneTitle,buildEditSnapshot),allowed:()=>!!context()?.editable&&!applying};
+  function prepare(){
+   const current=context();
+   return snapshot(current,current?.title,buildEditSnapshot);
+  }
+  return {refresh,cancel,show,prepare,allowed:()=>!!context()?.editable&&!applying};
  }
  const api=Object.freeze({snapshot,changes,planDirections,resolveDirections,directionSummary,attach});root.GAMMA_ASSIST_OPS=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;

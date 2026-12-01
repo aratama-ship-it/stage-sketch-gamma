@@ -181,7 +181,16 @@
   if(dialog.open&&run){source().quiet(editable());syncDisplay();notifyTimeline();return;}
   mode='run';dialog.dataset.kind='run';target=source().identity();if(!dialog.open)dialog.show();
   const rows=await S.list();const previous=rows.find(r=>r.run&&r.run.status!=='closed'&&r.run.source.projectId===target.projectId);
-  if(previous&&!source().sessionRole())await resume(previous.storageId);else await showPreview();
+  if(!dialog.open||dialog.hidden)return;
+  if(!previous||source().sessionRole()){await showPreview();return;}
+  const id=previous.run.viewSceneId||previous.run.progressSceneId;
+  let label=id;
+  try{
+   const rows=M.source(await S.readSource(previous.run.source.sourceHash)).project.scenes;
+   const scene=rows.find(row=>row.id===id);
+   if(scene)label=scene.title;
+  }catch{/* The new-run choice remains available if the old snapshot cannot be read. */}
+  if(dialog.open&&!dialog.hidden)await hub(false,{...previous,label});
  }
  async function showPreview(){
   stop();preview=true;raw=source().snapshot();run=M.create(raw,await M.hash(raw),'',window.STAGE_SKETCH_GAMMA_VERSION||'unknown');
@@ -263,14 +272,62 @@
  function unreadableRow(row){const item=node('p','読めない記録','field-run-unreadable');item.append(document.createTextNode(' · '+row.storageId));item.setAttribute('role','status');return item;}
  async function runTools(container){
   const label=node('label','ランの名前'),input=node('input');input.id='field-run-name';input.autocomplete='off';input.setAttribute('data-1p-ignore','');input.maxLength=200;input.value=run?.name||new Date().toLocaleDateString(document.documentElement.lang)+' '+T('通し');label.htmlFor=input.id;
-  const start=button('新しいラン',async()=>{if(editable()){transport.pause();await flush();run.status='paused';M.touch(run);await save();}preview=false;await begin(input.value);});start.id='field-run-new';start.disabled=!!source().sessionRole();if(start.disabled)start.title=T('共有中はリハーサル記録を開始できません。');
+  const start=button('新しいラン',async()=>{if(editable()){durationClock?.pause();transport.pause();await flush();run.status='paused';M.touch(run);await save();}preview=false;await begin(input.value);});start.id='field-run-new';start.disabled=!!source().sessionRole();if(start.disabled)start.title=T('共有中はリハーサル記録を開始できません。');
   container.append(label,input,start,button('記録ファイルを読み込む',importFile));
-  for(const row of await S.list()){if(row.unreadable){container.append(unreadableRow(row));continue;}const b=button(row.run.name,async()=>{if(editable()){transport.pause();await flush();run.status='paused';M.touch(run);await save();}preview=false;if(row.run.status==='closed')await showRecord(row.storageId);else await resume(row.storageId);});b.disabled=!!source().sessionRole();container.append(b);}
+  for(const row of await S.list()){if(row.unreadable){container.append(unreadableRow(row));continue;}const b=button(row.run.name,async()=>{if(editable()){durationClock?.pause();transport.pause();await flush();run.status='paused';M.touch(run);await save();}preview=false;if(row.run.status==='closed')await showRecord(row.storageId);else await resume(row.storageId);});b.disabled=!!source().sessionRole();container.append(b);}
  }
 
  async function review(sceneId){ensure();if(dialog.open&&!dialog.hidden)return;if(dialog.open)await exit();workspace=false;preview=false;delete dialog.dataset.workspace;dialog.hidden=false;document.body.append(dialog);mode='review';dialog.dataset.kind='review';target={...source().identity(),sceneId};dialog.show();await hub(true);}
- async function hub(filter=false){if(blockDraft())return;checkpointSwitch();stop();run=null;raw='';images=new Map();iframe=null;dialog.querySelector('.field-run-bottom')?.remove();content.replaceChildren();clock.textContent='';title.textContent=T('リハーサル記録');warning('');const box=node('div',undefined,'field-run-hub');content.append(box);if(mode==='run'){const label=node('label','ランの名前'),input=node('input');input.id='field-run-name';input.autocomplete='off';input.setAttribute('data-1p-ignore','');input.maxLength=200;input.value=new Date().toLocaleDateString(document.documentElement.lang)+' '+T('通し');label.htmlFor=input.id;const acts=node('div',undefined,'field-run-hub-actions');const start=button('新しいラン',()=>begin(input.value),'field-primary');start.id='field-run-new';start.disabled=!!source().sessionRole();if(start.disabled)start.title=T('共有中はリハーサル記録を開始できません。');acts.append(start,button('記録ファイルを読み込む',importFile));box.append(label,input,acts);}else{const acts=node('div',undefined,'field-run-hub-actions');acts.append(button('すべてのラン記録',()=>hub(false)),button('記録ファイルを読み込む',importFile));box.append(acts);}
-  void restoreBand(box,async band=>{await hub(filter);const next=content.querySelector('.field-run-restore');if(next)next.replaceWith(band);});const list=node('div',undefined,'field-run-list');box.append(list);const maps=await S.links();for(const row of await S.list()){if(row.unreadable){list.append(unreadableRow(row));continue;}const r=row.run;if(filter&&r.source.projectId!==target.projectId&&!maps.some(l=>l.runId===row.storageId&&l.targetProjectId===target.projectId&&l.targetSceneId===target.sceneId))continue;const entries=filter&&r.source.projectId===target.projectId?r.entries.filter(e=>e.sceneId===target.sceneId):r.entries;if(filter&&!entries.length&&!r.durations?.visits.some(v=>v.sceneId===target.sceneId)&&!r.frames.some(f=>r.source.projectId===target.projectId&&f.sceneId===target.sceneId)&&!maps.some(l=>l.runId===row.storageId&&l.targetSceneId===target.sceneId))continue;const item=node('article',undefined,'field-run-list-item'),label=node('strong');label.textContent=r.name+' · '+new Date(r.startedAt).toLocaleString(document.documentElement.lang);item.append(label);if(mode==='run'&&r.status!=='closed')item.append(button('このランを再開',()=>resume(row.storageId),'field-primary'));item.append(button('記録を見る',()=>showRecord(row.storageId)),button('書き出す',async()=>{const data=await S.read(row.storageId);await exportRecord(data);}));list.append(item);}
+ async function hub(filter=false,previous=null){
+  if(blockDraft())return;
+  checkpointSwitch();stop();run=null;raw='';images=new Map();iframe=null;
+  dialog.querySelector('.field-run-bottom')?.remove();content.replaceChildren();
+  clock.textContent='';title.textContent=T('リハーサル記録');warning('');
+  const box=node('div',undefined,'field-run-hub'),acts=node('div',undefined,'field-run-hub-actions');
+  let choosing=false;
+  const choose=action=>async()=>{
+   if(choosing)return;
+   choosing=true;box.setAttribute('aria-busy','true');
+   try{await action();}finally{choosing=false;box.setAttribute('aria-busy','false');}
+  };
+  content.append(box);
+  if(mode==='run'){
+   const label=node('label','ランの名前'),input=node('input');
+   input.id='field-run-name';input.autocomplete='off';input.setAttribute('data-1p-ignore','');input.maxLength=200;
+   input.value=new Date().toLocaleDateString(document.documentElement.lang)+' '+T('通し');label.htmlFor=input.id;
+   const start=button(previous?'最新のショーで新しく稽古':'新しいラン',choose(()=>begin(input.value)),'field-primary');
+   start.id='field-run-new';start.disabled=!!source().sessionRole();
+   if(start.disabled)start.title=T('共有中はリハーサル記録を開始できません。');
+   if(previous){
+    const next=button('',choose(()=>resume(previous.storageId)),'field-primary');
+    next.id='field-run-resume';next.disabled=start.disabled;
+    next.textContent=T('前回の続き（{run}・{scene}）').replace(/\{(run|scene)\}/g,(_,key)=>key==='run'?previous.run.name:previous.label||'—');
+    acts.append(next);
+   }
+   box.append(label,input,acts);acts.append(start);
+  }else{
+   acts.append(button('すべてのラン記録',()=>hub(false)));
+   box.append(acts);
+  }
+  acts.append(button('記録ファイルを読み込む',importFile));
+  void restoreBand(box,async band=>{await hub(filter,previous);const next=content.querySelector('.field-run-restore');if(next)next.replaceWith(band);});
+  const list=node('div',undefined,'field-run-list');box.append(list);
+  const [maps,rows]=await Promise.all([S.links(),S.list({includeAddenda:filter})]);
+  for(const row of rows){
+   if(row.unreadable){list.append(unreadableRow(row));continue;}
+   const r=row.run;
+   if(filter){
+    const linked=maps.some(l=>l.runId===row.storageId&&l.targetProjectId===target.projectId&&l.targetSceneId===target.sceneId);
+    const recorded=r.source.projectId===target.projectId
+     && [r.entries,r.frames,r.durations?.visits,r.addenda].some(records=>records?.some(item=>item.sceneId===target.sceneId));
+    if(!linked&&!recorded)continue;
+   }
+   const item=node('article',undefined,'field-run-list-item'),label=node('strong');
+   label.textContent=r.name+' · '+new Date(r.startedAt).toLocaleString(document.documentElement.lang);item.append(label);
+   if(mode==='run'&&r.status!=='closed')item.append(button('このランを再開',choose(()=>resume(row.storageId)),'field-primary'));
+   item.append(button('記録を見る',choose(()=>showRecord(row.storageId))),button('書き出す',async()=>{const data=await S.read(row.storageId);await exportRecord(data);}));
+   list.append(item);
+  }
  }
  function stop(){++requestedView;switching=false;stopSuspendSave();setDrawingTarget(false);checkpoint?.watch('');durationClock?.pause();durationClock=null;clearInterval(durationRefresh);durationRefresh=null;clearTimeout(timer);clearInterval(heartbeat);heartbeat=null;transport?.destroy();transport=null;for(const p of pending.values()){clearTimeout(p.timeout);p.no(Error('frame-closed'));}pending.clear();for(const url of urls.values())URL.revokeObjectURL(url);urls.clear();}
  function blockDraft(){if(![...addendumDrafts.values()].some(s=>s.trim()))return false;warning('補足を追記してから閉じてください。');return true;}
@@ -281,20 +338,31 @@
  // Fetch through the parent's PWA controller, then keep the renderer opaque and self-contained.
  async function frameDocument(){
   const responseFor=async url=>{let response;try{response=await fetch(url);if(response.ok)return response;}catch(_){}try{response=await window.caches?.match(url);if(response?.ok)return response;}catch(_){}throw Error('frame-unavailable');};
-  const url=new URL('field-frame.html?v=20261115-v0420',location.href),response=await responseFor(url);
+  const url=new URL('field-frame.html?v=20261128-int43',location.href),response=await responseFor(url);
   // Bind metadata to this freshly constructed srcdoc, never to a later message or frame.
   if(url.origin!==location.origin||(response.url&&new URL(response.url).origin!==location.origin))throw Error('frame-origin');
   const doc=new DOMParser().parseFromString(await response.text(),'text/html');if(!doc.documentElement.hasAttribute('data-study-renderer')||!doc.querySelector('.field-frame-drawings'))throw Error('frame-unavailable');doc.documentElement.dataset.stageSkin=currentSkin();const base=doc.createElement('base');base.href=new URL('.',url).href;doc.head.prepend(base);
   const read=async path=>{const r=await responseFor(new URL(path,url));return r.text();};
+  const metadata=window.STAGE_RUNTIME.shell();
+  // Each tag contains one asset, in parser order. The Worker hashes these
+  // serialized script bodies with tools/csp-script-hashes.mjs.
+  const inlineScript=async (tag,path)=>{
+   tag.textContent=(await read(path)).replace(/<\/script/gi,'<\\/script');
+   tag.removeAttribute('src');
+   return tag;
+  };
   await Promise.all([...doc.querySelectorAll('script[src]')].map(async tag=>{
-   const path=tag.getAttribute('src');let code;
-   if(path.split('?')[0]==='stage-language-loader.js') {const loader=window.SHOSAI_LANGUAGE_LOADER;code=(await Promise.all(loader.plan(document.documentElement.lang).map(k=>read(loader.assets[k])))).join('\n');}
-   else code=await read(path);
-   tag.removeAttribute('src');tag.textContent=code.replace(/<\/script/gi,'<\\/script');
+   const path=tag.getAttribute('src'),name=path.split('?')[0];
+   if(name==='stage-language-loader.js'){
+    const loader=window.SHOSAI_LANGUAGE_LOADER;
+    const scripts=await Promise.all(loader.plan(document.documentElement.lang).map(key=>inlineScript(doc.createElement('script'),loader.assets[key])));
+    tag.replaceWith(...scripts);
+   }else{
+    await inlineScript(tag,path);
+    if(name==='stage-runtime.js'&&metadata)tag.dataset.fieldShell=JSON.stringify(metadata);
+   }
   }));
   await Promise.all([...doc.querySelectorAll('link[rel=stylesheet]')].map(async tag=>{const style=doc.createElement('style');style.textContent=await read(tag.getAttribute('href'));tag.replaceWith(style);}));
-  const metadata=window.STAGE_RUNTIME.metadataScript();
-  if(metadata){const tag=doc.createElement('script');tag.textContent=metadata;doc.head.prepend(tag);}
   return '<!doctype html>'+doc.documentElement.outerHTML;
  }
  // A failed mount must not leave the rehearsal workspace hidden and inert.
@@ -307,7 +375,7 @@
   const work=node('div',undefined,'field-run-work');work.style.visibility='hidden';work.inert=true;const main=node('div',undefined,'field-run-main'),band=node('div',undefined,'field-run-band'),prevText=node('p','', 'field-side'),current=node('p','', 'field-current'),nextText=node('p','', 'field-side');prevText.id='field-run-prev-label';current.id='field-run-scene-label';nextText.id='field-run-next-label';band.classList.add('stage-scene-bar');
   const referenceStep=(label,dir,id)=>{const original=document.getElementById(id),b=button('',()=>move(dir),original.className);b.id=dir<0?'field-run-prev':'field-run-next';b.innerHTML=original.innerHTML;b.setAttribute('aria-label',T(label));b.title=T(label);return b;};
   band.append(prevText,referenceStep('前の図',-1,'stage-scene-prev'),current,referenceStep('次の図',1,'stage-scene-next'),nextText);
-  const drawings=node('div',undefined,'field-run-drawings');iframe=node('iframe');iframe.title=T('正面図と平面図');iframe.sandbox='allow-scripts';nonce=crypto.randomUUID();let frameReady=Promise.resolve();const unavailable=()=>{loadReady=null;iframe?.remove();iframe=null;drawings.replaceChildren(node('p','記録図を読み込めません。右の操作とランノートは使えます。','field-run-frame-unavailable'));};try{const html=await frameDocument();frameReady=new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('frame-timeout')),15000);loadReady=()=>{clearTimeout(timer);ok();};}).catch(unavailable);iframe.srcdoc=html;drawings.append(iframe);}catch(_){unavailable();}
+  const drawings=node('div',undefined,'field-run-drawings');iframe=node('iframe');iframe.setAttribute('aria-label',T('正面図と平面図'));iframe.sandbox='allow-scripts';nonce=crypto.randomUUID();let frameReady=Promise.resolve();const unavailable=()=>{loadReady=null;iframe?.remove();iframe=null;drawings.replaceChildren(node('p','記録図を読み込めません。右の操作とランノートは使えます。','field-run-frame-unavailable'));};try{const html=await frameDocument();frameReady=new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('frame-timeout')),15000);loadReady=()=>{clearTimeout(timer);ok();};}).catch(unavailable);iframe.srcdoc=html;drawings.append(iframe);}catch(_){unavailable();}
   const note=node('div',undefined,'field-run-note'),noteHead=node('div',undefined,'field-run-note-head'),noteLabel=node('strong','ランノート'),choice=node('select',undefined,'field-run-frame-choice');choice.id='field-run-frames';choice.setAttribute('aria-label',T('記録図'));choice.onchange=()=>selectFrame(choice.value).catch(report);noteHead.append(noteLabel,choice);if(live){const back=button('元に戻す',()=>undo(false)),forward=button('やり直す',()=>undo(true));back.id='field-run-undo';forward.id='field-run-redo';noteHead.append(button('新しい図で記録',()=>newFrame()),back,forward);}const original=node('p','', 'field-run-original');original.id='field-run-original-note';const textarea=node('textarea');textarea.id='field-run-note';textarea.maxLength=100000;textarea.autocomplete='off';textarea.setAttribute('data-1p-ignore','');textarea.setAttribute('aria-label',T('ランノート'));textarea.readOnly=!live;textarea.disabled=true;textarea.onfocus=()=>{follow=false;};textarea.addEventListener('compositionstart',()=>{composing=true;notifyHistory();});textarea.addEventListener('compositionend',()=>{composing=false;writeNote();notifyHistory();});textarea.oninput=writeNote;note.append(noteHead,original,textarea);const cueStatus=node('p','', 'field-run-cues');cueStatus.id='field-run-cues';main.append(band,cueStatus,drawings,note);noteLabel.id='field-run-note-label';note.id='field-run-note-panel';
   const ros=node('aside',undefined,'field-run-ros');ros.id='field-run-ros';ros.append(node('h3','進行表'));const doc=window.STAGE_RUN_OF_SHOW_MODEL.projectDocument(project,true);for(const row of doc.items){const b=button(row.title,()=>{follow=false;return row.sceneId?selectScene(row.sceneId):warning(row.notes||row.details||'');},'field-run-row');b.dataset.sceneId=row.sceneId||'';const small=node('small');small.textContent=[row.standby,row.go,row.owner,row.notes].filter(Boolean).join(' · ');b.append(small);ros.append(b);}work.append(main,ros);content.append(work);
   const bottom=node('div',undefined,'field-run-bottom');
@@ -324,7 +392,7 @@
    const meta=node('div',undefined,'field-run-meta');meta.append(name,saved);sideBody.append(meta);checkpointLine(sideBody);sideBody.append(progress,attempt);if(mode==='session'){const actions=node('div',undefined,'field-scene-actions');actions.append(...band.querySelectorAll('button'));sideBody.append(actions);}
    if(live||mode==='session'){
     const go=button('GO',()=>{if(mode==='session')return window.STAGE_FIELD_TIMELINE?.go();if(canProgress()&&!switching)goRun();},'field-primary');go.id='field-run-go';sideBody.append(go);
-    const cue=button('次のキューへ',()=>{if(mode==='session')return window.STAGE_FIELD_TIMELINE?.next();if(canProgress()&&!switching){durationClock?.enter(durationSceneId(),true);transport.next();scheduleSave();}});cue.id='field-run-next-cue';const pair=node('div',undefined,'field-run-action-pair');pair.append(go,cue);if(live){const next=button('次のシーンへ',nextScene);next.id='field-run-next-scene';pair.append(next);pair.classList.add('field-run-progress-actions');}sideBody.append(pair);
+    const cue=button('次のキューへ',nextCue);cue.id='field-run-next-cue';const pair=node('div',undefined,'field-run-action-pair');pair.append(go,cue);if(live){const next=button('次のシーンへ',nextScene);next.id='field-run-next-scene';pair.append(next);pair.classList.add('field-run-progress-actions');}sideBody.append(pair);
    }
    if(live){
     const position=button('表示中の図を開始位置にする',setPosition);position.id='field-run-position';
@@ -360,10 +428,25 @@
   try{await selectScene(requested);if(restoredFrame)await selectFrame(restoredFrame);}catch(error){if(error.message!=='frame-timeout')throw error;unavailable();await selectScene(requested);if(restoredFrame)await selectFrame(restoredFrame);}
   mounting=false;work.style.visibility='';work.inert=false;syncRunState();renderDurations();if(live)durationRefresh=setInterval(renderDurations,250);if(workspace){resizeWorkspace();document.getElementById('view-stage').scrollTop=0;}if(transport)updateClock(transport.info());notifyTimeline();if(live){startSuspendSave();heartbeat=setInterval(()=>{if(documentTransitioning||!canProgress())return;if(source().sessionRole()||source().identity().projectId!==hostProjectId){document.getElementById('stage-workspace-normal')?.click();return;}run.elapsedSeconds=elapsed();M.touch(run);void save().catch(()=>{});},2000);}
  }
- // Real performance time is independent of the show's playback/seek clock.
  function durationSceneId(){const info=transport?.info();return info?.phase?.fromSceneId||info?.sceneId||run?.progressSceneId;}
- function goRun(){if(!canProgress()||switching)return;const pausing=transport.info().playing,key=storageId;if(pausing)durationClock?.pause();else durationClock?.enter(durationSceneId(),true);transport.go();renderDurations();scheduleSave();if(pausing&&checkpoints())void flush().then(()=>checkpointNotify(key)).catch(()=>{});}
- async function nextScene(){if(!canProgress()||switching)return;const rows=transport.domain.scenes,at=rows.findIndex(s=>s.sceneId===durationSceneId()),next=rows[at+1];if(!next)return;writeNote();transport.pause();durationClock?.enter(next.sceneId,true);follow=true;frameId='';transport.scene(next.sceneId);await selectScene(next.sceneId);await flush();renderDurations();}
+ function goRun(){
+  if(!canProgress()||switching)return;
+  const {playing,seconds}=transport.info(),key=storageId;
+  if(playing)durationClock?.pause();
+  else durationClock?.play(seconds>=transport.domain.duration?0:seconds);
+  transport.go();renderDurations();scheduleSave();
+  if(playing&&checkpoints())void flush().then(()=>checkpointNotify(key)).catch(()=>{});
+ }
+ function nextCue(){
+  if(mode==='session')return window.STAGE_FIELD_TIMELINE?.next();
+  if(!canProgress()||switching)return;
+  const {playing,nextCue}=transport.info();
+  if(playing&&nextCue)durationClock?.play(nextCue.seconds);
+  transport.next();
+  if(!playing&&transport.info().seconds<transport.domain.duration)durationClock?.hold(durationSceneId());
+  scheduleSave();
+ }
+ async function nextScene(){if(!canProgress()||switching)return;const rows=transport.domain.scenes,at=rows.findIndex(s=>s.sceneId===durationSceneId()),next=rows[at+1];if(!next)return;writeNote();durationClock?.pause();transport.pause();durationClock?.hold(next.sceneId);follow=true;frameId='';transport.scene(next.sceneId);await selectScene(next.sceneId);await flush();renderDurations();}
  const durationText=n=>{if(!Number.isFinite(n))return '—';const seconds=Math.round(Math.max(0,n));return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');};
  const differenceText=n=>(Math.round(n)<0?'−':'+')+durationText(Math.abs(Math.round(n)));
  function durationReview(){
@@ -434,12 +517,18 @@
  }
 
  async function undo(redo=false){if(window.GammaUndoOwner&&!window.GammaUndoOwner.allows("rehearsalDrawing"))return;if(!editable()||!currentFrame()||composing||drawing||switching||mounting||appending||historyBusy||source().sessionRole()||document.querySelector('dialog:modal'))return;const from=redo?future:history,to=redo?history:future,state=from.pop();if(!state)return;historyBusy=true;notifyHistory();try{const f=run.frames.find(f=>f.frameId===state.frameId);pushDrawingHistory(to,{frameId:f.frameId,strokes:M.clone(f.strokes)});M.touch(run);f.strokes=state.strokes;if(viewId!==f.sceneId)await selectScene(f.sceneId);await selectFrame(f.frameId);scheduleSave();}finally{historyBusy=false;notifyHistory();}}
- function updateClock(info){if(!run||mounting)return;if(canProgress()&&durationClock?.running())durationClock.enter(info.phase?.fromSceneId||info.sceneId);if(info.seconds>=transport?.domain.duration)durationClock?.pause();syncRunState();run.showSeconds=info.seconds;run.progressSceneId=info.sceneId;clock.setAttribute('aria-label',T('経過時間'));clock.textContent=window.STAGE_TIME_DOMAIN.durationText(elapsed())+(!follow&&viewId!==info.sceneId?' · '+T('進行中')+' '+(numbers().get(info.sceneId)||''):'');const cueText=document.getElementById('field-run-cues');if(cueText)cueText.textContent=T('現在のキュー')+' '+(info.cue?.displayName||'—')+' · '+T('次のキュー')+' '+(info.nextCue?.displayName||'—');const b=document.getElementById('field-run-go');// Preserve the button's text node between pointerdown and pointerup in WebKit.
+ function runCueText(cue) {
+  if (!cue) return '—';
+  if (!cue.rangeText) return cue.displayName;
+  const D = window.STAGE_TIME_DOMAIN;
+  return [cue.displayName, D.timecodeText(D.effectiveTimecode(transport.domain, cue.seconds)), cue.rangeText].join(' · ');
+ }
+ function updateClock(info){if(!run||mounting)return;if(info.seconds>=transport?.domain.duration)durationClock?.pause();syncRunState();run.showSeconds=info.seconds;run.progressSceneId=info.sceneId;clock.setAttribute('aria-label',T('経過時間'));clock.textContent=window.STAGE_TIME_DOMAIN.durationText(elapsed())+(!follow&&viewId!==info.sceneId?' · '+T('進行中')+' '+(numbers().get(info.sceneId)||''):'');const cueText=document.getElementById('field-run-cues');if(cueText)cueText.textContent=T('現在のキュー')+' '+runCueText(info.cue)+' · '+T('次のキュー')+' '+runCueText(info.nextCue);const b=document.getElementById('field-run-go');// Preserve the button's text node between pointerdown and pointerup in WebKit.
  if(b){const label=info.playing?T('一時停止'):'GO';if(b.textContent!==label)b.textContent=label;}if(follow&&!composing&&!drawing){if(viewId!==info.sceneId){if(pendingScene!==info.sceneId){pendingScene=info.sceneId;void selectScene(info.sceneId).catch(report).finally(()=>{pendingScene='';});}}else if(!frameId)post('clock',{clock:info});}notifyTimeline();}
  async function finish(){if(!editable()||drawing||composing||switching){warning('入力を終えてから操作してください。');return;}durationClock?.pause();transport.pause();await flush();if(!await window.GAMMA_SURFACE_DIALOG.confirm('記録を確定しますか？本文と図は変更できなくなります。補足は別の追記として残せます。',(_dialog,ok)=>{ok.textContent=T('記録を確定');}))return;const previousStatus=run.status;M.close(run);try{await save();}catch(error){run.status=previousStatus;run.closedAt=null;M.touch(run);syncRunState();throw error;}checkpointNotify();document.getElementById('field-run-note').readOnly=true;post('lock');elapsedBase=run.elapsedSeconds;stop();source().quiet(false);mode='review';dialog.dataset.kind='review';await mount(false);}
  async function exportRecord(data){if(data.run===run&&editable()){try{await flush();}catch(e){report(e);}}if(data.run.status==='closed'&&data.run===run){const stored=await S.read(storageId);data={...data,run:stored.run};}const blob=await P.pack(data.run,data.raw,data.images,source().zip().makeZipBlob);const filename=data.run.source.projectTitle.replace(/[\\/:*?"<>|]/g,'_').slice(0,48)+'_'+data.run.startedAt.slice(0,10)+'_'+data.run.name.replace(/[\\/:*?"<>|]/g,'_').slice(0,48)+'.stagerun.zip';const ok=await source().download(blob,filename);warning(ok?(saveError?'未保存の記録を含めて書き出しを開始しました。端末保存は完了していません。':'書き出しを開始しました。端末内の記録は保持しています。'):'書き出しをキャンセルしました。端末内の記録は保持しています。');}
- async function importFile(){if(blockDraft())return;const input=node('input');input.type='file';input.accept='.stagerun.zip,application/zip';input.onchange=async()=>{try{const file=input.files[0];if(!file)return;if(editable()){transport.pause();await flush();run.status='paused';M.touch(run);await save();}const result=await importRecord(file);await showRecord(result.storageId);}catch(e){report(e);}};input.click();}
- async function linkCurrent(){if(!target?.sceneId)return;const scene=run.entries.find(e=>e.sceneId===viewId)||run.frames.find(f=>f.sceneId===viewId);if(!scene)return;await S.link({runId:storageId,sourceProjectId:run.source.projectId,sourceSceneId:viewId,targetProjectId:target.projectId,targetSceneId:target.sceneId});warning('このシーンへ関連付けました。元のショーと記録は変更していません。');}
+ async function importFile(){if(blockDraft())return;const input=node('input');input.type='file';input.accept='.stagerun.zip,application/zip';input.onchange=async()=>{try{const file=input.files[0];if(!file)return;if(editable()){durationClock?.pause();transport.pause();await flush();run.status='paused';M.touch(run);await save();}const result=await importRecord(file);await showRecord(result.storageId);}catch(e){report(e);}};input.click();}
+ async function linkCurrent(){if(!target?.sceneId)return;const recorded=[run.entries,run.frames,run.addenda].some(records=>records?.some(item=>item.sceneId===viewId));if(!recorded)return;await S.link({runId:storageId,sourceProjectId:run.source.projectId,sourceSceneId:viewId,targetProjectId:target.projectId,targetSceneId:target.sceneId});warning('このシーンへ関連付けました。元のショーと記録は変更していません。');}
  function timelineContext(){
   if(!workspace||dialog?.hidden||!dialog?.open||!run||mode==='session')return null;
   if(timelineRaw!==raw){timelineDocument=M.clone(documentCopy());timelineRaw=raw;}

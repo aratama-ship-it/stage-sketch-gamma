@@ -15,21 +15,22 @@
 /* Non-privileged platform metadata. Never use this as permission to save or export. */
 (function (root) {
   'use strict';
-  function shell() {
-    const value = root.STAGE_SHELL;
+  function readShell(value) {
     if (!value || value.platform !== 'macos'
         || typeof value.version !== 'string' || !value.version
         || typeof value.build !== 'string' || !value.build) return null;
     return Object.freeze({platform: 'macos', version: value.version, build: value.build});
   }
-  // A srcdoc builder may copy only these three fields into its current document.
-  // No cross-origin reads, postMessage receiver, bridge object, or later generation update.
-  function metadataScript() {
-    const value = shell();
-    return value ? 'window.STAGE_SHELL = Object.freeze('
-      + JSON.stringify(value).replace(/</g, '\\u003c') + ');' : '';
+  // The rehearsal srcdoc carries its own non-privileged snapshot on this tag.
+  const frameMetadata = root.document?.currentScript?.dataset.fieldShell;
+  if (frameMetadata && root.document.documentElement.hasAttribute('data-study-renderer')) {
+    try {
+      const value = readShell(JSON.parse(frameMetadata));
+      if (value) root.STAGE_SHELL = value;
+    } catch (_) { /* Keep metadata already supplied by the native shell. */ }
   }
-  root.STAGE_RUNTIME = Object.freeze({shell, isMac: () => shell() !== null, metadataScript});
+  const shell = () => readShell(root.STAGE_SHELL);
+  root.STAGE_RUNTIME = Object.freeze({shell, isMac: () => shell() !== null});
 })(window);
 
 /* Non-privileged runtime error boundary. Presentation/metadata only: never saves,
@@ -102,6 +103,8 @@
     "formation/presets/editor.js",
     "formation/prototype/record-from-video.html",
     "gamma-appearance.js",
+    "gamma-assist-pair-contract.js",
+    "gamma-assist-pair.js",
     "gamma-editions.js",
     "gamma-feature-search.js",
     "gamma-formation-model.js",
@@ -165,6 +168,7 @@
     "stage-call-grid.js",
     "stage-cue-sheet.js",
     "stage-data-safety.js",
+    "stage-distribution-differences.js",
     "stage-drive-backup-browser.js",
     "stage-drive-backup-controller.js",
     "stage-drive-backup-scheduler.js",
@@ -257,6 +261,7 @@
     "stage-study-reply-save.js",
     "stage-study-reply-store.js",
     "stage-study-reply.js",
+    "stage-study-scene-keys.js",
     "stage-study-sticky.js",
     "stage-study-sync.js",
     "stage-study-tablet-model.js",

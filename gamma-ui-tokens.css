@@ -1,9 +1,9 @@
-@import url("gamma-select.css?v=20261115-v0420");
+@import url("gamma-select.css?v=20261116-v0421");
 /* Gamma shared tokens. See gamma-dev/DESIGN_TOKENS.md. */
 :root {
   --gamma-gap: 8px;
-  --gamma-dialog-border-width: 2px;
-  --gamma-dialog-border-color: #fff;
+  --gamma-dialog-border-width: 1px;
+  --gamma-dialog-border-color: var(--line-dark);
   --edge: var(--line-dark);
   --gamma-venue-control-height: 38px;
   --gamma-panel-head-padding: 10px 2px 8px;
@@ -49,8 +49,8 @@
   --radius-md: 0;
   --radius-full: 50%;
 
-  /* アイコンボタンの正方形2段 */
-  --icon-sm: 32px;
+  /* アイコンボタンの正方形2段（B1・本人決定「箱 34/44」: 小は操作高 --ctrl-md と同じ 34px） */
+  --icon-sm: 34px;
   --icon-lg: 44px;
 }
 :root[data-stage-skin] {
@@ -465,8 +465,6 @@ html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-can
   --fr-go-text: var(--milk);
   --storage-warning-caution: #735916;
   --storage-warning-danger: var(--danger);
-  /* Design quick win 1: the white dialog edge disappears on daylight paper (3.19:1 with line-dark). */
-  --gamma-dialog-border-color: var(--line-dark);
 }
 /* B57 A4-01/02: use daylight ink only on the affected paper controls. */
 html[data-stage-skin="paper-light"] #stage-native-download { color:var(--gamma-download-ink); }
@@ -640,11 +638,18 @@ html[data-stage-skin] .stage-panel.is-collapsed .stage-panel-help { display:inli
 /* E1-#8: keep the 28px pointer target, but draw a 20px question mark disc. */
 /* Panel help is absolutely anchored to the panel head in gamma.css.  Only the
    inline help controls need a containing block for their painted 20px disc. */
-/* Move only the ink; preserve the button baseline, hit box and circle. */
-html[data-stage-skin] .stage-pref-help-glyph { display:inline-block; transform:translateY(1px); }
 html[data-stage-skin] :is(.stage-hint-help,.stage-pref-help) { position:relative; }
-html[data-stage-skin] :is(.stage-panel-help,.stage-hint-help,.stage-pref-help) { border-color:transparent;background:transparent;line-height:28px; }
+html[data-stage-skin] :is(.stage-panel-help,.stage-hint-help,.stage-pref-help) {
+  border-color:transparent; background:transparent; line-height:28px; -webkit-text-fill-color:transparent;
+}
 html[data-stage-skin] :is(.stage-panel-help,.stage-hint-help,.stage-pref-help)::before { content:"";position:absolute;inset:4px;border:1px solid currentColor;border-radius:50%;pointer-events:none; }
+/* Center the drawn question mark on the ring without using font metrics. */
+html[data-stage-skin] :is(.stage-panel-help,.stage-hint-help,.stage-pref-help)::after {
+  --help-glyph-size:calc(12px * var(--gamma-icon-scale, 1));
+  content:""; position:absolute; inset:0; margin:auto; pointer-events:none;
+  width:var(--help-glyph-size); height:var(--help-glyph-size); background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3.5 3.5 C3.5 0.2 8.5 0.2 8.5 3.5 C8.5 5.4 6 5.1 6 7.25' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3Ccircle cx='6' cy='10.75' r='0.9'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 html[data-stage-skin] :is(.stage-panel-help,.stage-hint-help,.stage-pref-help):hover::before,
 html[data-stage-skin] :is(.stage-panel-help,.stage-hint-help,.stage-pref-help):focus-visible::before { border-color:var(--brass); }
 html[data-stage-skin] :is(.stage-panel-title,.stage-control-label,.stage-field-label,.stage-version-note,.stage-scene-num,.stage-scene-transition-point-kicker,.stage-tool-label,.stage-roster-head,.stage-scene-light-summary,.stage-scene-transition-point-summary,.stage-scene-audio-summary,#stage-front-light-cue-caption,.stage-scene-desc-label,.stage-canvas-caption,.stage-depth-label) {
@@ -761,7 +766,7 @@ html[data-stage-skin] .stage-drawing-guide:not([hidden]) { padding:var(--gamma-g
 @media print { #stage-live.stage-action-status { display:none !important; } }
 
 /* D-48: the same exit control in presentation, field and 3D modes. */
-html[data-stage-skin] :is(#stage-present-close, #stage-field-exit, #stage-fpv-close).gamma-mode-exit {
+html[data-stage-skin] :is(#stage-present-close, #stage-field-exit, #stage-fpv-close, #stage-audience-toggle).gamma-mode-exit {
   position: fixed;
   top: calc(env(safe-area-inset-top, 0px) + var(--gamma-gap));
   right: calc(env(safe-area-inset-right, 0px) + var(--gamma-gap));
@@ -786,6 +791,15 @@ html[data-stage-skin] .gamma-mode-exit:focus-visible { outline: 2px solid var(--
 html[data-stage-skin] .stage-present-swap {
   top: calc(env(safe-area-inset-top, 0px) + var(--gamma-gap));
   right: calc(env(safe-area-inset-right, 0px) + var(--ctrl-lg) * 5 + var(--gamma-gap) * 2);
+}
+html[data-stage-skin] .stage-present-actions {
+  top: calc(env(safe-area-inset-top, 0px) + var(--gamma-gap));
+  right: calc(env(safe-area-inset-right, 0px) + var(--gamma-gap));
+}
+html[data-stage-skin] .stage-present-actions > :is(#stage-present-close, #stage-audience-toggle).gamma-mode-exit {
+  position: static;
+  width: auto;
+  min-width: var(--ctrl-lg);
 }
 html[data-stage-skin] .stage-field-head { min-height: var(--ctrl-lg); padding-right: calc(var(--ctrl-lg) * 5); }
 @media (max-width: 600px) {
@@ -969,6 +983,50 @@ html[data-stage-skin]::-webkit-scrollbar, html[data-stage-skin] ::-webkit-scroll
 html[data-stage-skin]::-webkit-scrollbar-track, html[data-stage-skin] ::-webkit-scrollbar-track,
 html[data-stage-skin]::-webkit-scrollbar-corner, html[data-stage-skin] ::-webkit-scrollbar-corner { background:transparent; }
 html[data-stage-skin]::-webkit-scrollbar-thumb, html[data-stage-skin] ::-webkit-scrollbar-thumb { background:var(--gamma-scroll-thumb);border-radius:var(--radius-sm); }
+
+/* Reserve the vertical scrollbar width where desktop content can shift. */
+@media screen and (width > 680px) {
+  html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer)
+    body[data-gamma-workspace="normal"]:not(.stage-fullscreen)
+    .stage-sketch-grid > :is(#stage-col-left, #stage-col-right, #stage-col-right2),
+  html[data-stage-skin][data-gamma-light-mode="move"] :is(.leftcol, .light-panel-right),
+  html[data-stage-skin] :is(.simple-operations, .script-ed-toc, .script-ed-inspector),
+  html[data-stage-skin] #gamma-venue-workspace .stage-venue-editor-menu,
+  html[data-stage-skin]:not(.stage-pwa-tablet, .stage-phone-viewer)
+    body:not(.stage-fullscreen) :is(
+      :is(#stage-import-modal, #stage-kind, #stage-venue-pick-modal) > .stage-modal-body,
+      #stage-venue-apply-modal:not(:has(#stage-venue-apply-report:not([hidden]))) > .stage-modal-body,
+      #stage-export-modal, #stage-rename, #stage-shows, .stage-show-duration-dialog,
+      .stage-timecode-dialog .stage-modal-body, .stage-timeline-cue-detail-body,
+      .stage-scene-create-body, .stage-scene-grid-body,
+      #gamma-information-detail, .stage-feature-search-list, .script-ed-lines,
+      .stage-col .stage-scene-list,
+      #stage-cast-list, #stage-set-list, #stage-prop-list, #stage-machinery-list,
+      .stage-panel-layout-menu, .stage-panel-visibility-menu,
+      .stage-panel.gamma-selection-floating
+    ),
+  html[data-stage-skin]:not(.stage-pwa-tablet, .stage-phone-viewer)
+    body[data-gamma-workspace]:not(.stage-fullscreen) :is(
+      #stage-storage-pressure-dialog, .scene-alternatives-dialog, .stage-distribution-differences,
+      .stage-surface-targets, .gamma-reorder-warning > ul,
+      .assist-history-list, .assist-log, .assist-light-changes,
+      #stage-timeline-audio-source-library-list, #stage-timeline-audio-scene-list,
+      .stage-transition-feasibility, #stage-timeline-cue-timing-review > details > div,
+      .stage-vox-panel:not(.is-vertical) .stage-vox-list,
+      .stage-venue-apply-report-list, .stage-venue-import-table-wrap, .stage-welcome-list
+    ),
+  html[data-stage-skin][data-stage-desktop-host] :is(
+    #dialog .gamma-light-dialog:has(.pgrid) > .dialog-content,
+    #dialog .position-manager .pn-scroll,
+    #dialog :is(.alllist, .dslist, .dialog-content > div:has(> table.lxsheet)),
+    #panel-insp #conflicts:not([hidden]):has(> .conflict), #insp :is(.gpick-list, .grouplist),
+    #gamma-options-paper-item-picker,
+    #distribution-dialog > .distribution-body, #ros-cue-pages
+  ) {
+    scrollbar-gutter: stable;
+  }
+}
+
 html[data-stage-skin] .gamma-icon-button {
   box-sizing:border-box!important;display:inline-flex!important;align-items:center;justify-content:center;
   width:var(--gamma-icon-box)!important;min-width:var(--gamma-icon-box)!important;max-width:var(--gamma-icon-box)!important;
@@ -976,6 +1034,8 @@ html[data-stage-skin] .gamma-icon-button {
   flex:0 0 var(--gamma-icon-box)!important;padding:0!important;
   border:1px solid var(--line-dark);border-radius:var(--radius-sm);line-height:1;
 }
+/* The rule above outranks [hidden]{display:none!important}; keep hidden icon buttons hidden (Mac project mode hides #stage-version-copy). */
+html[data-stage-skin] .gamma-icon-button[hidden] { display:none!important; }
 html[data-stage-skin] .gamma-icon-button svg {
   width:calc(var(--gamma-icon-glyph) * var(--gamma-svg-factor,1))!important;
   height:calc(var(--gamma-icon-glyph) * var(--gamma-svg-factor,1))!important;
@@ -986,6 +1046,7 @@ html[data-stage-skin] .gamma-icon-button svg :is(path,line,polyline,polygon,circ
 }
 /* Display reset is needed only while a diagram is zoomed or panned. */
 html[data-stage-skin] :is(#stage-front-zoom,#stage-plan-zoom)[hidden] { display:none!important; }
+html[data-stage-skin] label[hidden]:has(> #stage-front-light-intent) { display:none!important; }
 html[data-stage-skin] :is(button,label):has(> .gamma-control-text) {
   display:inline-flex;align-items:center;
 }
@@ -1081,9 +1142,8 @@ html[data-gamma-embedded] #t-play > svg {
   line-height:1.5; letter-spacing:inherit; white-space:normal;
 }
 
-/* F-26: a shared white edge for floating windows, including native <dialog>
-   and the lighting iframe's inner dialog. Full-workspace surfaces stay flat. */
-html[data-stage-skin] :is(.stage-modal,dialog:not(.field-run-dialog),.dialog > .in):not(#gamma-venue-workspace .stage-venue-editor-modal,#gamma-cuesheet-workspace .stage-cue-sheet-modal) {
+/* Shared thin edge for floating windows. The preview guide uses its inner panel as the window. */
+html[data-stage-skin] :is(.stage-modal,dialog:not(.field-run-dialog),.dialog > .in):not(#gamma-venue-workspace .stage-venue-editor-modal,#gamma-cuesheet-workspace .stage-cue-sheet-modal,#gamma-preview-guide) {
   border:var(--gamma-dialog-border-width) solid var(--gamma-dialog-border-color);
 }
 
@@ -1157,13 +1217,17 @@ html[data-stage-skin] :is(button,input,select,textarea,[role="button"],[role="co
 .stage-project-primary-actions .stage-minor-action {
   min-width: 0;
   margin: 0;
-  min-height: var(--ctrl-lg, 44px);
-  height: var(--ctrl-lg, 44px);
+  min-height: var(--ctrl-md, 34px);
+  height: auto;
   padding: 5px 6px;
   font-size: var(--fs-3, 11px);
   line-height: 1.5;
   text-align: center;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .stage-project-primary-actions .stage-minor-action { min-height: var(--ctrl-lg, 44px); }
 }
 /* H-14/15: reuse the stage dialog tokens for every output tab. */
 #stage-export-modal .stage-export-pane:not([hidden]) {
@@ -1279,4 +1343,10 @@ html[data-gamma-embedded] .gamma-stack-body .lxrow { padding:var(--gamma-panel-r
 
 html[data-gamma-embedded] .gamma-stack-body .list .row { padding:0 5px; }
 /* U2 N-12: the timeline E badge uses four equal edges. */
-html[data-stage-skin] #stage-timeline-grip .stage-timeline-shortcut { border:1px solid var(--milk-dim); }
+html[data-stage-skin] #stage-timeline-grip .stage-timeline-shortcut {
+  display:inline-grid; place-items:center; text-align:center;
+  border:1px solid var(--milk-dim);
+}
+html[data-stage-skin] #stage-timeline-grip .stage-timeline-shortcut > span {
+  text-box:trim-both cap alphabetic;
+}

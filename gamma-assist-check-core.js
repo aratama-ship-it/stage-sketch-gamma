@@ -41,7 +41,7 @@ export function outsideLight(people,cue,rig,dims,E){
     return along>0&&radial<=along*Math.tan(angle*Math.PI/360)+1e-9;
   }));
 }
-export function analyzeCheck(project,activeId,scope,{TD,E,geometry,speedSettings,venue,venueLines}={}){
+export function analyzeCheck(project,activeId,scope,{TD,E,geometry,speedSettings,venue,venueLines,performerTransitionPaths}={}){
   if(!TD||!E||!['scene','show'].includes(scope))throw Error('analysis unavailable');
   const scenes=list(project?.scenes).filter(s=>s.kind==='scene'),active=scenes.find(s=>s.id===activeId);
   if(!active||scenes.length>600||scenes.some(s=>list(s.pieces).length>1000))throw Error('analysis unavailable');
@@ -104,7 +104,7 @@ export function analyzeCheck(project,activeId,scope,{TD,E,geometry,speedSettings
     const target={tab:'stage',transitionToSceneId:to.id,sceneId:from.id,label:(scenes.indexOf(from)+1)+' · '+clip(from.title,80)+' → '+(scenes.indexOf(to)+1)+' · '+clip(to.title,80)};
     try{
       const counts=transitionCounts(from,to);if(counts.some(n=>n))add(affected,'transition','changes',[clip(from.title),clip(to.title)],counts,target);
-      for(const r of TD.transitionFeasibility(project,tr,geometry,speedSettings).filter(r=>r.status!=='ok')){
+      for(const r of TD.transitionFeasibility(project,tr,geometry,speedSettings,performerTransitionPaths).filter(r=>r.status!=='ok')){
         const p=list(to.pieces).find(p=>p.id===r.pieceId)||list(from.pieces).find(p=>p.id===r.pieceId);
         const identity=p?JSON.stringify([p.type,p.castId||p.originId||p.setId||p.id]):r.pieceId;
         add(affected,'transition',r.status==='warning'?'speed':'route',[clip(r.name)],[r.distance,r.seconds,r.speed,r.limit],target,identity);

@@ -16,7 +16,14 @@
     revision: data.revision, publication, context: data.sceneKeys?.[scene.id], updatedAt: '' });
   function prepare(entry, scene, data, publication) {
     if (!entry) return blank(scene, data, publication);
-    const value = clone(entry);
+    const value = clone(entry), context = data.sceneKeys?.[scene.id];
+    // Same wire format in Worker, local storage and the account notebook.
+    const isDrawingKey = key => typeof key === 'string' && key.startsWith('d2f7a48ce19b0365');
+    if (context && (isDrawingKey(context) || isDrawingKey(value.context))
+        && (context === value.context || isDrawingKey(context) !== isDrawingKey(value.context))) {
+      // A legacy hash cannot prove a drawing changed. Keep the current memo on first contact.
+      return { ...value, revision: data.revision, publication, context };
+    }
     if (value.revision === data.revision && (!value.publication || value.publication === publication)) {
       value.publication = publication; value.context = data.sceneKeys?.[scene.id]; return value;
     }
@@ -86,7 +93,7 @@
     }
     function relabel() { host.querySelectorAll('[data-history-text]').forEach(el => { el.textContent = t(el.dataset.historyText); }); }
     function frame(where) {
-      const el = document.createElement('iframe'); el.setAttribute('sandbox', 'allow-scripts'); el.referrerPolicy = 'no-referrer'; el.title = t(where === 'source' ? 'from' : 'to'); el.src = '/study-frame.html?v=20261115-v0420-' + (state().lang === 'en' ? 'en' : 'ja');
+      const el = document.createElement('iframe'); el.setAttribute('sandbox', 'allow-scripts'); el.referrerPolicy = 'no-referrer'; el.setAttribute('aria-label', t(where === 'source' ? 'from' : 'to')); el.src = '/study-frame.html?v=20261128-int43-' + (state().lang === 'en' ? 'en' : 'ja');
       $('study-history-' + where + '-frame').replaceChildren(el); return el;
     }
     function loadSource() {

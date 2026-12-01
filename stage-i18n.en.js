@@ -6,13 +6,14 @@ window.SHOSAI_TERMS["en"] = {
     "© 2026 PYGMIX. All rights reserved.",
     "Shows in the browser edition are stored only in the browser on your device and may be deleted by browser settings or prolonged inactivity. Export backup copies; the Mac app saves shows as files.",
     "We collect only anonymous counts of tab and feature use, which you can turn off in Settings. We do not collect show content, text you enter, screenshots or personally identifiable information.",
+    "Accounts (sign-in version): we store your account name, a hashed password check value, your registered email address and language, and records of procedures such as invitations and resets. To prevent repeated attempts, values derived from the IP address, account name and email address with a secret key, and attempt counts, are kept with an expiry of up to one hour and removed at the next processing after they expire. The IP address itself is not stored. Card details are handled by the payment service (Stripe) and are not stored by Stage Sketch. See the Privacy Policy (https://stagesketch.app/privacy/).",
     "You are responsible for decisions about running a performance and its safety."
   ],
   "webParagraphs": [
     "Consultation (trial): text you enter and the recent conversation (up to six exchanges) are sent to an external AI (Anthropic's API) only to produce a reply. Anthropic does not train models on it and normally deletes it within 30 days (up to 2 years if a policy violation is suspected). Storage by Stage Sketch is governed by the answer reuse and device history clauses below.",
     "Consultation is a trial feature for thinking through ideas. Consultation in the Mac app becomes available after you activate a licence in the first paid release. Sign in on the licence screen inside the Mac app, rather than in Safari. Consultation requires an internet connection; you can keep editing offline. The browser edition and Mac app share the consultation allowance for the same account and seat. On Mac too, proposed changes apply only after you review them and press the relevant button. It may open and point to places in the app, but it never changes your show or saves files on its own; AI-proposed operations (new alternatives, adding, moving, swapping, taking backstage or changing the facing of pieces in the current scene, group placement, and lighting previews or drafts) enter the show only when you review them and press the relevant button. It may change or end without notice and has usage limits. Replies are not guaranteed to be accurate, complete or appropriate; check them yourself. Do not type other people’s personal or confidential information. Pressing “Check this scene”, “Draft in an alternative” or “Draft lighting” sends registered performer names, which may be real names; rename performers to role names or labels first if you do not want to send them.",
     "Pressing AI check analyses the selected scene or whole show on your device. Findings are grouped by scene and type, and their scene numbers, types, counts, representative measurements or appearance timings, and up to two example performer, object or cue names per group are sent to Anthropic. The complete show, script, piece list, photos and audio are not sent. When nothing requires review, no AI request is made and no allowance is used. A whole-show check uses one request and one consultation allowance. Stage Sketch does not save these results or explanations. A follow-up sent through Ask AI uses a separate allowance. Findings are candidates for review, not certification of physical safety or transition feasibility, and do not change your show automatically.",
-    "Pressing Draft this part in Document drafts sends the scene and part shown on screen to Anthropic to produce a reply. Run-note organisation sends the selected run’s saved notes and addenda, run name and source scene title. Performer briefings send the registered performer’s name, presence in the current and adjacent scenes, position words and held-prop names. Technical handovers send the selected scene’s LX cue names, notes, order, configured timing and light values, and the displayed part of the show’s shared equipment registration. Translation sends the selected cue names and notes, scene notes or excerpts of the latest draft for that scene. Exclude personal or confidential information. The whole show, recorded drawings, images and audio are not sent. Drafts are not saved to your show, and your show, run notes and performer-link notes are not changed. If consultation history is turned on, the request and draft are kept in this device’s consultation history, following your history settings. You may retain a copy using Copy or Export. Check all wording and translations before use.",
+    "Pressing Draft this part in Document drafts sends the scene and part shown on screen to Anthropic to produce a reply. Run-note organisation sends the selected run’s saved notes and addenda, run name and source scene title. Performer briefings send the registered performer’s name, presence in the current and adjacent scenes, position words and held-prop names. Technical handovers send the selected scene’s LX cue names, notes, order, configured timing and light values, and the displayed part of the show’s shared equipment registration. Translation sends the selected cue names and notes, scene notes or excerpts of the latest draft for that scene. When you press a consultation button such as Check this scene, Draft in an alternative, Draft lighting or Draft this part in Document drafts, we send the information needed for that request to Anthropic, including registered performer names where relevant. To avoid sending real names, register role names or symbols. Keep personal or confidential information out of the free-text box and notes, including run notes and cue notes. The whole show, recorded drawings, images and audio are not sent. Drafts are not saved to your show, and your show, run notes and performer-link notes are not changed. If consultation history is turned on, the request and draft are kept in this device’s consultation history, following your history settings. You may retain a copy using Copy or Export. Check all wording and translations before use.",
     "When you press “Check this scene” in Consultation, the types, names (including performer names) and positions of pieces in this scene and its adjacent scenes are sent to the Anthropic API, along with your text, solely to generate a reply. Stage Sketch does not store this information.",
     "When you click “Draft in an alternative”, your text, the current scene’s piece types, names (including performer names) and positions, and registered performer/set names and types are sent to the Anthropic API only to generate the response. AI proposals create a new alternative only after you review and click. Stage Sketch does not store the conversation or proposed operations. An alternative you create is saved as part of the show.",
     "When you press “Draft lighting”, the current scene’s fixture names, types, positions, current brightness and colours, and performer names and positions are sent with your text to the Anthropic API solely to generate a reply. AI proposals become a preview or unapplied draft in Lighting Design; they enter your show only when you press Apply.",
@@ -80,6 +81,19 @@ window.SHOSAI_DOWNLOAD_COPY["en"] = {
 window.SHOSAI_I18N_PACKS = window.SHOSAI_I18N_PACKS || {};
 window.SHOSAI_I18N_PACKS["en"] = window.SHOSAI_I18N_PACKS["en"] || { text: {} };
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "この音源は別の作品で使われています。新しく取り込んでください": "This audio is used by another show. Import it as a new track.",
+  "保存を取り消しました。": "Save cancelled.",
+  "保存の確認が時間内に届きませんでした。γの保存欄を確認してください。": "Save confirmation timed out. Check the save status in Stage Sketch γ.",
+  "このMac版では進行表から保存を確認できません。Mac版を更新してください。": "This Mac version cannot confirm saves from the run of show. Update the Mac app.",
+  "ショーが切り替わったため、保存の確認を終了しました。": "Stopped waiting for save confirmation because the show changed.",
+  "名前を付けてショーファイルを保存してください。": "Name and save the show file.",
+  "保存中です。完了を待ってからもう一度お試しください。": "A save is in progress. Wait for it to finish and try again.",
+  "ショーが切り替わったため、配布を中止しました。": "Distribution stopped because the show changed.",
+  "固定したHTMLのダウンロードを開始しました。": "Download started for this HTML release.",
+  "配布前のプレビュー": "Draft release preview",
+  "保存した版のプレビュー": "Saved release preview",
+  "ショーを保存しました。": "Show saved.",
+  "保存中…": "Saving…",
   "最後の控えから ○日たちました。この端末だけに入っている作品は、故障や設定で消えることがあります。": "It has been ○ days since your last backup. Work stored only on this device can be lost because of a failure or changes to settings.",
   "控えを作る": "Create a backup",
   "リンクの期限": "Link expiry",
@@ -103,7 +117,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 window.SHOSAI_I18N_PACKS = window.SHOSAI_I18N_PACKS || {};
 window.SHOSAI_I18N_PACKS["en"] = window.SHOSAI_I18N_PACKS["en"] || {text:{}};
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "assist.title": "Consultation (provisional)",
+  "assist.title": "AI consultation",
   "assist.badge": "Trial",
   "assist.name": "Sode",
   "assist.you": "You",
@@ -117,7 +131,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "assist.trialPaid": "Paid plans include more consultation requests per day.",
   "assist.remaining": "{n} left today",
   "assist.trialNotice": "This is a trial feature and may end without notice.",
-  "assist.notice": "Your text is sent to external AI (Anthropic) only to produce a reply and is not saved by Stage Sketch. Do not enter personal or confidential information. Replies may be inaccurate.",
+  "assist.notice": "We send your text to Anthropic to generate a reply. Some consultation buttons also send registered performer names. To avoid sending real names, register role names or symbols. Keep personal or confidential information out of the free-text box and notes. Stage Sketch servers do not store your conversation. History stays on this device only if you turn it on. Replies may be inaccurate.",
   "assist.thinking": "Thinking: {n}s",
   "assist.daily": "Today’s allowance is used up. Please come back tomorrow.",
   "assist.monthly": "This month’s consultation allowance is full.",
@@ -151,9 +165,6 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 
 // K4: scene data is sent only by the explicit check action.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "assist.check": "Check this scene",
-  "assist.checkPrompt": "Check this scene",
-  "assist.checkNotice": "Sends piece types, names (including performer names) and positions from this scene and its adjacent scenes.",
   "assist.refScene": "Checked scene: {label}",
   "assist.sceneUnavailable": "Could not read the scene. Open a scene and try again."
 });
@@ -162,6 +173,9 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "assist.lightCommon": "Simple lighting needs the common rig. Request detail lighting, or make a common-rig copy yourself first.",
   "assist.lightTheatre": "Simple lighting is unavailable in this theatre. Specify detail fixtures instead.",
+  "かんたん操作の試し表示を表示中（まだ保存していません）": "Showing the Simple lighting preview (not saved yet)",
+  "詳細の変更と、かんたんの下書きが、どちらも未保存です。この窓を閉じて、右上の「LX キューを保存」を押すと、詳細を開けます。": "Your changes in Details and your Simple draft are both unsaved. Close this window and click “Save LX cues” in the upper right to open Details.",
+  "この機材配置はかんたん操作に対応していません。未保存の照明編集があります。この窓を閉じて、右上の「LX キューを保存」を押してください。照明の調整は詳細で続けられます。": "This equipment layout does not support Simple lighting. You have unsaved lighting edits. Close this window and click “Save LX cues” in the upper right. You can continue adjusting the lighting in Details.",
   "assist.lightStale": "The source changed after your request. Check the current scene and ask again.",
   "assist.lightReadOnly": "Lighting drafts are unavailable in read-only mode.",
   "assist.lightPlaying": "Stop playback and fades before requesting lighting.",
@@ -274,14 +288,20 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 });
 
 // AB read-only consultation starters; no terms or storage changes.
-Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.quick.title":"Frequent questions","assist.quick.terms":"Look up terms","assist.quick.help":"Troubleshooting","assist.quick.cue":"Draft cue wording","assist.quick.names":"Suggest names","assist.quick.transition":"Review transition","assist.quick.script":"Plan from script","assist.quick.direction":"Compare transition","assist.quick.next":"Now → next","assist.quick.prev":"Previous → now","assist.quick.notice":"Each press uses one request. Transitions send pieces from the selected two scenes; script planning sends up to 400 characters of current-scene dialogue/directions (or notes/input) to Anthropic. Suggestions only; your show stays as it is.","assist.quick.voice":"Voice input: You can use your device’s dictation, such as Mac Dictation.","assist.quick.copy":"Copy","assist.quick.copied":"Copied","assist.quick.copyFailed":"Could not copy. Select and copy the reply text.","assist.quick.noScript":"No script or notes in this scene. Paste dialogue or directions in the input (up to 400 characters).","assist.quick.noAdjacent":"Cannot read the adjacent scene. Check the scene selection.","assist.quick.excerpt":"Script sent: {title} ({n} characters)","assist.quick.excerptShort":"Script sent: {title} (first {n} of {total} characters; the rest was not read)","assist.quick.prompt.terms":"Explain stage left, cyclorama and gobo","assist.quick.prompt.help":"What should I do if I cannot save?","assist.quick.prompt.cue":"Suggest short wording for a lighting cue memo","assist.quick.prompt.names":"Suggest scene, cue or alternative names","assist.quick.prompt.transition":"Explain moving people and objects, entrances, exits and ordering for the selected transition","assist.quick.prompt.script":"Suggest entrances, exits and transition order from this scene’s dialogue and directions"});
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.quick.help":"Troubleshooting","assist.quick.notice":"Each press uses one request. Transitions send pieces from the selected two scenes; script planning sends up to 400 characters of current-scene dialogue/directions (or notes/input) to Anthropic. Suggestions only; your show stays as it is.","assist.quick.prompt.help":"What should I do if I cannot save?"});
 
 // INFRA local archive controls; policy text remains a publication approval item.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.history.settings": "Consultation settings", "assist.history.enabled": "Keep history on this device", "assist.history.notice": "Off by default. Only questions and replies started after enabling are kept here: up to 20 exchanges, 7 days and 64 KiB. They are not saved in shows or on the server, or automatically sent with new questions. Turning this off keeps existing entries readable until deleted. History is stored in this browser in the browser edition, or inside the Mac app. Mac history is separate from Safari history and is not included in show files.", "assist.history.archive": "Saved history ({n} exchanges)", "assist.history.clear": "Delete all history", "assist.history.confirmClear": "Delete (cannot be undone)", "assist.history.cancel": "Cancel", "assist.history.cleared": "History on this device was deleted.", "assist.history.storageFailed": "History could not be saved or read. Your show and this reply are unchanged. Delete history to reset this setting.", "assist.history.notSaved": "This exchange was not saved to history.", "assist.history.policy": "Your input is sent to Anthropic to produce replies. You can choose to keep later questions and replies on this device. Conversation history is not stored on the server."});
 // CHECK: local batch results and explicit finding-only transmission.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "assist.batch.entry": "Open AI check in Consultation",
+  "assist.batch.entryPaperBlocked": "Review the edit in the run of show, then try again.",
+  "assist.batch.entryLightBlocked": "The lighting draft is still open. Review it before leaving this workspace.",
+  "assist.batch.entryFailed": "Could not open Consultation. Try again.",
+  "表示中の案：{name}": "Viewing plan: {name}",
+  "右のパネルの幅（ダブルクリックで既定に戻す）": "Right panel width (double-click to reset)",
   "assist.batch.title": "AI check",
-  "assist.batch.scope": "Check scope",
+  "assist.batch.scope": "Scope",
   "assist.batch.scene": "This scene",
   "assist.batch.show": "Whole show",
   "assist.batch.notice": "Only findings (scene numbers/titles, subject names, counts and timing) go to Anthropic. One request uses one allowance. With no findings, no AI call or charge. Results are not saved.",
@@ -379,7 +399,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "assist.docs.ko": "Korean",
   "assist.docs.zh-Hans": "Chinese (Simplified)",
   "assist.docs.zh-Hant": "Chinese (Traditional)",
-  "assist.docs.notice": "Only the scene and part shown below are sent to Anthropic. Exclude personal or confidential information. Your show stays unchanged. Each generation uses one consultation.",
+  "assist.docs.notice": "We send Anthropic only the scene and part shown below, including the registered performer name when drafting a performer briefing. To avoid sending real names, register role names or symbols. Keep real names out of run notes and cue memos. Your show stays unchanged. Each draft uses one consultation.",
   "assist.docs.scope": "Scope: {title}, part {page}/{pages} ({total} items overall). Other parts and scenes are not read. Long labels end in … .",
   "assist.docs.page": "Part {page}/{pages}",
   "assist.docs.previous": "Previous part",
@@ -517,7 +537,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "パネルを上へ": "Move panel up",
   "パネルを下へ": "Move panel down"
 });
-Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.light2.button": "Adjust lighting", "assist.light2.notice": "Sends current-scene layer and fixture names and values, plus cues in the selected scope. Review, create a draft, then press Apply.", "assist.light2.review": "Proposed changes (no draft yet)", "assist.light2.stage": "Create draft", "assist.light2.cueChange": "Q{no}: name {from} → {to} / fade in {fromFadeIn}→{fadeIn}s · out {fromFadeOut}→{fadeOut}s", "assist.light2.function.spot": "Spot", "assist.light2.function.wash": "Light the floor", "assist.light2.function.background": "Background", "assist.light2.function.rim": "Rim / fill", "assist.light2.function.custom": "Adjusted in detail", "assist.light2.detailOnly": "Check detailed layers and groups in the detail screen. This proposal has not replaced their setup.", "assist.light2.fixedColor": "This fixed fixture colour affects all scenes. Change it in the detail screen.", "assist.light2.audienceRequired": "This venue has no audience area, so the searchlight form “Wander on stage and audience” cannot be used.", "assist.light2.warning": "Check the beam coverage and backdrop in the detail screen.", "assist.light2.scope": "Cues to send", "assist.light2.scopeScene": "Current scene", "assist.light2.scopeShow": "All show cues"});
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"assist.light2.button": "Adjust lighting", "assist.light2.notice": "Sends current-scene layer and fixture names and values, plus cues in the selected scope. Review, create a draft, then press Apply.", "assist.light2.review": "Proposed changes (no draft yet)", "assist.light2.stage": "Create draft", "assist.light2.cueChange": "Q{no}: name {from} → {to} / fade in {fromFadeIn}→{fadeIn}s · out {fromFadeOut}→{fadeOut}s", "assist.light2.function.spot": "Spot", "assist.light2.function.wash": "Light the floor", "assist.light2.function.background": "Background", "assist.light2.function.rim": "Rim / fill", "assist.light2.function.canopy": "Canopy wash", "assist.light2.function.custom": "Adjusted in detail", "assist.light2.detailOnly": "Check detailed layers and groups in the detail screen. This proposal has not replaced their setup.", "assist.light2.fixedColor": "This fixed fixture colour affects all scenes. Change it in the detail screen.", "assist.light2.audienceRequired": "This venue has no audience area, so the searchlight form “Wander on stage and audience” cannot be used.", "assist.light2.warning": "Check the beam coverage and backdrop in the detail screen.", "assist.light2.scope": "Cues to send", "assist.light2.scopeScene": "Current scene", "assist.light2.scopeShow": "All show cues"});
 
 /* J3 shared panel controls. */
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"パネルの並びを変更しました。": "Panel order changed.", "{name}の高さ": "Height of {name}"});
@@ -525,8 +545,13 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"パネルの並びを変更
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "標準セット": "Standard set",
   "かんたん照明は標準セットだけで使えます。": "Simple lighting is available only with the standard set.",
-  "かんたん照明は標準セットだけで使えます。保存済みの照明は詳細で編集できます。": "Simple lighting requires the standard set. Saved lighting can be edited in Detail.",
+  "かんたん照明には、対応する標準セットが必要です。「プリセット配置に整える」と、新しい版の機材配置が標準セットに置き換わり、全シーンの照明キューの明かりが要再設定になります（この変更は「元に戻す」の対象外なので、戻るときは残してある元の版を開いてください）。": "Simple lighting requires a compatible standard set. “Arrange using a rig preset” replaces the rig with the standard set in a new version, and the lighting in every scene’s cues must be set again (Undo is unavailable for this change, so reopen the retained original version to go back).",
   "フォロー": "Follow spot",
+  "固定": "Fixed",
+  "ムービング": "Moving head",
+  "スポット": "Spot",
+  "ウォッシュ": "Wash",
+  "レーザー": "Laser",
   "ストロボ": "Strobe",
   "UV": "UV (blacklight)",
   "レーザーの広がり（度）": "Laser spread (degrees)",
@@ -591,6 +616,8 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "灯体": "Fixtures",
   "範囲の外": "Outside the area",
   "灯数・左右の選択対象外": "Excluded by fixture count or side",
+  "左右の選択対象外": "Excluded by side",
+  "{total} 台中 {active} 台": "{active} of {total} on",
   "固定灯の向きではこの範囲を作れません": "The fixed fixture aim cannot create this area",
   "最後の1台は消せません。レイヤーをOFFにしてください": "Keep one fixture on; use the layer power to switch all off",
   "転がし手前": "Downstage floor units",
@@ -610,6 +637,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "転がしスポット奥": "Upstage floor spots",
   "吊りの16°スポットで型を描きます。新しい標準セットは8灯で、選んだ位置の灯体を動かします。": "Draw a form with overhead 16° spots. The new standard set has eight; lights at the selected position move.",
   "スポットとウォッシュを短く繰り返し点滅させます。毎秒の発光回数を変えられます。": "Flash spots and washes repeatedly. Adjust the number of flashes per second.",
+  "ショーが更新されています。元のショーを開き直して最新の内容を確かめてから、もう一度『プリセット配置に整える』を押してください。": "This show has been updated. Reopen the original show to check the latest changes, then click “Arrange using a rig preset” again.",
   "標準セットを更新できなかったため、元の版を維持しています。": "The standard set could not be updated. The original version is unchanged.",
   "標準セットの更新前の版を保持": "Preserve version before standard set update",
   "標準セットを新しい版へ更新しました。元の版は控えとして残っています。UVと旧転がしの下手・上手は消灯し、ストロボはスポットの点滅へ、前明かりはムービングへ変わりました。ストロボと同じ位置のスポットを使用中だったキューはスポットを優先しました。変更したレイヤーは詳細で確認してください。": "Updated the standard set in a new version. The original version is retained as a backup. UV and the old left/right floor units are off. Strobes now use flashing spots, and front lights are moving washes. Cues already using a spot at the strobe position keep that spot instead. Check changed layers in Detail."
@@ -647,7 +675,9 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 
 // ALT-PRESENT S1: local presentation, never meeting transport.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "発表用の表示": "Presentation view",
+  "発表用にする": "Switch to presentation",
+  "通常に戻す": "Return to normal",
+  "全画面で発表用に切り替える": "Toggle presentation in full screen",
   "Zoom・Meetなどの画面共有でお使いください。γから映像・音声・ポインタは送信されません。": "Use screen sharing in Zoom, Meet or a similar tool. Gamma does not transmit video, audio or pointer positions.",
   "案内を閉じる": "Close guide"
 });
@@ -696,7 +726,8 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "料金を見る": "View pricing",
   "体験を続ける": "Continue preview",
   "{date} から、ブラウザの体験版では保存できなくなります。いま保存している作品は、それまでに『書き出し』で控えを残してください。": "From {date}, saving will no longer be available in the browser preview. Before then, use Export to back up your saved work.",
-  "この知らせを閉じる": "Dismiss this notice"
+  "この知らせを閉じる": "Dismiss this notice",
+  "舞台スケッチはパソコンのブラウザ向けです。スマートフォンでは編集画面が正しく表示されません。": "Stage Sketch is designed for desktop browsers. The editor does not display correctly on smartphones."
 });
 
 /* P3C: monthly-license sign-in controls. */
@@ -705,6 +736,91 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "パスワードを隠す": "Hide password",
   "パスワードを忘れた方": "Forgot your password?"
 });
+// V0416 360-A: clock positions and compatibility notices.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "12 時の辺": "12 o’clock side",
+  "フォロー 1 時半": "Followspot at 1:30",
+  "レーザー 12 時の辺": "Laser, 12 o’clock side",
+  "天蓋 12 時の辺": "Canopy, 12 o’clock side",
+  "12 時の辺 1": "12 o’clock side 1",
+  "12 時の辺 2": "12 o’clock side 2",
+  "12 時の辺 3": "12 o’clock side 3",
+  "12 時の辺 4": "12 o’clock side 4",
+  "3 時の辺": "3 o’clock side",
+  "フォロー 4 時半": "Followspot at 4:30",
+  "レーザー 3 時の辺": "Laser, 3 o’clock side",
+  "天蓋 3 時の辺": "Canopy, 3 o’clock side",
+  "3 時の辺 1": "3 o’clock side 1",
+  "3 時の辺 2": "3 o’clock side 2",
+  "3 時の辺 3": "3 o’clock side 3",
+  "3 時の辺 4": "3 o’clock side 4",
+  "6 時の辺": "6 o’clock side",
+  "フォロー 7 時半": "Followspot at 7:30",
+  "レーザー 6 時の辺": "Laser, 6 o’clock side",
+  "天蓋 6 時の辺": "Canopy, 6 o’clock side",
+  "6 時の辺 1": "6 o’clock side 1",
+  "6 時の辺 2": "6 o’clock side 2",
+  "6 時の辺 3": "6 o’clock side 3",
+  "6 時の辺 4": "6 o’clock side 4",
+  "9 時の辺": "9 o’clock side",
+  "フォロー 10 時半": "Followspot at 10:30",
+  "レーザー 9 時の辺": "Laser, 9 o’clock side",
+  "天蓋 9 時の辺": "Canopy, 9 o’clock side",
+  "9 時の辺 1": "9 o’clock side 1",
+  "9 時の辺 2": "9 o’clock side 2",
+  "9 時の辺 3": "9 o’clock side 3",
+  "9 時の辺 4": "9 o’clock side 4",
+  "四隅（1 時半）": "Corner (1:30)",
+  "リングカーブ 四隅（1 時半）": "Ring curve, corner (1:30)",
+  "四隅（4 時半）": "Corner (4:30)",
+  "リングカーブ 四隅（4 時半）": "Ring curve, corner (4:30)",
+  "四隅（7 時半）": "Corner (7:30)",
+  "リングカーブ 四隅（7 時半）": "Ring curve, corner (7:30)",
+  "四隅（10 時半）": "Corner (10:30)",
+  "リングカーブ 四隅（10 時半）": "Ring curve, corner (10:30)",
+  "リングカーブ 1 時": "Ring curve, 1 o’clock",
+  "リングカーブ 2 時": "Ring curve, 2 o’clock",
+  "リングカーブ 4 時": "Ring curve, 4 o’clock",
+  "リングカーブ 5 時": "Ring curve, 5 o’clock",
+  "リングカーブ 7 時": "Ring curve, 7 o’clock",
+  "リングカーブ 8 時": "Ring curve, 8 o’clock",
+  "リングカーブ 10 時": "Ring curve, 10 o’clock",
+  "リングカーブ 11 時": "Ring curve, 11 o’clock",
+  "リングカーブ": "Ring curve",
+  "中心の空きに灯体があります（直径0.35Ø）。": "A fixture occupies the clear centre (diameter 0.35Ø).",
+  "360度の作図対応寸法は間口・奥行4〜24m、高さ3〜25mです": "360° drawing limits: width and depth 4–24 m, height 3–25 m",
+  "照明を変更先の標準セットに組み直します。灯体の番号と配置が変わります。": "Lighting will use the destination’s standard rig. Fixture numbers and positions will change.",
+  "消える灯体を使う明かりがあるため、劇場の変更を止めました。元の劇場とQを保持しています。": "Theatre change stopped: a cue or alternative uses fixtures that would be removed. The original theatre and cues are retained.",
+  "この劇場の種類は、まだかんたん照明に対応していません。": "Simple lighting is not yet available for this theatre type.",
+  "360度の照明形式を確認してください": "Check the 360° lighting format",
+  "バトンの向きを確認してください": "Check the batten axis",
+  "奥行き方向のバトンは360度の照明形式で保存してください": "Save depth-axis battens in the 360° lighting format",
+  "バトンの位置を確認してください": "Check the batten position",
+  "客席外縁のフォロー位置を確認してください": "Check the followspot position at the audience boundary"
+});
+
+// 360-B: cue direction and upward canopy wash.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "天蓋": "Canopy",
+  "天蓋染め": "Canopy wash",
+  "天蓋の対": "Canopy pair",
+  "12・6 時": "12 / 6 o’clock",
+  "3・9 時": "3 / 9 o’clock",
+  "主の向き": "Main direction",
+  "全周同じ": "Equal all round",
+  "主の向きを確認してください": "Check the main direction",
+  "詳細で変えた位置は主の向きを反映していません": "Main direction is not applied to positions edited in Detail",
+  "9 時側から見る": "View from 9 o’clock",
+  "3 時側から見る": "View from 3 o’clock",
+  "9 時側": "9 o’clock side",
+  "3 時側": "3 o’clock side",
+  "天蓋の固定灯で天井を染めます。4灯、または向かい合う2灯を選べます。": "Colour the ceiling with fixed canopy lights. Choose all four or an opposing pair.",
+  "12 時": "12 o’clock",
+  "3 時": "3 o’clock",
+  "6 時": "6 o’clock",
+  "9 時": "9 o’clock"
+});
+
 // ALT_REPLY_IMPORT_S5: device-only reply storage and viewing.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "受け取った返答": "Received replies",
@@ -783,10 +899,6 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 
 // PAIDPREP_INTEGRATION_FIX: rig and alternative attributes. Names stay unchanged.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "いまのシーンの装置を、この型にそっくり入れ替えます": "Replace all set pieces in the current scene with this preset",
-  "いまのシーンへ、この型の装置を足します": "Add this preset’s set pieces to the current scene",
-  "いまの並びで、この型を上書きします": "Overwrite this preset with the current arrangement",
-  "{name}をいまの並びで上書き": "Overwrite {name} with the current arrangement",
   "{name}を消す": "Delete {name}",
   "位置を調整": "Adjust position",
   "小さくまとめる": "Make more compact",
@@ -947,6 +1059,12 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "公開された内容を表示しています。": "Showing published content."
 });
 
+/* Browser storage reminder. */
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "Safariを使った7日間、このサイトを操作しないと保存が消える場合があります": "Safari may erase saved shows after 7 days of Safari use without activity on this site.",
+  "このサイトを操作しないまま Safari を使った日が7日分に達すると、Safari の中に保存したショーが消える場合があります。iPhoneのホーム画面に追加した Web アプリの保存には、この7日の制限はかかりません。控えを書き出してください。普段は Mac 版をお使いください。": "Safari may erase saved shows after 7 days of using Safari without interacting with this site. Web apps added to the Home Screen on iPhone are exempt from this 7-day limit. Export a backup. Use the Mac version for everyday work."
+});
+
 /* Payment retry grace notice. */
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "支払いが失敗しています。カードを更新してください。": "Payment failed. Please update your card.",
@@ -954,4 +1072,202 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "猶予の終了: {date}": "Grace period ends: {date}",
   "支払いが確認できなかったため、閲覧と書き出しだけになっています。カードを更新すると編集に戻れます。": "Payment could not be confirmed, so the show is view and export only. Update your card to return to editing.",
   "猶予は {date} に終わりました": "Grace period ended: {date}"
+});
+
+/* stream U (2026-11-19) */
+Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
+  "assist.globalDaily": "Today’s consultation capacity is full across the service. Please try again after midnight Japan time."
+});
+Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
+  "パスワードを忘れたときのために、アカウントのページで復旧用メールを設定してください。": "Set a recovery email on your account page in case you forget your password.",
+  "席の交代（ログアウト）：共用の端末で次の人に交代するときは、ログアウトしてください。": "Handing over a seat (sign out): Sign out before handing a shared device to the next person.",
+  "この端末に残る作品：次の人がログインしても、前の人の作品はこの端末に残ります。": "Work on this device: The previous person's work stays on this device when someone else signs in.",
+  "書き出したファイル：ログアウト後も、書き出したファイルは保存先に残ります。": "Exported files: After you sign out, exported files stay where you saved them."
+});
+
+// stream A (25-4)
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "assist.questionScene": "Question about {title}",
+  "assist.opsNoSelection": "No performers are selected.",
+  "assist.opsFacingUnavailable": "Some performers have no facing direction.",
+  "assist.draftTarget": "Draft: {scene} · {plan} (being edited)",
+  "assist.targetChanged": "The scene or plan changed. Check the displayed target before sending.",
+  "assist.lightScope.scopeSingle": "This fixture only",
+  "assist.lightScope.chooseSingle": "Select fixture and Q",
+  "assist.lightScope.singleNotice": "Send one selected fixture and its selected Q.",
+  "assist.lightScope.singleTarget": "This fixture only: {fixture} · {scene} · Q{no}",
+  "assist.lightScope.singleMissing": "Select one fixture and the target Q.",
+  "assist.lightScope.sendRange": "Scope to send: {range}",
+  "assist.lightScope.sceneRange": "All Qs in {scene}",
+  "assist.lightScope.showRange": "All show Qs · fixtures and layers: {scene}",
+  "assist.lightScope.scopeMissing": "Select a scope that includes the target Q.",
+  "assist.lightScope.response": "{text}",
+  "assist.pair.button": "Two options from one request (mock)",
+  "assist.pair.original": "Original",
+  "assist.pair.option1": "Option 1",
+  "assist.pair.option2": "Option 2",
+  "assist.pair.onStage": "On stage: {role}",
+  "assist.pair.apply": "Create both alternatives",
+  "assist.pair.cancel": "Cancel",
+  "assist.pair.clarify": "Which performer should move, in which direction and by how many metres mid-transition? Should the destination stay fixed?",
+  "assist.pair.unresolved": "Specify the performer, the mid-transition distance in metres, and whether the destination stays fixed.",
+  "assist.pair.blocked": "Open an editable copy of the feature test show.",
+  "assist.pair.request": "Enter your request.",
+  "assist.pair.scope": "This mock compares paths and facings with fixed destinations in B-1, B-2 and B-4 of the feature test show.",
+  "assist.pair.target": "The named performers are missing or do not match the stage selection.",
+  "assist.pair.protected": "A performer is locked or has a prop or support relationship.",
+  "assist.pair.constraint": "The destinations, wing or allowed changes could not be verified.",
+  "assist.pair.motion": "Check the previous scene and the transition playback settings.",
+  "assist.pair.response": "Both options are required before alternatives can be created.",
+  "assist.pair.duplicate": "Both options produce the same result.",
+  "assist.pair.noChange": "One option produces the original result.",
+  "assist.pair.capacity": "There is no room for two more alternatives.",
+  "assist.pair.stale": "The source, scene or edit access changed. Start again from the current source.",
+  "assist.pair.waiting": "Preparing two mock options…",
+  "assist.pair.ready": "Review both options and the comparison question.",
+  "assist.pair.saving": "Saving both alternatives…",
+  "assist.pair.saved": "Both alternatives are saved. Try each transition in Scene alternatives.",
+  "assist.pair.savedReopen": "Both alternatives are saved. Reopen the scene to view them.",
+  "assist.pair.saveFailed": "The alternatives could not be saved. Check the original before retrying.",
+  "assist.pair.R01.title1": "Stagger departures",
+  "assist.pair.R01.description1": "Performer 09 leaves first. Performer 10 waits for one quarter of the transition.",
+  "assist.pair.R01.title2": "Change the path",
+  "assist.pair.R01.description2": "Both start together. Performer 09 curves toward the house before arriving.",
+  "assist.pair.R01.question": "When do they look away from each other, and when do they overlap from the audience's view?",
+  "assist.pair.R02.title1": "Curve upstage",
+  "assist.pair.R02.description1": "Performer 09 curves upstage before reaching the same spot in the wing.",
+  "assist.pair.R02.title2": "Curve downstage",
+  "assist.pair.R02.description2": "Performer 09 curves downstage before reaching the same spot in the wing.",
+  "assist.pair.R02.question": "Where do performers 09 and 10 come closest to each other?",
+  "assist.pair.R03.title1": "Face each other",
+  "assist.pair.R03.description1": "Performers 01 and 03 face each other on arrival.",
+  "assist.pair.R03.title2": "Face the house",
+  "assist.pair.R03.description2": "Performers 01 and 03 face the centre of the house on arrival.",
+  "assist.pair.R03.question": "Which option makes their relationship easier to read from the audience?",
+  "assist.pair.R04.title1": "Shift toward stage right",
+  "assist.pair.R04.description1": "Performer 01 shifts the specified distance toward stage right mid-transition.",
+  "assist.pair.R04.title2": "Shift toward stage left",
+  "assist.pair.R04.description2": "Performer 01 shifts the specified distance toward stage left mid-transition.",
+  "assist.pair.R04.question": "With the same destination, which option makes the spacing clearer?",
+  "assist.pair.sendPreview": "Anthropic’s AI will receive the message below, the selected performers’ starting points, destinations and facings, the stage width and depth, and the transition duration. Performer names are replaced with labels.",
+  "assist.pair.sendConfirm": "Check the details below. Remove any personal or confidential information from the message before sending.",
+  "assist.pair.sendReal": "Request two options",
+  "assist.pair.waitingReal": "Preparing two options…",
+  "assist.pair.countedFailure": "We couldn’t get the two options. This used one request. Trying again uses another request.",
+  "assist.pair.uncertainFailure": "No response arrived. One request may have been used. Trying again starts a new request.",
+  "assist.pair.userDaily": "You’ve reached your daily limit. You can request two options again at midnight Japan time.",
+  "assist.pair.globalDaily": "The service has reached its daily limit. You can request two options again at midnight Japan time.",
+  "assist.pair.inProgress": "Wait for your current request to finish.",
+  "assist.pair.interval": "Try again 10 seconds after your previous request.",
+  "assist.pair.requestDuplicate": "We’ve already received this request. To try again, review the details and send a new request.",
+  "assist.pair.aiDescription": "AI description",
+  "assist.pair.realButton": "Two options from one request",
+  "assist.pair.realUnavailable": "AI requests for two options are unavailable for this account or display language.",
+  "assist.pair.realOff": "AI requests for two options are currently turned off.",
+  "assist.pair.realAccount": "This account cannot request two options from the AI.",
+  "assist.pair.realSelection": "Select 1–8 performers on the stage or in the list of exiting performers.",
+  "assist.pair.exits": "Select exiting performers",
+  "assist.pair.realCompare": "Choose what to compare: departure order, path, or facing.",
+  "assist.pair.realNames": "A performer name couldn’t be replaced. This can happen when a name is part of another word or touches a letter or number. Reword the message or check the performer names.",
+  "assist.pair.delay": "Departure order",
+  "assist.pair.bend": "Path",
+  "assist.pair.face": "Facing",
+  "assist.pair.message": "Message: {text}",
+  "assist.pair.performer": "{k} · Start ({su}, {sv}) · Destination ({eu}, {ev}) · Facing {facing}°",
+  "assist.pair.dimensions": "Stage · Width {width} m · Depth {depth} m",
+  "assist.pair.duration": "Transition · {seconds} s",
+  "assist.pair.realRemaining": "Today’s remaining requests: {n}",
+  // A42: provisional wording (本人承認待ち).
+  "assist.pair.nameReview": "Surnames or given names used alone, nicknames, and spelling variants (including different characters or accents) may remain. Check the message below for any names before sending.",
+  "assist.pair.realRosterEmpty": "The cast roster has no performer names. Check your message for names before sending.",
+  "assist.pair.realUnregisteredNames": "Your message contains a piece name that is missing from the cast roster. A one-character name can also match part of another word. Reword the message before sending.",
+  "assist.pair.realOutsideCast": "Your message names a performer you haven’t selected. Select that performer or remove their name from the message.",
+  "assist.pair.realRosterMissing": "The cast roster couldn’t be read, so performer names can’t be checked. Reopen the show.",
+  "assist.pair.realLabelCollision": "The performer labels for this request do not include {labels}. Change that text before sending.",
+  "assist.pair.previewBlocksSend": "You’re reviewing a request for two options. Close the preview to send a regular consultation message.",
+  "assist.pair.applyEnded": "The consultation is unavailable, so the two options can’t be saved.",
+  "assist.pair.exitLabel": "Exiting performer {n}",
+  // A47: provisional wording (本人承認待ち).
+  "assist.pair.unnamedPerformer": "Performer {n}",
+  "assist.pair.realNameAdjacent": "The term “{term}” joins a performer name to a number or other character. Reword that term before sending.",
+  "assist.pair.realInvalidText": "Use up to 400 characters and remove any unsupported control characters.",
+  "assist.pair.blocksOtherSend": "Close the two-option preview or wait for the request to finish before sending another consultation.",
+  "assist.pair.creditExhausted": "The consultation service is out of credits.",
+  "assist.pair.spendLimit": "The consultation service has reached its spending limit.",
+});
+
+// #12–13: AI consultation menu and in-panel help.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "assist.menu.more": "More actions",
+  "assist.menu.inspect": "Checks and actions",
+  "assist.menu.draft": "Drafts",
+  "assist.menu.research": "Look up",
+  "assist.guide.title": "What you can do with AI consultation",
+  "assist.guide.privacy": "We send your text and the information needed for your request to Anthropic to generate a reply. Keep personal or confidential information out of the free-text box and notes.",
+  "assist.guide.askLabel": "Ask for advice",
+  "assist.guide.batchLabel": "Run an AI check on a selected scope",
+  "assist.guide.normal": "Your message and part of the recent conversation go to Anthropic, along with the current scene title and head count if selected. The reply may include references or directions to a control. Your show stays unchanged. Uses one request.",
+  "assist.guide.pairReal": "Review before sending your request, symbol-labelled performers' starting and ending positions and facings, stage dimensions, and transition duration. You get two options and a comparison question. Review and choose “Create both alternatives” to save. Uses one two-option request.",
+  "assist.guide.batchCheck": "Sends a summary of findings from this scene or the whole show. Review items are ordered by priority, with links to their scenes. Your show stays unchanged. Uses one request. With no findings, nothing is sent and no allowance is used.",
+  "assist.sendNotice": "Your message and part of the recent conversation go to an external AI (Anthropic). If selected, the current scene title and performer count go too. Keep personal or confidential information out of your message.",
+  "assist.guide.checkLabel": "Ask to check a scene",
+  "assist.guide.check": "Enter “Check this scene.” and select Send to review what will be sent. Confirm to send your request, part of the recent conversation, and piece information from the adopted scene and its neighbours. Your show stays unchanged. Uses one request.",
+  "assist.checkReview.title": "What this scene check sends",
+  "assist.checkReview.scope": "The information goes to an external AI (Anthropic). It includes piece types, registered names (including performer names), positions and facings.",
+  "assist.checkReview.readOnly": "The check leaves your show unchanged.",
+  "assist.checkReview.send": "Confirm and send",
+  "assist.checkReview.back": "Back",
+  "assist.checkReview.clarify": "Did you mean to request a scene check? To do that, enter “Check this scene.”",
+  "assist.checkReview.prev": "Previous scene — {scene}",
+  "assist.checkReview.current": "Target — {scene} (adopted plan: {plan})",
+  "assist.checkReview.next": "Next scene — {scene}",
+  "assist.checkReview.pieces": "{n} pieces",
+  "assist.checkReview.counts": "Counts by type only",
+  "assist.checkReview.messages": "Your request and {n} recent messages",
+  "assist.notConnectedKeepInput": "AI consultation is currently unavailable. Your text is still on this screen.",
+  "assist.guide.ops": "Sends your instructions and this scene's pieces, registered names, positions and stage dimensions to prepare a confirmation card. Review it and choose “Execute” to make the changes. Uses one request.",
+  "assist.guide.light2": "Sends your instructions, the current layer and fixtures, and cue names and values in the selected scope. “This fixture only” sends one fixture and one Q. Review the proposed changes, create a draft, and choose “Apply”. Uses one request.",
+  "assist.guide.docs": "Sends only the selected part of one scene, including the registered performer name for a performer briefing. Drafts organized run notes, a performer briefing, a technical handover or a translated copy. Your show stays unchanged. Uses one request per draft.",
+  "assist.guide.draft": "Sends your text, this scene's pieces, registered names and related details. Review the confirmation card and choose “Create alternative” to save. Uses one request.",
+  "assist.guide.lighting": "Sends your text and details such as fixture and performer names and positions. Preview the unapplied draft and choose “Apply” after reviewing it. Uses one request.",
+  "assist.guide.pairSend": "Shows two mock options and a comparison question for the feature test show. Review and choose “Create both alternatives” to save. Nothing is sent externally and no allowance is used.",
+  "assist.guide.help": "Sends your text or a preset question and suggests what to do. Your show stays unchanged. Uses one request.",
+  "assist.guide.settings": "Turn on history to keep subsequent questions and replies on this device. Changing the setting sends nothing externally and uses no allowance. Your show stays unchanged.",
+});
+
+// Import preview.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "ファイル:「{file}」（{version}） ／ いま開いているのは「{current}」": "File: “{file}” ({version}) — currently open: “{current}”",
+  "シーン {oldScenes}→{scenes} ／ 演者 {oldCast}→{cast} ／ セット {oldSets}→{sets} ／ 照明 {oldLights}→{lights}": "Scenes {oldScenes}→{scenes} · Cast {oldCast}→{cast} · Sets {oldSets}→{sets} · Lights {oldLights}→{lights}",
+  "旧ベータ照明の変換": "Legacy beta lighting conversion",
+  "旧ベータの照明を、γ照明デザインへ変換します": "Convert legacy beta lighting to Gamma lighting design",
+  "旧登録 {registrations}件・点灯配置 {placements}件・消灯控え {stashed}件 → γ灯体 {fixtures}灯": "Legacy registrations {registrations}, lit placements {placements}, stashed {stashed} → {fixtures} Gamma fixtures",
+  "選んだファイルと現在のショーは変更しません。変換結果は新しいショーとして開き、復元用の旧データもそのコピー内に保持します。": "The selected file and current show stay unchanged. The result opens as a new show and keeps the legacy source data for recovery.",
+  "旧「光の動き（案）」があるシーン {count}件は自動変換せず、復元用の原本にだけ保持します。": "{count} scene(s) use the legacy motion draft. It is not converted and remains only in the recovery source.",
+  "ファイル側にだけあるシーン: {scenes}": "New in file: {scenes}",
+  "いまのショーにだけあるシーン: {scenes}": "Only in the current show: {scenes}",
+  "いまのショーにだけあるシーン（置き換えると消える）: {scenes}": "Only in the current show (lost if replaced): {scenes}",
+  "変換したコピーを開く": "Open converted copy",
+  "舞台外・舞台高を超える座標をそのまま保持しました。図の範囲を確認してください": "Coordinates beyond the stage or above its height were retained. Check the drawing bounds.",
+  "色と座標を保持し、旧強さを0〜100へ比例換算します。光だまり・明るさの描き方が違うため、旧パネルとの見た目の比較が必要です": "Colours and coordinates are retained, and legacy intensity is scaled to 0–100. Compare with the legacy panel because light pools and brightness render differently.",
+  "人物・大道具・音楽参照・照明意図・会場形状などは元ショーに保持します。この確認画面では照明と舞台寸法だけを表示します。音源の実ファイルは元の端末・別の控えが必要です": "Performers, scenery, music references, lighting notes and venue geometry stay in the source show. This review shows lighting and stage dimensions. Retrieve audio files from the original device or a separate backup.",
+  "光の広がりは新モードの範囲（4〜70度）で近似します。旧直径は控えに保存します": "Beam spread is approximated within the new 4–70° range. The original diameter remains in the backup.",
+  "旧「光の動き（案）」は元ショーに保持します。新モードの動きへは自動変換していません": "The legacy motion draft remains in the source show. Movement in the new mode requires manual setup.",
+  "場面転換の暗転は元ショーに保持します。常時消灯には変換していません": "Transition blackouts remain in the source show. A permanent blackout requires manual setup.",
+  "旧パネルの位置ロック（錠）は控えに保持します。この確認版での移動を禁止する設定には引き継いでいません": "Legacy position locks remain in the backup. Fixtures can be moved in this review copy.",
+});
+(window.SHOSAI_I18N_PACKS["en"].say ||= []).push(
+  [/^「([\s\S]*)」は保存された光源位置がないため、位置未設定で保持しました$/, "“$1” had no saved source position and remains unplaced."],
+  [/^「([\s\S]*)」は場面ごとに光源位置が異なるため (\d+) 配置に分けて保持しました$/, "“$1” used different source positions across scenes and was retained as $2 placements."],
+);
+
+// Show panel.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "ショー一覧…": "Shows…",
+  "ファイルから読み込む": "Import from file",
+});
+
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "特殊舞台機構": "Stage effects",
+  "床を這う霧や雨などの効果をシーンごとに調整する": "Adjust low fog, rain and other effects for each scene",
 });

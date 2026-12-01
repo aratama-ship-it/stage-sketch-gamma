@@ -147,7 +147,9 @@
     const name = w.document.createElement('span'); name.className = 'stage-pref-name';
     name.textContent = tx('利用回数の匿名集計を送る'); input.setAttribute('aria-label', name.textContent);
     const hint = w.document.createElement('p'); hint.className = 'stage-pref-hint';
-    hint.textContent = tx('タブや機能の利用回数だけを送ります。作品・入力した文字・画面の画像・個人情報は送りません。この端末に保存します。');
+    const japaneseNotice = w.document.documentElement?.lang === 'ja'
+      ? w.STAGE_PRIVACY_COPY_JA?.metrics : null;
+    hint.textContent = japaneseNotice ?? tx('タブや機能の利用回数だけを送ります。作品・入力した文字・画面の画像・個人情報は送りません。この端末に保存します。');
     input.addEventListener('change', () => {
       installed.setEnabled(input.checked);
       w.STAGE_WEB_ANALYTICS?.setEnabled(input.checked);

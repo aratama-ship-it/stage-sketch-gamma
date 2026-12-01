@@ -98,7 +98,11 @@
   function renderScript() {
     const isOpen = opened === 'script';
     if (!isOpen) { scriptWasOpen = false; return; }
-    const options = [...$('study-scenes').options], sig = rehearsalLines.map(l => l.id).join(',') + '|' + options.map(o => o.value + o.textContent).join('|');
+    const options = [...$('study-scenes').options];
+    const sig = JSON.stringify([
+      rehearsalLines.map(({ id, sceneId, speaker, text, color }) => [id, sceneId, speaker, text, color]),
+      options.map(({ value, textContent }) => [value, textContent])
+    ]);
     if (sig !== scriptSig) {
       scriptSig = sig; const children = [];
       for (const o of options) {

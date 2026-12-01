@@ -30,7 +30,7 @@ ${fig("30-tab-venue", "The Theatre settings tab: presets and steps on the left, 
 <li>Thrust, in-the-round, arena and dome presets include rear exit wings.</li>
 </ul>
 <p>If you apply a preset without changing its shape, no new custom venue is made; the preset is used as it is. If you change the shape, a new venue is saved when you apply it (${ref("venue-apply", "5-4")}).</p>
-${vid("venue-preset", "In A-3, choose a thrust stage and apply it to the show without adding lighting equipment.")}`
+${vid("venue-preset", "In A-3, choose a thrust stage and apply it to the show.")}`
       },
       {
         id: "venue-steps", title: "The nine steps (room outline, stage shape, ceiling and front border, audience, wings, walls and pillars, back screen, stage machinery, viewing positions)", status: "sourced",
@@ -46,10 +46,11 @@ ${table(["Step", "What you decide", "Main items"], [
   ["5. Wings", "Wing positions and masking", ui("With border") + " / " + ui("No border") + ", stage left and right. Legs also appear at the front and back of the wings (v0.2.14)"],
   ["6. Walls and pillars", "Walls, pillars, furniture, doors and load-in doors", "Draw wall lines on the plan and add pillars or other items"],
   ["7. Back screen", "Screen position, length and colour", ui("Add a back screen") + " draws a horizontal line on the plan. Select it to adjust length and colour; height follows the ceiling"],
-  ["8. Stage machinery", "Add a front scrim", ui("Place a front scrim (downstage edge, 30% sheer)") + ". The Stage tab also has " + ui("Place scrim") + " and " + ui("Place stage lift") + ". For revolves, decks and water, duplicate a sample show (" + ref("machinery-kinds", "Part 6") + ")"],
+  ["8. Stage machinery", "Add a front scrim", ui("Place a front scrim (downstage edge, 30% sheer)") + ". The Stage tab also has " + ui("＋ Add scrim") + " and " + ui("＋ Add stage lift") + ". Try D-1 (lift) and D-3 (scrim) (" + ref("machinery-kinds", "Part 6") + ")"],
   ["9. Viewing positions", "Where the front view is seen from", "Up to five. Name, " + ui("eye height") + ", " + ui("Reset to the default height") + ". They follow the house floor height (" + ref("viewpoints", "5-6") + ")"]
 ])}
 <p>With a point selected on the plan you can use ${ui("+ Add a point")}, ${ui("Delete the selected point")} and ${ui("Undo edits")}. The strip under the plan tells you what to do next.</p>
+<p>In “Resolve the overlap”, choose which area takes priority. Only the overlapping part is cut from the other area. Cancel undoes the last edit.</p>
 <p>When you select the stage, an additional stage, an audience area, a stage wing, a wall, a pillar, furniture, a door, a load-in door or a back screen, the line under the plan shows what is selected (for example “Selected: Pillar”), and ${ui("Delete")} next to it removes it. The ${kbd("Delete")} key and ${ui("Delete")} in the right-click menu do the same. ${kbd("⌘Z")} brings it back. ${ui("Delete")} is not shown while nothing is selected.</p>
 <p>${ui("Three lines derived from the theatre")} are the reach, blind-spot and sightline limits. On the Stage tab you can check them by switching seats above the front view.</p>`
       },
@@ -57,17 +58,19 @@ ${table(["Step", "What you decide", "Main items"], [
         id: "venue-apply", editions: ["studio", "company"], title: "Apply this theatre (lighting, broken scenes, going back)", status: "sourced",
         keywords: ["apply", "use", "to the show", "lighting equipment", "lighting", "common 24-light set", "rebuild", "preset", "broken", "misplaced", "go back", "confirm", "change venue"],
         html: `
-<p>${ui("Apply this theatre")} at the bottom right uses the theatre for the current show. It applies <strong>only the theatre</strong>; the current lighting (fixtures and LX cues) stays as it is.</p>
+<p>${ui("Apply this theatre")} at the bottom right uses the theatre for the current show. The current lighting carries over.</p>
 <ul>
-<li>Supported Simple rigs (common24, 22 fixtures with cyclorama, and the floor-extended 24-fixture rig) adapt placement to the new stage dimensions with the same fixture count and IDs. LX cues remain, but check aim, targets and coverage.</li>
+<li>Supported Simple lighting rigs are rearranged for the new theatre. Switching between a theatre-style layout and a venue in the round can change fixture numbers and positions. If a cue or other setting refers to a fixture that would be removed, the confirmation window explains why you cannot apply the change.</li>
 <li>Any other lighting is left untouched. If the theatre's shape or size changes, fixture positions may no longer fit, so check the lighting in each scene afterwards.</li>
 <li>Choose lighting rigs (the common 24-light set, small / mid-size / large proscenium and so on) from ${ui("Presets")} in ${ui("Equipment placement")} (${ref("light-presets", "Part 7, 7-7")}).</li>
 </ul>
 <p>The apply window may also warn about an outdated theatre version and offer ${ui("Prioritize stage")} / ${ui("Prioritize audience")}.</p>
-${note("Changing the venue can break some scenes", "Piece positions are stored as proportions of the stage's width and depth, so after a change some pieces may end up inside the wings or hanging off a hanamichi. The apply window lists these “broken scenes”; review them afterwards. Applying still goes ahead.", true)}
+${note("Changing the venue can break some scenes", "Piece positions are stored as proportions of the stage's width and depth, so after a change some pieces may end up inside the wings or hanging off a hanamichi. The apply window lists these “broken scenes”; review them afterwards. The warning about piece positions alone does not prevent applying the theatre.", true)}
 <p>${ui("Leave theatre settings?")} lets you go back to the previous theatre: ${ui("Discard changes and go back")} throws away your edits, ${ui("Continue editing")} stays.</p>
 <p>The initial theatre setup does not increase the show's version. Changing a confirmed theatre creates a new show version and keeps the original version.</p>
-<p><strong>Mac version:</strong> After confirming Apply, choose a different save location for the project. The app reads the saved contents back and checks them before switching; the original file remains. The initial theatre setup also saves to a different location but does not increase the version. If you cancel saving, or saving or verification fails, the original document and theatre draft are kept. Check the message, then continue editing or retry with another save location.</p>`
+<p><strong>Mac app:</strong> Initial theatre setup does not open the save dialog. If the show already has a file, the app saves to that file. For an untitled show, the app saves to the autosave copy. The app reads back and checks the saved contents before applying the theatre. To save the untitled show to a file, press ⌘S and choose where to save it.</p>
+<p>When changing a confirmed theatre, choose where to save the new version file. The app reads back and checks the saved contents before switching versions. The original file remains.</p>
+<p>If you cancel choosing a save location, or if saving or verification fails, the original show and theatre draft are kept. Follow the message to continue editing or try saving again.</p>`
       },
       {
         id: "venue-library", title: "The theatre library (save, export, import, sharing check)", status: "sourced",

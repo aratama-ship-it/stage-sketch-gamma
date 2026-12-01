@@ -38,6 +38,7 @@
   let project = null;          // 本体から写した最新のショー（読むだけ）
   let script = null;           // 編集中の台本（本体の project.script の写し）
   let voxCues = [];            // タイムラインのセリフキュー（id・表示名・シーン・秒）
+  let renderedTimelineState = "";
   let selectedId = null;
   let query = "";
   let isOpen = false;
@@ -47,19 +48,32 @@
 
   /* ---------- データ ---------- */
 
-  function readProject() {
+  function readProject(keepOnError = false) {
     try {
       const doc = JSON.parse(bridge.exportDocumentString());
       project = doc && doc.project ? doc.project : null;
-    } catch (_) { project = null; }
+    } catch (_) { if (!keepOnError) project = null; }
+  }
+
+  function readSavedScript() {
     const saved = typeof bridge.getProjectScript === "function" ? bridge.getProjectScript() : null;
-    script = saved && Array.isArray(saved.lines) ? saved : null;
+    return saved && Array.isArray(saved.lines) ? saved : null;
   }
 
   const scenes = () => (project && Array.isArray(project.scenes) ? project.scenes : []);
   const sceneRows = () => scenes().filter((row) => row && row.kind === "scene");
   const cast = () => (project && Array.isArray(project.cast) ? project.cast : []);
   const castById = (id) => cast().find((member) => member.id === id) || null;
+
+  function timelineState(savedScript) {
+    return JSON.stringify([
+      project?.id,
+      scenes().map((row) => row && [row.id, row.kind, row.depth, row.title, row.note]),
+      cast().map((member) => [member.id, member.name, member.color]),
+      savedScript,
+      voxCues,
+    ]);
+  }
 
   // シーンの番号（本体のシーン一覧と同じ「1-6」の形）
   function sceneNumbers() {
@@ -1049,31 +1063,38 @@ ${body}
   }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 
   // タイムラインが出すセリフキューの一覧（全セクション）。キューの番号・シーン・秒はここから読む
-  window.addEventListener("stage-timeline-vox-cues", (event) => {
+  function syncTimelineCues(event) {
     const detail = event && event.detail || {};
     voxCues = [];
     (Array.isArray(detail.sections) ? detail.sections : []).forEach((section) => {
       (Array.isArray(section.cues) ? section.cues : []).forEach((cue) => voxCues.push({
-        id: cue.id, displayName: cue.displayName, sceneId: cue.sceneId, seconds: cue.seconds, sectionTitle: section.sectionTitle,
+        id: cue.id, displayName: cue.displayName, sceneId: cue.sceneId, seconds: cue.seconds,
       }));
     });
-    if (!isOpen) return;
-    if (inlineEdit) return;      // その場で直している最中は描き直さない（確定したときに描き直す）
-    if (selfCommit || commitTimer) {
+    if (!isOpen || inlineEdit) return;
+    const editing = Boolean(selfCommit || commitTimer);
+    readProject(editing);
+    const saved = readSavedScript();
+    const next = timelineState(saved);
+    // タイムラインは再描画のたびに再通知する。同じ内容なら台本の行と相談の操作・フォーカスを保つ。
+    if (next === renderedTimelineState) return;
+    if (editing) {
       // 自分の書き込みの結果: 入力中の欄は作り直さず、一覧と数だけ更新する
-      try { project = JSON.parse(bridge.exportDocumentString()).project; } catch (_) { /* そのまま */ }
       renderSummary(); renderToc(); renderLines();
       return;
     }
-    // 取り消し・やり直し・別のショーを開いた等: 本体から読み直して全部描き直す
-    readProject();
+    script = saved;
+    renderedTimelineState = next;
     render();
-  });
+  }
+  window.addEventListener("stage-timeline-vox-cues", syncTimelineCues);
 
   window.SHOSAI_SCRIPT_EDITOR = Object.freeze({
     open() {
       isOpen = true;
       readProject();
+      script = readSavedScript();
+      renderedTimelineState = timelineState(script);
       if (!ui.body) build();
       window.dispatchEvent(new CustomEvent("stage-vox-panel-request"));
       render();

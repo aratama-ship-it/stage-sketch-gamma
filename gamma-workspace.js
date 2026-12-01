@@ -42,17 +42,22 @@
     } catch(_) { return null; }
   }
 
+  function blockLightNavigation(sceneId,cueId) {
+    const ui=frame.contentWindow?.GAMMA_SIMPLE_LIGHT_UI;
+    return mode==='light-design' && Boolean(ui?.blockNavigation?.(sceneId,cueId));
+  }
   let pendingLightCue = null;
   function selectPendingLightCue() {
     if (!pendingLightCue || mode !== 'light-design' || !editor()?.status().active) return;
     const target = pendingLightCue; pendingLightCue = null;
-    if (target.showId !== host.context().showId) return;
+    if (target.showId !== host.context().showId || blockLightNavigation(target.sceneId,target.cueId)) return;
     editor().selectCue(target.sceneId, target.cueId);
     frame.contentWindow.GAMMA_SIMPLE_LIGHT_UI?.detailForAssist?.();
   }
   async function openLightCue(sceneId, cueId) {
+    if (blockLightNavigation(sceneId,cueId)) return false;
     await select('light-design');
-    if (mode !== 'light-design') return false;
+    if (mode !== 'light-design' || blockLightNavigation(sceneId,cueId)) return false;
     pendingLightCue = {sceneId, cueId, showId:host.context().showId};
     host.openScene(sceneId);
     selectPendingLightCue();
@@ -519,11 +524,11 @@
     }
   }).observe(status,{childList:true});
   /* ---- V-2（2026-09-17）: 手順の列をアコーディオンにする ----
-   * 1〜7を全部開いたままだと左列だけで1183px必要で、1画面に収まらない。開くのは1つだけにする。
+   * 左列の手順を開くのは1つだけにする。
    * stage.html は書き換えず実行時に組み立てる（見出しの文字位置を見ているテストを壊さないため）。
    * 見出しの中身を button へ移して <h3><button aria-expanded></button></h3> の形にする＝
    * 見出しの意味と読み上げ順を保ったまま、見出し全体を押せるようにする。 */
-  const VENUE_STEPS='.stage-venue-editor-lighting-step,.stage-venue-editor-extension,'
+  const VENUE_STEPS='.stage-venue-editor-presets,.stage-venue-editor-lighting-step,.stage-venue-editor-extension,'
     +'.stage-venue-editor-ceiling,.stage-venue-editor-audience-guide,.stage-venue-editor-wings-guide,'
     +'.stage-venue-editor-walls-guide,.stage-venue-editor-back-screens,'
     // 2026-10-09: 舞台機構（前紗幕）の節も同じ畳み方にする（開き直した節が1つだけ常に開いていると並びが崩れる）
@@ -560,7 +565,7 @@
       while(head.firstChild) toggle.appendChild(head.firstChild);
       head.appendChild(toggle);
       head.classList.add('gamma-venue-step-headline');
-      const helpCopies=[...section.querySelectorAll('.stage-profile-hint:not([role="status"]):not([role="alert"]):not([aria-live])')];
+      const helpCopies=[...section.querySelectorAll('.stage-profile-hint:not([role="status"]):not([role="alert"]):not([aria-live]):not(#stage-venue-group *)')];
       if(helpCopies.length) {
         const controlIds=helpCopies.map((copy,index)=>{
           if(!copy.id) copy.id=`gamma-venue-help-copy-${sections.indexOf(section)+1}-${index+1}`;
@@ -611,39 +616,17 @@
   // 幅は劇場データと分け、このブラウザの表示設定として覚える。
   // 舞台タブと同じ取っ手・キー操作を使い、図の再描画は既存のResizeObserverへ任せる。
   let venueMenuWidthUi=null;
-  let venuePanelLayout=null;
   function setupVenuePanelLayout() {
-    if(venuePanelLayout){venuePanelLayout();return;}
-    const P=window.GAMMA_PANELS,grid=venueWorkspace.querySelector('.stage-venue-editor-workspace');
-    const left=grid?.querySelector('.stage-venue-editor-menu'),rail=grid?.querySelector('.stage-venue-editor-left');
-    if(!P||!left||!rail)return;
+    const grid=venueWorkspace.querySelector('.stage-venue-editor-workspace');
+    const left=grid?.querySelector('.stage-venue-editor-menu');
+    if(!left||!window.GAMMA_PANELS||grid.dataset.venuePanels)return;
     const nodes=[...left.children],ids=nodes.map((node,i)=>node.id||'venue-section-'+i),byId=new Map(ids.map((id,i)=>[id,nodes[i]]));
-    const key='gamma:venue:panels-v1';let saved=null;
-    try{saved=JSON.parse(localStorage.getItem(key));}catch(_){}
-    const rightIds=ids.filter((id,i)=>nodes[i].matches('.stage-venue-editor-audience-guide,.stage-venue-editor-wings-guide,.stage-venue-editor-walls-guide,.stage-venue-editor-back-screens,.stage-venue-editor-machinery,.stage-venue-editor-viewpoints,.stage-venue-editor-lines'));
-    const state=P.migrate(ids,saved,ids,{right:rightIds,mode:'split'});
-    const right=document.createElement('aside');right.className='stage-venue-editor-menu venue-panel-right';grid.append(right);
-    const tools=document.createElement('div'),button=document.createElement('button'),menu=document.createElement('div');
-    tools.className='venue-panel-tools';button.type='button';button.id='venue-panels-layout';button.className='gamma-stack-visibility';button.innerHTML=P.ICONS.layout;
-    menu.id='venue-panels-layout-menu';menu.className='gamma-stack-menu';menu.setAttribute('popover','auto');button.setAttribute('popovertarget',menu.id);button.setAttribute('aria-controls',menu.id);button.setAttribute('aria-expanded','false');
-    tools.append(button);rail.prepend(tools);document.body.append(menu);
-    const text=value=>window.SHOSAI_STAGE_I18N_MODEL?.text(document.documentElement.lang,value)||value;
-    function apply(){
-      const effective=P.layout({width:innerWidth,mode:state.mode,side:state.side});
-      grid.dataset.venuePanels=effective.mode;grid.dataset.venueSide=effective.side;
-      const split=effective.mode==='split',orders=split?state.split:{left:state.single,right:[]};
-      for(const [side,order]of Object.entries(orders))for(const id of order)(side==='left'?left:right).append(byId.get(id));
-      right.hidden=!split;button.title=text('パネルの表示スタイル');button.setAttribute('aria-label',button.title);
-    }
-    button.addEventListener('click',()=>P.choices(menu,{options:P.LAYOUT_OPTIONS,current:state.mode==='split'?'split':'single-'+state.side,text,onSelect:value=>{
-      state.mode=value==='split'?'split':'single';if(value!=='split')state.side=value==='single-right'?'right':'left';
-      try{localStorage.setItem(key,JSON.stringify(state));}catch(_){}
-      apply();menu.hidePopover?.();button.focus();
-    }}));
-    menu.addEventListener('toggle',()=>{const open=menu.matches(':popover-open');button.setAttribute('aria-expanded',String(open));if(open){const r=button.getBoundingClientRect();menu.style.left=Math.max(0,Math.min(r.left,innerWidth-menu.offsetWidth))+'px';menu.style.top=Math.min(r.bottom,innerHeight-menu.offsetHeight)+'px';}});
-    let resizeFrame=0;window.addEventListener('resize',()=>{if(!resizeFrame)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;apply();});});
-    new MutationObserver(apply).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
-    venuePanelLayout=apply;apply();
+    let saved=null;
+    try{saved=JSON.parse(localStorage.getItem('gamma:venue:panels-v1'));}catch(_){}
+    const state=window.GAMMA_PANELS.migrate(ids,saved,ids);
+    for(const id of state.single) left.append(byId.get(id));
+    grid.dataset.venuePanels='single';
+    grid.dataset.venueSide='left';
   }
   function setupVenueMenuWidth() {
     if(venueMenuWidthUi) { venueMenuWidthUi.sync(); return; }
@@ -899,7 +882,7 @@
        * ★T-14 で一度「主操作を左」にしたが、Macに合わせる方針で戻した（蒸し返さない）。 */
       if (text.apply) {
         acts.append(mk(translate(text.skip),'skip','btn-quiet'),
-                    mk(translate('キャンセル'),'cancel','btn-quiet'),
+                    mk(translate(text.cancel || 'キャンセル'),'cancel','btn-quiet'),
                     mk(translate(text.apply),'apply','stage-minor-action'));
       } else {
         acts.append(mk(translate('キャンセル'),'cancel','btn-quiet'),
@@ -950,7 +933,7 @@
         if(node===backdrop || node===box || node.matches('script,style,link,template')) continue;
         makeInert(node);
       }
-      releaseFocus=window.GAMMA_UI.containDialog(box,{initialFocus:acts.firstElementChild,returnFocus:restoreTarget,onCancel:cancel});
+      releaseFocus=window.GAMMA_UI.containDialog(box,{initialFocus:text.saveFirst ? acts.lastElementChild : acts.firstElementChild,returnFocus:restoreTarget,onCancel:cancel});
       // Blur/focus handlers can abort synchronously during setup. Settle that
       // only after the focus release and background restoration are ready.
       if(signal?.aborted) cancel();
@@ -996,7 +979,7 @@
       if(answer==='cancel'){request.cancel?.();return false;}
       if (externalReload && answer!=='skip') return false;
       if (answer==='apply') {
-        const result=await light.apply();
+        const result=await (lightStatus.detailPreview ? light.saveForLeave() : light.apply());
         if (!current() || !result?.persisted || light.status().dirty) return false;
       } else if (!recoveryUnavailable && !await (light.saveDraftDurably?.() ?? light.saveDraft?.()) && (externalReload || !stopped())) return false;
     }
@@ -1053,8 +1036,48 @@
     window.SHOSAI_VENUE_EDITOR?.commitDocumentTransition?.();
     void select(venueSetupPending()?'venue-setup':'normal');
   }
-  let featureSelectionAttempt = 0;
+  function openRunOfShow(cueSheetRequest) {
+    const context=host.context(), cueHost=window.SHOSAI_STAGE_CUE_SHEET_HOST;
+    const sharedReadOnly=context.readOnly&&!context.contractReadOnly;
+    if(sharedReadOnly&&!cueHost?.available?.()) throw Error('共有の閲覧中は、舞台と3Dをお使いください');
+    editor()?.suspend();
+    window.GAMMA_RUN_OF_SHOW_PANE?.open?.();
+    if(cueSheetRequest||sharedReadOnly||cueHost?.contractViewing?.())window.GAMMA_RUN_OF_SHOW_PANE?.showCueSheet?.();
+  }
+  let featureSelectionAttempt = 0, lightLeavePending = false;
+  // The parent timeline and the iframe edit different models. Route their
+  // LX edits here before either model or its Undo history changes.
+  function editLighting(edit) {
+    if (lightLeavePending) return false;
+    return edit ? edit() : true;
+  }
+  async function settleLightingLeave(returnFocus) {
+    const light = frame.contentWindow?.GAMMA_LIGHT_EDITOR;
+    if (!light || host.context().readOnly) return true;
+    try {
+      if (!await light.waitForApply() || light !== frame.contentWindow?.GAMMA_LIGHT_EDITOR) return false;
+      if (host.context().readOnly || !light.status().dirty) return true;
+      const answer = await askLeaveOnce({
+        title: '照明の変更を保存しますか？',
+        body: '照明に未適用の変更があります。' + (light.leaveCreatesCue() ? '<br>新しい LX キューが 1 件できます。' : ''),
+        skip: '破棄して移る', cancel: '照明に残る', apply: '保存して移る', saveFirst: true,
+      }, returnFocus);
+      if (answer === 'cancel') return false;
+      if (answer === 'skip') {
+        if (await light.discardDraft()) return true;
+        await window.GAMMA_SURFACE_DIALOG.notice(light.recoveryCopy().returnFailed);
+        return false;
+      }
+      const result = await light.saveForLeave();
+      if (result?.persisted && !light.status().dirty) return true;
+      throw Error(result?.error || '編集内容をショーへ保存できませんでした。編集は残っています。もう一度適用してください。モードは切り替えていません。');
+    } catch (error) {
+      await window.GAMMA_SURFACE_DIALOG.notice(error.message);
+      return false;
+    }
+  }
   async function select(next) {
+    if (lightLeavePending) return;
     if (next !== 'light-design') pendingLightCue = null;
     const cueSheetRequest = next === "cuesheet";
     if (cueSheetRequest) {
@@ -1108,23 +1131,10 @@
         return;
       }
     }
-    if(mode!==next && isLightMode(mode) && !isLightMode(next)) {
-      const lightEditor=editor();
-      if(lightEditor?.leaveDirty?.() ?? lightEditor?.status?.()?.dirty) {
-        const answer=await askLeaveOnce(null,returnFocus);
-        if(answer==='cancel') return;
-        if(answer==='apply') {
-          try {
-            const result=await editor()?.apply?.();
-            if(!result?.persisted) throw Error(result?.error||'保存を確認できませんでした');
-          }
-          catch(error) { await window.GAMMA_SURFACE_DIALOG.notice('編集内容をショーへ保存できませんでした。編集は残っています。もう一度適用してください。モードは切り替えていません。'); return; }
-          // 適用が通らなかった（dirtyのまま）なら移らない。中身が入っていないのに移るのを防ぐ。
-          if(editor()?.status?.()?.dirty) { await window.GAMMA_SURFACE_DIALOG.notice('編集内容をショーへ保存できませんでした。編集は残っています。もう一度適用してください。モードは切り替えていません。'); return; }
-        }
-      }
-    }
+    const leavingLight = isLightMode(mode) && !isLightMode(next);
+    if (leavingLight) lightLeavePending = true;
     try {
+      if (leavingLight && !await settleLightingLeave(returnFocus)) return;
       if(isLightMode(next)) {
         await host.ensureParts();
         if(featureAttempt!==featureSelectionAttempt)return;
@@ -1155,7 +1165,7 @@
           status.append(goVenue);
         } else if(!editor()) {
           showLightLoading(next);
-          if(!loaded) {frame.src='light-design/index.html?embed=gamma&v=20261115-v0420'; loaded=true;}
+          if(!loaded) {frame.src='light-design/index.html?embed=gamma&v=20261128-int43'; loaded=true;}
         } else if(editor()) {
           editor().open(context, next);
           if(next==='light-design')frame.contentWindow.GAMMA_SIMPLE_LIGHT_UI?.defaultMode?.();
@@ -1180,11 +1190,7 @@
         try { await window.GAMMA_FIELD_RUNS.open(); }
         finally { delete document.body.dataset.gammaRehearsalPending; }
       } else if(next==='run-of-show') {
-        const readOnlyQ = host.context().readOnly && !host.context().contractReadOnly;
-        if(readOnlyQ && !window.SHOSAI_STAGE_CUE_SHEET_HOST?.available?.()) throw Error('共有の閲覧中は、舞台と3Dをお使いください');
-        editor()?.suspend();
-        window.GAMMA_RUN_OF_SHOW_PANE?.open?.();
-        if (cueSheetRequest || readOnlyQ) window.GAMMA_RUN_OF_SHOW_PANE?.showCueSheet?.();
+        openRunOfShow(cueSheetRequest);
       } else editor()?.suspend();
       mode=next; rememberWorkspace(); document.body.dataset.gammaWorkspace=mode;
       document.body.dataset.stageWorkspaceMode=mode;
@@ -1206,6 +1212,7 @@
       syncPlaybackBar();
       scheduleFrameHeight();
     } catch(error) { panel.hidden=false; failed(error); }
+    finally { if (leavingLight) lightLeavePending = false; }
   }
   // WebKit does not chain an exhausted embedded document's wheel to its host.
   // Keep each inner panel's native scrolling, then move only the outer work lane.
@@ -1359,8 +1366,9 @@
     if(mode==='rehearsal'){event.preventDefault();event.stopImmediatePropagation();const button=event.currentTarget;void select('normal').then(()=>{if(mode==='normal')button.click();});return;}
     if(venueSetupPending()) { event.preventDefault(); event.stopImmediatePropagation(); select('venue-setup'); return; }
     // 3D reads the saved show. Settle a real lighting draft through the same
-    // apply/keep/cancel question as the other tabs before opening that view.
-    if(isLightMode(mode) && (editor()?.leaveDirty?.() ?? editor()?.status?.()?.dirty)) {
+    // save/discard/stay question as the other tabs before opening that view.
+    const lightStatus=isLightMode(mode) && editor()?.status?.();
+    if(lightStatus && (lightStatus.dirty || lightStatus.applying)) {
       event.preventDefault();event.stopImmediatePropagation();
       const button=event.currentTarget;
       void select('normal').then(()=>{if(mode==='normal')button.click();});return;
@@ -1477,9 +1485,9 @@
   window.GAMMA_WORKSPACE=Object.freeze({normal:()=>select('normal'),select,mode:()=>mode,captureHostHistory,syncHistory,
     prepareDocumentTransition,captureRuntime,restoreRuntime,commitDocumentTransition,
     lightingDraftRecoverySnapshot:()=>editor()?.closeRecoveryRecords?.() || [],
-    openLightCue,trimConflicts,
+    openLightCue,blockLightNavigation,trimConflicts,editLighting,
     lightCuePlacementChoices:()=>mode==='light-design' && editor()?.status().active ? editor().placementChoices() : host.placementChoices(),
-    placeLightCue:placement=>mode==='light-design' && editor()?.status().active ? editor().placeCue(placement) : host.placeCue(placement),
+    placeLightCue:placement=>editLighting(()=>mode==='light-design' && editor()?.status().active ? editor().placeCue(placement) : host.placeCue(placement)),
     playbackPreviewStatus:()=>({active:Boolean(playbackPreview),running:Boolean(playbackRaf)}),syncGate:()=>syncVenueGate(),
     refreshLabels:()=>{syncWorkspaceShortcutLabels();syncVenueGate();},
     beginPlaybackPreview,endPlaybackPreview});
@@ -1489,14 +1497,14 @@
 (() => {
   if (!document.querySelector('[data-panel="assist"]')) return;
   const ops = document.createElement('script');
-  ops.src = 'gamma-assist-ops.js?v=20261115-v0420';
+  ops.src = 'gamma-assist-ops.js?v=20261128-int43';
   ops.onload = ops.onerror = () => {
     const script = document.createElement('script');
-    script.src = 'gamma-assist.js?v=20261115-v0420';
+    script.src = 'gamma-assist.js?v=20261128-int43';
     document.body.append(script);
   };
   const extension = document.createElement('script');
-  extension.src = 'gamma-assist-ops2.js?v=20261115-v0420';
+  extension.src = 'gamma-assist-ops2.js?v=20261116-v0421';
   extension.onload = extension.onerror = () => document.body.append(ops);
   document.body.append(extension);
 })();

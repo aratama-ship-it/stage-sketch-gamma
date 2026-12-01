@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<script src="../stage-runtime.js?v=20261115-v0420"></script>
+<script src="../stage-runtime.js?v=20261128-int43"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>試作: 照明デザインモード — 舞台スケッチ（判断用・製品ではない）</title>
@@ -193,7 +193,7 @@
      番号を押してもシーンの一覧が開く（狭い幅で送りの矢印を隠したときの入口）。キュー名だけが縮む（…で切る）。 */
   .scenenav{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto}
   .scenenav[hidden],.qsep[hidden]{display:none}
-  .sno{display:inline-flex;align-items:center;gap:5px;min-height:var(--icon-sm,32px);padding:0 4px;border:0;background:none;
+  .sno{display:inline-flex;align-items:center;gap:5px;min-height:var(--icon-sm,34px);padding:0 4px;border:0;background:none;
     font:400 12px/1 var(--sans);color:var(--milk-dim);letter-spacing:.06em;white-space:nowrap;cursor:pointer}
   .sno b{font-weight:400;font-size:15px;line-height:1;color:var(--milk);letter-spacing:.04em}
   .sno:hover b,.sno:focus-visible b{color:var(--brass)}
@@ -203,7 +203,7 @@
   .qnow .qcue{flex:0 0 auto}   /* Q番号は縮めない（縮むのはキュー名だけ） */
   .qnow em{min-width:0}
   /* 前後の LXキュー へ。中央の表示の左右に置く（2026-09-13 本人要望）。 */
-  .qnav{display:inline-flex;align-items:center;justify-content:center;width:var(--icon-sm,32px);min-width:var(--icon-sm,32px);height:var(--icon-sm,32px);min-height:var(--icon-sm,32px);padding:0;font-size:15px;line-height:1}
+  .qnav{display:inline-flex;align-items:center;justify-content:center;width:var(--icon-sm,34px);min-width:var(--icon-sm,34px);height:var(--icon-sm,34px);min-height:var(--icon-sm,34px);padding:0;font-size:15px;line-height:1}
   /* 2026-10-06 本人指示: 送りボタンは正方形。ボタンと表示の間に少し余白を持たせる */
   .scenebox{align-items:center}
   .fb.scenebox{gap:12px}
@@ -376,8 +376,9 @@
      横へ伸びることもない（2026-09-14 本人指摘）。 */
   .sidemode{display:inline-flex;flex:0 0 auto;flex-wrap:nowrap;width:max-content}
   .sidemode.showtoggles button{flex:0 0 auto;width:auto;font-size:10px;letter-spacing:0;padding:0 6px;min-height:24px;height:24px}
-  .side-sep{width:1px;height:24px;flex:0 0 auto;background:var(--line-dark);margin:0 6px}
-  .sidedistance{flex:0 0 auto;min-height:24px;height:24px;padding:0 6px;font-size:10px;white-space:nowrap}
+  .sec.side.l .sechead{flex-wrap:wrap}
+  .side-scale{display:flex;max-width:100%;min-width:0;border-inline-start:1px solid var(--line-dark);padding-inline-start:var(--sp-1,4px)}
+  .sidedistance{min-width:0;min-height:24px;height:auto;padding:0 6px;font-size:10px;white-space:normal;overflow-wrap:anywhere}
   .sechead .viewnote{font-size:8.5px}
   /* 図の上の横並びバー: 左＝表示、中央＝シーン送り。
      シーン送りは帯の中身に対してではなく<b>窓の幅そのもの</b>の中央に置く（2026-09-13 本人要望）。
@@ -792,7 +793,7 @@
   .plead{font-size:12.5px;color:var(--milk)}
   .pdetail{font-size:11.5px;line-height:1.6}
   .pwhy{font-size:11.5px;line-height:1.6;color:rgba(240,231,214,.4);border-top:1px solid var(--line-dark);padding-top:4px;margin-top:2px}
-  .dialog .in{background:var(--desk-2);border:1px solid var(--brass);padding:18px 20px;display:grid;gap:12px;max-width:380px}
+  .dialog .in{background:var(--desk-2);border:var(--gamma-dialog-border-width) solid var(--gamma-dialog-border-color);padding:18px 20px;display:grid;gap:12px;max-width:380px}
   .dialog .in:has(.pgrid){width:min(1480px,calc(100% - 32px));max-width:none;box-sizing:border-box}
   /* ★#16（修正バッチ 2026-10-07）: 〈プリセット〉は「劇場に合わせた型」と「用途別の型」の2見出し・13種前後になるので、
      窓の中でスクロールさせる（低い窓でも〈やめる〉まで届く）。合わない型は理由を読めるよう押せる形のまま薄くする。 */
@@ -839,11 +840,16 @@
   html.front-display-controls-active #front-display-controls{gap:0}
   html.front-display-controls-active #front-display-controls .lightgroup{margin:0;padding:0;border:0;gap:0}
   html.front-display-controls-active #front-display-controls .showtoggles{justify-content:flex-start}
+  :root{--light-target-hit:var(--ctrl-md)}
+  @media (pointer:coarse){:root{--light-target-hit:var(--ctrl-lg)}}
+  #filters > button[data-filter],
+  #lighttoggles > button[data-show="blackout"],
+  button[aria-controls="gamma-options-seat"]{min-height:var(--light-target-hit);min-width:var(--light-target-hit)}
 </style>
 <style>.option-b-controls button{min-height:44px}.option-b-controls :focus-visible{outline:2px solid #d3ac59;outline-offset:2px}</style>
-<link rel="stylesheet" href="../gamma-ui-tokens.css?v=20261115-v0420">
-<link rel="stylesheet" href="embed.css?v=20261115-v0420">
-<link rel="stylesheet" href="simple-lighting.css?v=20261115-v0420">
+<link rel="stylesheet" href="../gamma-ui-tokens.css?v=20261128-int43">
+<link rel="stylesheet" href="embed.css?v=20261128-int43">
+<link rel="stylesheet" href="simple-lighting.css?v=20261128-int43">
 </head>
 <body>
 <div class="proto-note">舞台スケッチ γ — 照明の配置・デザイン</div>
@@ -891,7 +897,7 @@
                  ほかの「表示」から離して右端に2つ並べる（2026-09-13 本人要望）。
                  fix-c: 消し具合は入100%／切0%の2択。 -->
             <span class="showtoggles lightgroup" id="lighttoggles" role="group" aria-label="光の見せ方" hidden>
-              <button type="button" data-show="blackout" aria-pressed="false" title="光が当たっていないところを暗くする（G）">作業灯を消す</button>
+              <button type="button" data-show="blackout" aria-pressed="false" aria-label="作業灯を消す" aria-keyshortcuts="G" title="光が当たっていないところを暗くする（G）"><span>作業灯を消す</span><kbd class="view-key" aria-hidden="true" data-no-i18n>G</kbd></button>
 
             </span>
           </span>
@@ -1033,8 +1039,9 @@
                 <button type="button" data-side="shimote" aria-pressed="true">下手</button>
               </span>
               <button type="button" class="btn small quiet" id="side-height" aria-pressed="false">フル表示</button>
-              <span class="side-sep" aria-hidden="true"></span>
-              <button type="button" class="btn small quiet sidedistance" id="distance-mode" aria-pressed="false">距離：固定帯</button>
+              <span class="side-scale">
+                <button type="button" class="btn small quiet sidedistance" id="distance-mode" aria-pressed="false">距離：固定帯</button>
+              </span>
             </div>
             <canvas id="secL" width="520" height="520"></canvas>
           </div>
@@ -1098,43 +1105,43 @@
      結果や注意は「灯体情報」パネル最下部の #insp-log へ常設で出す。
      要素は残さない（.toast のCSSも使われなくなる）。 -->
 
-<script src="../gamma-ui.js?v=20261115-v0420"></script>
-<link rel="stylesheet" href="position-names.css?v=20261115-v0420">
-<script src="../gamma-render-resolution.js?v=20261115-v0420"></script>
-<script src="rig-engine.js?v=20261115-v0420"></script>
-<script src="../stage-performer-contour.js?v=20261115-v0420"></script>
-<script src="../stage-performer-body.js?v=20261115-v0420"></script>
-<script src="stage-figure.js?v=20261115-v0420"></script>
-<script src="../stage-set-render.js?v=20261115-v0420"></script>
-<script src="volume-light.js?v=20261115-v0420"></script>
-<script src="laser-effects.js?v=20261115-v0420"></script>
-<script src="laser-effects-ui.js?v=20261115-v0420"></script>
-<script src="../stage-data-safety.js?v=20261115-v0420"></script>
-<script src="../stage-light-eval.js?v=20261115-v0420"></script>
-<script src="../stage-light-render.js?v=20261115-v0420"></script>
-<script src="../stage-fixture-body.js?v=20261115-v0420"></script>
-<script src="../stage-light-receiver.js?v=20261115-v0420"></script>
-<script src="../gamma-light-cue-overlay.js?v=20261115-v0420"></script>
-<script src="../stage-scrim.js?v=20261115-v0420"></script>
-<script src="../stage-machinery.js?v=20261115-v0420"></script>
-<script src="app.js?v=20261115-v0420"></script>
-<script src="light-presets.js?v=20261115-v0420"></script>
-<script src="light-presets-ui.js?v=20261115-v0420"></script>
+<script src="../gamma-ui.js?v=20261128-int43"></script>
+<link rel="stylesheet" href="position-names.css?v=20261116-v0421">
+<script src="../gamma-render-resolution.js?v=20261116-v0421"></script>
+<script src="rig-engine.js?v=20261128-int43"></script>
+<script src="../stage-performer-contour.js?v=20261116-v0421"></script>
+<script src="../stage-performer-body.js?v=20261116-v0421"></script>
+<script src="stage-figure.js?v=20261116-v0421"></script>
+<script src="../stage-set-render.js?v=20261116-v0421"></script>
+<script src="volume-light.js?v=20261116-v0421"></script>
+<script src="laser-effects.js?v=20261116-v0421"></script>
+<script src="laser-effects-ui.js?v=20261116-v0421"></script>
+<script src="../stage-data-safety.js?v=20261116-v0421"></script>
+<script src="../stage-light-eval.js?v=20261116-v0421"></script>
+<script src="../stage-light-render.js?v=20261128-int43"></script>
+<script src="../stage-fixture-body.js?v=20261116-v0421"></script>
+<script src="../stage-light-receiver.js?v=20261116-v0421"></script>
+<script src="../gamma-light-cue-overlay.js?v=20261128-int43"></script>
+<script src="../stage-scrim.js?v=20261116-v0421"></script>
+<script src="../stage-machinery.js?v=20261116-v0421"></script>
+<script src="app.js?v=20261128-int43"></script>
+<script src="light-presets.js?v=20261116-v0421"></script>
+<script src="light-presets-ui.js?v=20261116-v0421"></script>
 <!-- 選択灯「型」P1: 本体ではなく、この試作だけへ隔離接続する。 -->
-<script src="selected-light-presets-engine.js?v=20261115-v0420"></script>
-<script src="selected-light-presets-ui.js?v=20261115-v0420"></script>
-<script src="../gamma-light-model.js?v=20261115-v0420"></script>
-<script src="simple-lighting-model.js?v=20261115-v0420"></script>
-<script src="part-lighting-model.js?v=20261115-v0420"></script>
+<script src="selected-light-presets-engine.js?v=20261116-v0421"></script>
+<script src="selected-light-presets-ui.js?v=20261116-v0421"></script>
+<script src="../gamma-light-model.js?v=20261128-int43"></script>
+<script src="simple-lighting-model.js?v=20261128-int43"></script>
+<script src="part-lighting-model.js?v=20261128-int43"></script>
 <script src="part-lighting-flow.js"></script>
-<script src="embed.js?v=20261115-v0420"></script>
-<script src="simple-lighting-ui.js?v=20261115-v0420"></script>
-<script src="assist.js?v=20261115-v0420"></script>
-<script src="position-placement-ui.js?v=20261115-v0420"></script>
-<script src="position-names-ui.js?v=20261115-v0420"></script>
-<script src="../gamma-ui-i18n.js?v=20261115-v0420"></script>
-<script src="../gamma-ui-i18n.ko.js?v=20261115-v0420"></script>
-<script src="ui-i18n.js?v=20261115-v0420"></script>
-<script src="../gamma-appearance.js?v=20261115-v0420"></script>
+<script src="embed.js?v=20261128-int43"></script>
+<script src="simple-lighting-ui.js?v=20261128-int43"></script>
+<script src="assist.js?v=20261128-int43"></script>
+<script src="position-placement-ui.js?v=20261116-v0421"></script>
+<script src="position-names-ui.js?v=20261116-v0421"></script>
+<script src="../gamma-ui-i18n.js?v=20261116-v0421"></script>
+<script src="../gamma-ui-i18n.ko.js?v=20261116-v0421"></script>
+<script src="ui-i18n.js?v=20261116-v0421"></script>
+<script src="../gamma-appearance.js?v=20261128-int43"></script>
 </body>
 </html>

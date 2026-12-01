@@ -15,12 +15,12 @@
 <dt>Equipment placement, Light design and 3D will not open / other panels are dimmed</dt><dd>The new show has no theatre yet. Press ${ui("Apply this theatre")} in ${ui("Theatre design")} (${ref("venue-gate", "3-2")}). If the band stays after that, press the ${ui("Stage")} tab again or reload.</dd>
 <dt>My light design changes do not appear on the Stage tab or in Q sheets</dt><dd>${ui("Save LX cues")} has not been pressed (${ref("lx-apply", "7-6")}). To draw light on the Stage tab, set ${ui("How the light looks")} to ${ui("Light pools")} or higher in Settings (${ref("light-render", "7-3")}).</dd>
 <dt>A red warning appears on fixed fixtures</dt><dd>A fixed fixture's direction, colour or spread differs between scenes. In reality it is set at the focus session, so match it with the “match scene …” buttons under the warning (${ref("light-design", "7-5")}).</dd>
-<dt>No sound / “Audio file not found”</dt><dd>Audio is stored per device and not included in show files. Use ${ui("Reconnect")} on the timeline's audio block and pick the original file (${ref("music", "9-2")}). Open the timeline with ${kbd("E")} for audio controls.</dd>
+<dt>No sound / “Audio file not found”</dt><dd>Audio is stored per device. The .stageproj.zip from Export includes connected audio, but JSON and autosaved show files do not. Use ${ui("Reconnect")} on the timeline's audio block and pick the original file (${ref("music", "9-2")}). Open the timeline with ${kbd("E")} for audio controls.</dd>
 <dt>A panel is missing (backdrop, alternatives, dialogue cues …)</dt><dd>These start hidden. Show them from ${ui("Panels")} (${ref("panels", "2-4")}).</dd>
 <dt>My work does not appear on another device or browser</dt><dd>Saving is per device and browser. ${ui("Export project (with audio)")}, then ${ui("Import show")} on the other side (${ref("export-json", "11-3")}).</dd>
 <dt>I moved or deleted something by mistake</dt><dd>${ui("Undo")} (${kbd("⌘Z")}). If a whole show is gone, import your exported copy.</dd>
 <dt>Pieces jump instead of moving in transitions</dt><dd>${ui("Transition animation")} is off in Settings. Going backwards (${kbd("↑")}) jumps by design. Pieces without routes do not walk.</dd>
-<dt>The screen looks wrong or out of date</dt><dd>Reload the page. Check that the version at the top left (for example 0.2.19) matches the newest entry in the update history. For the home-screen app, close it and open it again.</dd>
+<dt>The screen looks wrong or out of date</dt><dd>Reload the page. Check that the version at the top left (for example 0.2.19) matches the newest entry in the update history. If you opened the app from the iPhone Home Screen, close it and open it again.</dd>
 <dt>3D or the drawings are slow</dt><dd>Lower ${ui("How the light looks")}, hide ${ui("Second seat")}, and for large venues switch on ${ui("Simplify the wide view")}. Eighty pieces in one scene is close to the limit.</dd>
 <dt>I had the same show open in another tab</dt><dd>If Light design says the show was updated in another tab, first keep the lighting with ${ui("Backup / export")}, then reload (${ref("lx-apply", "7-6")}). It is safest to open a show in one tab only.</dd>
 <dt>An AI-written JSON has no lighting or theatre</dt><dd>AI showwright JSON does not cover Gamma's lighting, custom theatres or 3D viewpoints. Add them after importing (${ref("ai-showwright", "11-6")}).</dd>
@@ -51,7 +51,7 @@ ${note("Returning to an older version", "Reverting the page code alone does not 
 <p>For a bug, these details make a big difference to how fast it can be fixed:</p>
 <ol class="steps">
 <li>The <strong>version</strong> at the top left (for example 0.2.19)</li>
-<li>Your <strong>device and browser</strong> (Safari on a Mac, the iPad home-screen app …)</li>
+<li>Your <strong>device and browser</strong> (Safari on a Mac, Chrome on Windows …)</li>
 <li><strong>Which tab and panel</strong></li>
 <li><strong>What you did</strong></li>
 <li><strong>What happened</strong> (just as you saw it — screenshots welcome)</li>
@@ -60,13 +60,10 @@ ${note("Returning to an older version", "Reverting the page code alone does not 
 <p>If it is urgent — “my work disappeared” — do not wait for the form; contact the developer directly.</p>`
       },
       {
-        id: "last-resort", title: "Last resort: returning Gamma's data to a clean state", status: "sourced",
-        keywords: ["reset", "factory", "erase everything", "broken", "won't open", "dev-reset", "cannot reset", "safari", "mismatch", "cache"],
+        id: "last-resort", title: "If the Stage screen will not open", status: "sourced",
+        keywords: ["broken", "won't open", "saved data", "recovery", "export", "storage-recovery.html"],
         html: `
-${note("Export first — this really is the last resort", "This deletes Gamma's shows, settings, backups, audio and app cache on this device. Always export any show you want to keep with " + ui("Export project (with audio)") + " first.", true)}
-<p>If ${ui("Reset this device")} in Settings does not help (for example, browser storage has become inconsistent and the app will not open), add <code>?dev-reset=1</code> to the end of the address.</p>
-<p><code>https://aratama-ship-it.github.io/stage-sketch-gamma/stage.html?dev-reset=1</code></p>
-<p>A confirmation window appears; only if you accept are Gamma's own storage (localStorage, IndexedDB), service worker and caches deleted, after which the page reloads without the parameter. Cancelling deletes nothing. Data of the developer's other apps at the same address is not touched (according to the developer's records).</p>`
+<p>Open <code>storage-recovery.html</code> in the same folder as the Stage page you usually use. Export any readable shows from the recovery screen first.</p>`
       }
     ]
   });

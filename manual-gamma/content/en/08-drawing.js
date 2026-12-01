@@ -43,10 +43,12 @@ ${table(["Item", "Meaning"], [
   [ui("Backdrop photo") + ", " + ui("Choose an image") + ", " + ui("Brightness"), "Lay one of your photos in as the backdrop. Brightness (%) darkens it (try G-3, brightness 60). " + ui("Remove photo") + " takes it away"],
   [ui("Edit backdrop"), "Enter backdrop editing; ✕ leaves it"]
 ])}
-<p>Adjust ${ui("Low fog (creeping smoke)")} from 0 to 100 in the Backdrop window. Zero means no fog. The amount belongs to the scene and is drawn near the floor in the front view and 3D (v0.2.34). It is separate from the haze across the lighting space.</p>
-${fig("72-low-fog", "The Backdrop window in G-4 with low fog set to 55.", "Low fog setting")}
 <p>The backdrop belongs to each scene. Photos are included in the show export (the file grows accordingly).</p>
-<p>Try it in: G-3 (screen text and backdrop photo) and G-4 (backdrop colour, blackout, transition note).</p>`
+<p>Try it in: G-3 (screen text and backdrop photo) and G-4 (backdrop colour, blackout, transition note).</p>
+<h4>Stage effects</h4>
+<p>In the Stage tab, open ${ui("Panels")} and turn on ${ui("Stage effects")}. Editing on iPad and other tablets is planned. Please use a computer to edit.</p>
+<p>Set low fog, rain, snow, bubbles, confetti and flame jets from 0 to 100 for each scene. Set an effect to 0 to turn it off. Low fog appears near the floor in the front view and 3D. Turn on ${ui("Transition animation")} to see effects such as rain move. Lighting haze is a separate setting for the whole lighting space.</p>
+<p>Try it in C-4 (rain from the rain bar) and C-5 (all six controls).</p>`
       },
       {
         id: "screen-text", title: "Screen text (project onto, size, opacity, tilt, vertical)", status: "sourced",
@@ -77,13 +79,12 @@ ${steps([
 <li>${ui("Draw routes from the next scene")} — draw backwards from the next scene's position to make this scene's route.</li>
 <li>${ui("Clear route")} — remove a piece's route.</li>
 <li>${ui("Cast routes")} / ${ui("Light routes")} / ${ui("Set routes")} — show or hide each kind in the plan. Moving lights, flown pieces and machinery have routes too.</li>
-<li>In Settings: ${ui("Route crossing warning")} (off by default) marks where routes of performers moving at the same time may collide; ${ui("Under-rigging caution")} (off) marks anyone under a pole or trapeze; ${ui("Transition load check")} (off) shows how much moves, how many people and how many entrances and exits there are in each change.</li>
 </ul>
 <p>Try it in: G-5 → G-6 (the end of the routes).</p>`
       },
       {
-        id: "view-toggles", editions: ["studio", "company"], title: "Display switches (name tags, floor grid, front border, house depth, costume)", status: "sourced",
-        keywords: ["display", "switch", "names", "tags", "performer names", "set names", "light name", "grid", "floor grid", "front border", "house depth", "costume off", "hide", "invisible"],
+        id: "view-toggles", editions: ["studio", "company"], title: "Display switches (name tags, floor grid, front border, costume)", status: "sourced",
+        keywords: ["display", "switch", "names", "tags", "performer names", "set names", "light name", "grid", "floor grid", "front border", "costume off", "hide", "invisible"],
         html: `
 <p>Turn on ${ui("Call grid")} in the plan-view display controls to divide the main stage into 6×6 cells and refer to a position aloud, such as “number 12 in C3”. It is off by default and remembered only on this device. Names stay attached to the stage when zooming, panning or showing it full screen. The axes stay fixed for circular stages and surrounding seating, with lines clipped to the floor. Wings and stage extensions, front and 3D views, show files, images, ZIPs and printouts do not include it. Use it while sharing your screen through your own meeting tool; Stage Sketch does not send video, audio or pointers.</p>
 ${table(["Name", "Direction (as seen by the audience)"], [
@@ -99,7 +100,6 @@ ${table(["Switch", "Where", "Meaning"], [
   [ui("Floor grid"), "Top right of the front view", "A guide grid on the floor"],
   [ui("Front border"), "Top right of the front view", "Draw the front border (the notch at the top) or not"],
   [ui("Flown"), "Front view", "Show flown pieces"],
-  [ui("Show the true house depth"), "Settings (off by default)", "Stop the plan's house at its real depth, with a line and a “house ○ m” tag"],
   [ui("1.0× ⟲"), "Top right of each view", "Reset zoom to 1×. ＋ and − zoom"],
   [ui("Close front view") + " / " + ui("Close plan view"), "The ✕ at the top right of each view", "Close one view and show the other large (or choose " + ui("Front") + " / " + ui("Plan") + " / " + ui("Both 1") + " (front on top) / " + ui("Both 2") + " (plan on top) at the top left; " + kbd("T") + " cycles)"]
 ])}

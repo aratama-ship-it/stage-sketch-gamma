@@ -20,6 +20,7 @@ const baseDefaults={level:70,color:'white',target:'place:center',sizeM:1.6,lampC
 const patterns=Object.freeze([
  {id:'spot',name:'ピンスポット',tags:['person','spot','still'],requires:{regular:true,optical:'spot',kind:'moving'},partOrder:50,defaults:{lampCount:2}},
  {id:'wash',name:'床を照らす',tags:['stage','wash','still'],requires:{regular:true,optical:'wash'},partOrder:10},
+ {id:'canopy',name:'天蓋染め',roundOnly:true,tags:['stage','wash','still'],requires:{role:'round-canopy'},partOrder:10,countLimit:'available',defaults:{color:'blue',lampCount:4,canopyPair:'12-6'}},
  {id:'background',name:'背景染め',tags:['stage','wash','still'],requires:[{mount:'cyc'},{regular:true,mount:'truss',optical:'wash',kind:'moving'}],partOrder:40},
  {id:'backlight',name:'逆光',tags:['outline','wash','still'],requires:{regular:true,optical:'wash',role:'back'},partOrder:90},
  {id:'side',name:'横から',tags:['outline','wash','still'],requires:{regular:true,mount:'side',optical:'wash'},partOrder:100},
@@ -50,6 +51,7 @@ const searchlightForms=Object.freeze([
 const patternDescriptions=Object.freeze({
  "spot": "人物や場所を細いスポットで照らします。人物の位置を変えた後は、当て先を選び直してください。",
  "wash": "広い光で床を照らします。範囲と灯体を選び、必要な場所を明るくします。",
+ "canopy": "天蓋の固定灯で天井を染めます。4灯、または向かい合う2灯を選べます。",
  "background": "ホリゾントや背景面を光で染めます。人物に当てる明かりとは別に重ねられます。",
  "backlight": "奥から人物に光を当て、輪郭を浮かび上がらせます。",
  "side": "袖の灯体から横向きに照らし、体の立体感を出します。",
@@ -144,7 +146,67 @@ function standardRig(dims,venueType){
  rig.simpleLighting.standardRigRevision=STANDARD_RIG_REVISION;
  return root.GAMMA_LIGHT_MODEL?.positionNames ? root.GAMMA_LIGHT_MODEL.positionNames.withProscenium(rig,true) : rig;
 }
-function createRig(dims,venueType,presetId=DEFAULT_PRESET_ID,wings){
+// 360-A: owner-approved build.py table (2026-11-10). Separate IDs and format;
+// the old standard26 geometry and JSON remain untouched.
+const ROUND_PRESET_ID='round44',ROUND_RIG_REVISION=2;
+const roundNames=Object.freeze({sides:['12 時の辺','3 時の辺','6 時の辺','9 時の辺'],corners:['四隅（1 時半）','四隅（4 時半）','四隅（7 時半）','四隅（10 時半）'],follows:['フォロー 1 時半','フォロー 4 時半','フォロー 7 時半','フォロー 10 時半']});
+function isRoundRig(rig){return rig?.simpleLighting?.presetId===ROUND_PRESET_ID;}
+function createRoundRig(dims,venueType,context){
+ M.validateStage(dims,venueType,context);
+ const geometry=M.roundVenueInfo(dims,venueType,context),h=.8*dims.H;
+ const rig={trusses:[
+  {id:'round-12',v:.2,h,span:[.2,.8],label:roundNames.sides[0]},
+  {id:'round-3',axis:'depth',u:.8,v:.5,h,span:[.2,.8],label:roundNames.sides[1]},
+  {id:'round-6',v:.8,h,span:[.2,.8],label:roundNames.sides[2]},
+  {id:'round-9',axis:'depth',u:.2,v:.5,h,span:[.2,.8],label:roundNames.sides[3]}
+ ],fixtures:[],positions:[],simpleLighting:{version:2,presetId:ROUND_PRESET_ID,roundRigRevision:ROUND_RIG_REVISION,stage:clone(dims),venueType,...geometry}};
+ const pos=(id,name)=>{rig.positions.push({id,name,kind:'round',area:'stage-overhead',evidence:{status:'virtual'}});return id;};
+ const sidePositions=roundNames.sides.map((name,i)=>pos('round-side-'+i,name));
+ const cornerPositions=roundNames.corners.map((name,i)=>pos('round-corner-'+i,name));
+ const ringPosition=pos('round-ring','リングカーブ');
+ const followPositions=roundNames.follows.map((name,i)=>pos('round-follow-'+i,name));
+ const aim=(u=.5,v=.5,hM=1)=>({surface:'air',path:{kind:'still',a:{u,v,hM}}});
+ const add=(name,kind,opticalType,mount,role,positionRef,extra={})=>{
+  const no=rig.fixtures.length+1;
+  const f={id:'round-light-'+no,no,name,kind,...(opticalType?{fixtureType:kind==='fixed'?'led-par':opticalType==='spot'?'moving-profile':'moving-wash',opticalType,beamDeg:opticalType==='spot'?16:50,colorMode:'mix'}:{}),mount,simpleRole:role,positionRef,...extra};
+  rig.fixtures.push(f);return f;
+ };
+ const mount=(side,u)=>({type:'truss',trussId:rig.trusses[side].id,u});
+ for(let k=0;k<4;k++)for(const [i,t]of [.32,.44,.56,.68].entries()){
+  const optical=i===0||i===3?'wash':'spot';
+  add(roundNames.sides[k]+' '+(i+1),'moving',optical,mount(k,k<2?t:1-t),k===0?'back':'front',sidePositions[k]);
+ }
+ for(const [i,[side,u]]of [[0,.8],[2,.8],[2,.2],[0,.2]].entries())
+  add(roundNames.corners[i],'fixed','wash',mount(side,u),'round-top',cornerPositions[i],{cueColor:true,fixedSetup:aim()});
+ for(const k of [1,3])add('レーザー '+roundNames.sides[k],'laser',null,mount(k,.5),'laser',sidePositions[k]);
+ add('ミラーボール','mirrorball',null,mount(0,.5),'mirrorball',sidePositions[0]);
+ add('ミラーボール用ピン','moving','spot',mount(2,.5),'mirrorball',sidePositions[2],{beamDeg:7});
+ // Keep the legacy emissionDisabled marker so revision-tolerant older readers
+ // leave canopy lamps dark. Revision 2 interprets them as upward fixed washes.
+ for(const [i,[u,v]]of [[.5,.155],[.845,.5],[.5,.845],[.155,.5]].entries()){
+  const id='round-canopy-'+i;rig.trusses.push({id,v,h,span:[u,u],label:roundNames.sides[i]});
+  add('天蓋 '+roundNames.sides[i],'fixed','wash',{type:'truss',trussId:id,u},'round-canopy',sidePositions[i],{cueColor:true,fixedSetup:aim(u,v,dims.H),emissionDisabled:true});
+ }
+ const xy=hour=>{const a=hour*Math.PI/6;return [Math.round(.47*Math.sin(a)*1000)/1000,Math.round(.47*Math.cos(a)*1000)/1000];};
+ for(const hour of [1,2,4,5,7,8,10,11]){
+  const [x,y]=xy(hour);
+  add('リングカーブ '+hour+' 時','fixed','wash',{type:'floor',u:.5+x,v:.5-y},'floor',ringPosition,{cueColor:true,fixedSetup:aim(.5+x*.25/.47,.5-y*.25/.47,.15*dims.H)});
+ }
+ for(const [i,hour]of [1.5,4.5,7.5,10.5].entries()){
+  const [x,y]=xy(hour);add('リングカーブ '+roundNames.corners[i],'moving','spot',{type:'floor',u:.5+x,v:.5-y},'floor-spot',ringPosition);
+ }
+ // Followspots share the depth trusses: 0.03 stage diameters inside each corner.
+ for(const [i,[side,u]]of [[1,.23],[1,.77],[3,.77],[3,.23]].entries())add(roundNames.follows[i],'moving','spot',mount(side,u),'follow',followPositions[i]);
+ return rig;
+}
+function centerClearance(rig,dims){
+ if(!isRoundRig(rig))return [];
+ return (rig.fixtures||[]).filter(f=>{const p=E.fixtureWorld(f,rig,dims);return p&&Math.hypot(p.x/dims.W,(p.y-dims.D/2)/dims.D)<.175-Number.EPSILON*4;}).map(f=>f.id);
+}
+function designVersionForRig(design,rig){return isRoundRig(rig)?4:design.version===4?(design.positionLayoutRollback?3:design.migration?2:1):design.version;}
+
+function createRig(dims,venueType,presetId=DEFAULT_PRESET_ID,wings,context){
+ if(M.isRoundVenue(venueType)&&[DEFAULT_PRESET_ID,ROUND_PRESET_ID].includes(presetId))return createRoundRig(dims,venueType,context);
  const rig=assembleRig(dims,venueType,presetId);
  // Assemble the shipped numbers first. Missing wings must never renumber lamps.
  M.forWings(rig,wings);
@@ -164,8 +226,8 @@ function assembleRig(dims,venueType,presetId=DEFAULT_PRESET_ID){
  if(presetId==='balanced24')for(const [side,u]of [['shimote',.15],['kamite',.85]])rig.fixtures.push({id:'parts-floor-'+side,no:rig.fixtures.length+1,name:side==='shimote'?'転がし下手':'転がし上手',kind:'fixed',fixtureType:'led-par',opticalType:'wash',beamDeg:50,cueColor:true,mount:{type:'floor',u,v:.8},fixedSetup:{surface:'air',path:{kind:'still',a:{u,v:.5,hM:1}}}});
  rig.simpleLighting={version:2,presetId,stage:clone(dims),venueType};return rig;
 }
-function assessStage(dims,venueType,presetId=DEFAULT_PRESET_ID,wings){
- try{createRig(dims,venueType,presetId,wings);}catch(e){return {status:'unavailable',message:e.message};}
+function assessStage(dims,venueType,presetId=DEFAULT_PRESET_ID,wings,context){
+ try{createRig(dims,venueType,presetId,wings,context);}catch(e){return {status:'unavailable',message:e.message};}
  // These are drawing limits, not structural or photometric certification.
  const conditional=dims.W>14||dims.D>10||dims.H>8||dims.H<3.5;
  return {status:conditional?'conditional':'supported',message:conditional?'条件付き：照射範囲と吊り高さを詳細で確認してください':'配置可能：機材数を保って舞台寸法に合わせます'};
@@ -174,7 +236,7 @@ function signature(rig){return JSON.stringify({trusses:rig.trusses,fixtures:rig.
 // No new persisted backup fields: reject references to fixtures about to disappear.
 function hasRemovedReferences(design,nextRig,scenes){
  const ids=new Set(nextRig.fixtures.map(f=>f.id));
- const values=JSON.stringify([design.scenes,design.archivedScenes,design.fixtureGroups,scenes?.map(s=>s.sceneAlternatives)]);
+ const values=JSON.stringify([design.scenes,design.archivedScenes,design.fixtureGroups,design.plans,scenes?.map(s=>s.sceneAlternatives)]);
  return design.rig.fixtures.some(f=>!ids.has(f.id)&&values.includes(JSON.stringify(f.id)));
 }
 function legacyCount(rig,dims,venueType,wings){
@@ -191,12 +253,15 @@ function compatible(rig,dims,venueType,wings){try{
  const presetId=rig.simpleLighting.presetId;
  if(presetId===DEFAULT_PRESET_ID&&rig.simpleLighting.standardRigRevision!=null&&rig.simpleLighting.standardRigRevision!==STANDARD_RIG_REVISION)return false;
  if(presetId===DEFAULT_PRESET_ID&&rig.simpleLighting.standardRigRevision==null)return !!legacyCount(rig,dims,venueType,wings);
- const expected=createRig(dims,venueType,presetId,wings);
+ if(presetId===ROUND_PRESET_ID&&(!Number.isInteger(rig.simpleLighting.roundRigRevision)||rig.simpleLighting.roundRigRevision<1||rig.simpleLighting.venueType!==venueType))return false;
+ const expected=createRig(dims,venueType,presetId,wings,presetId===ROUND_PRESET_ID?rig.simpleLighting:undefined);
  return signature(rig)===signature(expected);
  }catch{return false;}}
 // UI entry policy is separate from reading/composing legacy cues.
-function canUseSimple(rig,dims,venueType,wings){return rig?.simpleLighting?.presetId===DEFAULT_PRESET_ID&&compatible(rig,dims,venueType,wings);}
-function rebuildRig(rig,dims,venueType,wings){
+function canUseSimple(rig,dims,venueType,wings){return [DEFAULT_PRESET_ID,ROUND_PRESET_ID].includes(rig?.simpleLighting?.presetId)&&compatible(rig,dims,venueType,wings);}
+function rebuildRig(rig,dims,venueType,wings,context){
+ if(M.isRoundVenue(venueType))return createRoundRig(dims,venueType,context);
+ if(isRoundRig(rig))return createRig(dims,venueType,DEFAULT_PRESET_ID,wings);
  const marker=rig.simpleLighting,presetId=marker?.presetId||'common24';
  const oldWings=Object.fromEntries(['shimote','kamite'].map(side=>[side,rig.fixtures.some(f=>f.mount.type==='side'&&f.mount.side===side)]));
  const count=presetId===DEFAULT_PRESET_ID&&marker.standardRigRevision==null?legacyCount(rig,marker.stage,marker.venueType,oldWings):null;
@@ -209,14 +274,16 @@ function matchesRequirements(requires,context,fixtures){
   (r.trussId===undefined||fixtures.some(f=>f.mount?.trussId===r.trussId))&&
   fixtures.some(f=>(r.optical===undefined||f.opticalType===r.optical)&&(r.kind===undefined||f.kind===r.kind)));
 }
-function parts(rig){const list=[];for(const f of rig.fixtures||[]){const m=f.mount||{};const special=['laser','moving-effect','follow','flash','uv'].includes(f.simpleRole);const id=special?'effect:'+f.id:f.simpleRole==='mirrorball'?'mirrorball:parts-mirrorball':m.type==='truss'?'truss:'+m.trussId:m.type==='side'?(f.simpleRole==='side-high'?'side-high:':'side:')+m.side:m.type==='floor'?'floor:'+f.id:m.type==='cyc'?'cyc:'+m.rung:m.type;
- if(!['truss','front','side','floor','cyc'].includes(m.type))continue;
+function parts(rig){const list=[];for(const f of rig.fixtures||[]){const m=f.mount||{};const special=['laser','moving-effect','follow','flash','uv'].includes(f.simpleRole);const id=isRoundRig(rig)&&f.simpleRole==='round-canopy'?'round-canopy':isRoundRig(rig)&&f.simpleRole==='mirrorball'?'mirrorball:round-light-23':isRoundRig(rig)&&f.simpleRole==='round-top'?'round-top:'+f.id:special?'effect:'+f.id:f.simpleRole==='mirrorball'?'mirrorball:parts-mirrorball':m.type==='truss'?'truss:'+m.trussId:m.type==='side'?(f.simpleRole==='side-high'?'side-high:':'side:')+m.side:m.type==='floor'?'floor:'+f.id:m.type==='cyc'?'cyc:'+m.rung:m.type;
+ if(!['truss','front','side','floor','cyc','house'].includes(m.type))continue;
  let p=list.find(x=>x.id===id);if(!p){let name=special?f.name:f.simpleRole==='mirrorball'?'ミラーボール':m.type==='truss'?(rig.trusses.find(t=>t.id===m.trussId)?.label||(m.trussId.includes('back')?'奥の吊り':'手前の吊り')):m.type==='front'?'前明かり':m.type==='side'?(f.simpleRole==='side-high'?(m.side==='shimote'?'斜め上 下手':'斜め上 上手'):(m.side==='shimote'?'下手SS':'上手SS')):m.type==='cyc'?(m.rung==='top'?'ホリゾント上':'ホリゾント床'):f.name||'転がし';p={id,name,mountType:f.simpleRole==='mirrorball'?'mirrorball':m.type,fixtureIds:[],patterns:['off']};list.push(p);}p.fixtureIds.push(f.id);}
  for(const p of list){
   const fs=p.fixtureIds.map(id=>rig.fixtures.find(f=>f.id===id));
+  if(isRoundRig(rig)){const position=rig.positions?.find(x=>x.id===fs[0]?.positionRef);if(position&&p.mountType!=='mirrorball')p.name=p.mountType==='floor'?fs[0].name:position.name;if(fs.every(f=>f.simpleRole==='round-canopy')){p.name='天蓋';if(rig.simpleLighting.roundRigRevision>=2)p.patterns.push('canopy');continue;}}
   const effectRole=['laser','moving-effect','follow','flash','uv'].includes(fs[0]?.simpleRole)?fs[0].simpleRole:null;
   const context={mount:p.mountType,effectRole,regular:!effectRole&&!['mirrorball','cyc'].includes(p.mountType)};
   p.patterns.push(...patterns.filter(row=>matchesRequirements(row.requires,context,fs)).sort((a,b)=>a.partOrder-b.partOrder).map(row=>row.id));
+  if(isRoundRig(rig))p.patterns=p.patterns.filter(id=>!['background','silhouette','backlight','canopy'].includes(id));
   if(rig.simpleLighting?.standardRigRevision===STANDARD_RIG_REVISION&&p.mountType==='floor')p.patterns=p.patterns.filter(id=>id!=='moving');
  }
 
@@ -268,6 +335,7 @@ function lampCountChoices(rig,part,patternId){
  return [...new Set([Math.min(2,max),max])].filter(n=>n>0);
 }
 function countedFixtures(candidates,rig,dims,o){
+ if(o.patternId==='canopy'&&o.lampCount===2){const pair=o.canopyPair==='3-9'?[26,28]:[25,27];return candidates.filter(f=>pair.includes(f.no));}
  if(o.lampCount==null||candidates.length<=o.lampCount)return candidates;
  let ordered=candidates.slice().sort((a,b)=>E.fixtureWorld(a,rig,dims).x-E.fixtureWorld(b,rig,dims).x);
  // The usual pin pair remains the same when selecting 2 on a mixed batten.
@@ -332,17 +400,24 @@ function areaChoices(rig,part,o){
   return {...area,disabled,reason:disabled?'固定灯の向きではこの範囲を作れません':''};
  });
 }
-// Status is independent of the OFF mask, keeping count/side/range exclusions visible.
+// The list keeps the side and fixed-beam range restrictions.
 function fixtureStates(rig,dims,part,raw){
- const o=displayOptions(raw),candidates=eligibleFixtures(rig,part,o),counted=countedFixtures(candidates,rig,dims,o);
- const selected=sideIds(counted,rig,dims,o.side),area=areas.find(a=>a.id===(o.area||'all'));
+ const o=displayOptions(raw);
+ // The full list uses the same fixture families as explicit composition.
+ const candidates=eligibleFixtures(rig,part,{...o,lampCount:part.fixtureIds.length});
+ const selected=sideIds(candidates,rig,dims,o.side),area=areas.find(a=>a.id===(o.area||'all'));
  return candidates.map(f=>{
   const outside=supportsArea(rig,part,o)&&f.kind==='fixed'&&area&&!areaContains(area,f.fixedSetup?.path?.a);
-  const reason=outside?'範囲の外':!selected.has(f.id)?'灯数・左右の選択対象外':'';
-  return {id:f.id,no:f.no,name:f.name,available:!reason,reason,on:!reason&&!(o.disabledFixtureIds||[]).includes(f.id)};
+  const reason=outside?'範囲の外':!selected.has(f.id)?'左右の選択対象外':'';
+  return {id:f.id,no:f.no,name:f.name,available:!reason,reason};
  });
 }
-function compose(base,rig,dims,pieces,partId,raw,fixtureMask=null){
+function savedFixtureIds(cue,part){
+ const on=lights=>part.fixtureIds.filter(id=>lights?.[id]&&lights[id].on!==false);
+ const live=on(cue?.lights);
+ return live.length?live:on(cue?.simpleComposition?.parts?.[part.id]?.gainBase);
+}
+function compose(base,rig,dims,pieces,partId,raw,fixtureMask=null,fixtureSelection=null){
  if(!compatible(rig,dims,rig.simpleLighting?.venueType))throw Error('対応する機材配置を確認してください');
  if(base?.simpleComposition&&base.simpleComposition.version!==1)throw Error('新しい形式の明かりです。詳細で確認してください');
  base=migrateLegacy(base,rig);
@@ -353,23 +428,32 @@ function compose(base,rig,dims,pieces,partId,raw,fixtureMask=null){
  // Only the new-layer UI or an explicit form choice supplies this field.
  if(Object.hasOwn(raw||{},'searchlightForm'))o.searchlightForm=raw.searchlightForm;
  delete o.lampCount; // Missing counts retain the legacy optical-family selection.
- for(const key of ['side','spreadDeg','strobe','lampCount','area','orientation','disabledFixtureIds'])if(Object.hasOwn(raw||{},key))o[key]=clone(raw[key]);
+ for(const key of ['canopyPair','side','spreadDeg','strobe','lampCount','area','orientation','disabledFixtureIds'])if(Object.hasOwn(raw||{},key))o[key]=clone(raw[key]);
  if(legacy&&!o.strobe)o.strobe={on:true,kind:'sharp',hz:2,duty:50,depth:0,phaseNorm:0};
  if(!p||!p.patterns.includes(o.patternId))throw Error('この位置ではその明かりを作れません');
  if(!Number.isFinite(o.level)||o.level<0||o.level>100||!color(o.color)||!Number.isFinite(o.sizeM)||o.sizeM<.5||o.sizeM>4)throw Error('調整値を確認してください');
+ const saved=base?.simpleComposition?.parts?.[partId];
+ // Direct colour/level edits also come from the consultation panel.
+ const reuseSaved=!fixtureSelection&&!fixtureMask&&saved&&saved.patternId!=='off'&&
+  (saved.color!==o.color||saved.level!==o.level)&&
+  ['patternId','lampCount','side','area','canopyPair','disabledFixtureIds','searchlightForm'].every(key=>JSON.stringify(saved[key])===JSON.stringify(o[key]));
+ const wasMuted=reuseSaved&&saved.gainBase&&!p.fixtureIds.some(id=>base.lights?.[id]?.on);
+ if(reuseSaved)fixtureSelection=new Set(savedFixtureIds(base,p));
  const definition=patterns.find(row=>row.id===o.patternId);
- if(definition?.countLimit==='available'){
+ const keepSavedCount=fixtureSelection&&saved&&o.lampCount===saved.lampCount;
+ if(!keepSavedCount&&definition?.countLimit==='available'){
   const choices=lampCountChoices(rig,p,o.patternId),max=choices.at(-1);
   // Old T1 metadata said six while only four washes were lit. Clamp only on
   // explicit composition; opening/saving an existing cue never regenerates it.
   if(o.lampCount===6)o.lampCount=max;
   if(o.lampCount==null)o.lampCount=max;
   if(!choices.includes(o.lampCount))throw Error('調整値を確認してください');
- }else if(o.lampCount!=null&&![2,6].includes(o.lampCount)&&!(o.patternId==='wash'&&['back','front'].includes(o.area)&&o.lampCount===4))throw Error('調整値を確認してください');
+ }else if(!keepSavedCount&&o.lampCount!=null&&![2,6].includes(o.lampCount)&&!(o.patternId==='wash'&&['back','front'].includes(o.area)&&o.lampCount===4))throw Error('調整値を確認してください');
  if(o.area!=null&&(!supportsArea(rig,p,o)||!areas.some(a=>a.id===o.area)))throw Error('この位置では範囲を選べません');
  if(o.area&&areaChoices(rig,p,o).find(a=>a.id===o.area)?.disabled)throw Error('固定灯の向きではこの範囲を作れません');
  if(o.orientation!=null&&(!['parallel','cross'].includes(o.orientation)||!supportsCross(rig,p,o)))throw Error('この位置では向きを選べません');
  if(o.disabledFixtureIds!=null&&(!Array.isArray(o.disabledFixtureIds)||o.disabledFixtureIds.some(id=>typeof id!=='string'||!p.fixtureIds.includes(id))))throw Error('灯体の選択を確認してください');
+ if(o.canopyPair!=null&&(o.patternId!=='canopy'||!['12-6','3-9'].includes(o.canopyPair)))throw Error('調整値を確認してください');
  if(o.side&&!['both','left','right'].includes(o.side))throw Error('調整値を確認してください');
  if(o.spreadDeg!=null&&(!Number.isFinite(o.spreadDeg)||o.spreadDeg<1||o.spreadDeg>120))throw Error('調整値を確認してください');
  if(o.strobe&&(!Number.isFinite(o.strobe.hz)||o.strobe.hz<.1||o.strobe.hz>20||!Number.isFinite(o.strobe.duty)||o.strobe.duty<5||o.strobe.duty>95||typeof o.strobe.on!=='boolean'))throw Error('調整値を確認してください');
@@ -382,16 +466,20 @@ function compose(base,rig,dims,pieces,partId,raw,fixtureMask=null){
  const focused=['spot','gobo','follow'].includes(o.patternId),backdrop=['background','silhouette'].includes(o.patternId);
  const ball=o.patternId==='mirrorball'?rig.fixtures.find(f=>p.fixtureIds.includes(f.id)&&E.isMirrorBall(f)):null;
  const point=focused?target(o.target,pieces):ball?E.mirrorBallAimPoint(ball,rig,dims):null;
+ if(point&&isRoundRig(rig)&&o.target==='place:center'&&!ball)point.v=.5;
  if(o.patternId==='silhouette'&&Object.entries(cue.lights).some(([id,l])=>!p.fixtureIds.includes(id)&&rig.fixtures.find(f=>f.id===id)?.mount.type!=='cyc'&&E.isLit(l)))warnings.push('シルエットにするには、人物を照らす他のレイヤーをOFFにしてください');
 
- const candidates=eligibleFixtures(rig,p,o);
- const selected=sideIds(countedFixtures(candidates,rig,dims,o),rig,dims,o.side);
+ const selected=fixtureSelection?new Set(p.fixtureIds.filter(id=>fixtureSelection.has(id))):
+  sideIds(countedFixtures(eligibleFixtures(rig,p,o),rig,dims,o),rig,dims,o.side);
  const area=supportsArea(rig,p,o)?areas.find(a=>a.id===(o.area||'all')):null;
- if(area&&area.id!=='all'&&p.mountType==='front')for(const id of selected){const f=rig.fixtures.find(f=>f.id===id);if(f.kind==='fixed'&&!areaContains(area,f.fixedSetup?.path?.a))selected.delete(id);}
- if(o.patternId!=='off'&&area&&area.id!=='all'&&p.mountType==='front'&&!selected.size)throw Error('点灯する灯体がありません');
- if(o.disabledFixtureIds)for(const id of o.disabledFixtureIds)selected.delete(id);
- if(fixtureMask)for(const id of selected)if(!fixtureMask.has(id))selected.delete(id);
+ if(!fixtureSelection){
+  if(area&&area.id!=='all'&&p.mountType==='front')for(const id of selected){const f=rig.fixtures.find(f=>f.id===id);if(f.kind==='fixed'&&!areaContains(area,f.fixedSetup?.path?.a))selected.delete(id);}
+  if(o.patternId!=='off'&&area&&area.id!=='all'&&p.mountType==='front'&&!selected.size)throw Error('点灯する灯体がありません');
+  if(o.disabledFixtureIds)for(const id of o.disabledFixtureIds)selected.delete(id);
+  if(fixtureMask)for(const id of selected)if(!fixtureMask.has(id))selected.delete(id);
+ }
  for(const id of p.fixtureIds){const f=rig.fixtures.find(f=>f.id===id),cyc=f.mount.type==='cyc';const eligible=selected.has(id);let aim=point||{u:f.mount.u??(f.mount.side==='shimote'?.65:.35),v:definition?.aimV??f.mount.v??.6,hM:['rim','backlight','side','foot'].includes(o.patternId)?1.2:0},deg=f.beamDeg||50;
+ if(isRoundRig(rig)&&!point&&!backdrop)aim={u:.5,v:.5,hM:1};
  if(backdrop){aim={u:f.mount.u??.5,v:0,hM:Math.min(dims.H*.55,5)};deg=60;if(!pieces.some(x=>x.kind==='curtain'&&x.curtainKind==='cyc'))warnings.push('背景幕がありません。仮想背景面での試し表示です');}
  if(area&&f.kind==='moving')aim={...aim,u:area.minU+(f.mount.u??.5)*(area.maxU-area.minU),v:area.v??aim.v};
  if(o.orientation==='cross'&&supportsCross(rig,p,o)&&f.kind==='moving')aim={...aim,u:area?(area.minU+area.maxU-aim.u):1-aim.u};
@@ -422,7 +510,45 @@ function compose(base,rig,dims,pieces,partId,raw,fixtureMask=null){
   let edge=-dims.W/2,gap=0;for(const [left,right]of spans){gap=Math.max(gap,left-edge);edge=Math.max(edge,right);}gap=Math.max(gap,dims.W/2-edge);
   if(gap>.05)warnings.push('この舞台幅では背景の光に隙間が残る可能性があります。ホリゾント付きの配置も確認してください');
  }
+ applyMainDirection(cue,rig,p,1);
  const meta=cue.simpleComposition?.version===1?clone(cue.simpleComposition):{version:1,parts:{}};meta.parts[partId]={...o,targetPoint:point,warnings:[...new Set(warnings)],generated:clone(Object.fromEntries(p.fixtureIds.map(id=>[id,cue.lights[id]])))};cue.simpleComposition=meta;if(parts(rig).every(p=>meta.parts[p.id]))delete cue.migrationState;
+ return {cue:wasMuted?setEnabled(cue,rig,partId,false).cue:cue,warnings:[...new Set(warnings)]};
+}
+const mainDirections=Object.freeze(['all','12','3','6','9']);
+function mainDirection(cue){return mainDirections.includes(cue?.simpleComposition?.mainDirection)?cue.simpleComposition.mainDirection:'all';}
+function mainFactor(rig,fixture,direction){
+ if(!isRoundRig(rig)||direction==='all'||!mainDirections.includes(direction)||fixture.no<1||fixture.no>16)return 1;
+ const clocks=['12','3','6','9'],side=clocks.indexOf(fixture.mount?.trussId?.replace('round-','')),main=clocks.indexOf(direction);
+ if(side<0)return 1;const distance=(side-main+4)%4;return distance===0?1:distance===2?.5:.7;
+}
+// All intensity multiplication is here. Generated cue values are never used as
+// a second gain input: composition starts at factor 1; a direction edit removes
+// the previous factor first. Gain/adjust retain that already-resolved factor.
+function applyMainDirection(cue,rig,part,previous='all'){
+ if(!isRoundRig(rig))return;
+ const next=mainDirection(cue),meta=cue.simpleComposition?.parts?.[part.id];
+ for(const fid of part.fixtureIds){
+  const f=rig.fixtures.find(f=>f.id===fid),factor=mainFactor(rig,f,next)/(previous===1?1:mainFactor(rig,f,previous));
+  for(const map of [cue.lights,...(previous===1?[]:[meta?.gainBase])])if(map?.[fid])map[fid].level=Math.min(100,Math.round(map[fid].level*factor*1e10)/1e10);
+ }
+ if(previous!==1&&meta){
+  meta.generated=clone(Object.fromEntries(part.fixtureIds.filter(fid=>cue.lights?.[fid]).map(fid=>[fid,cue.lights[fid]])));
+  if(meta.gainApplied)meta.gainApplied=clone(meta.generated);
+ }
+}
+function setMainDirection(base,rig,direction){
+ if(!isRoundRig(rig)||!mainDirections.includes(direction))throw Error('主の向きを確認してください');
+ if(base?.simpleComposition&&base.simpleComposition.version!==1)throw Error('新しい形式の明かりです。詳細で確認してください');
+ const cue=clone(base||{lights:{},groups:[]}),previous=mainDirection(base),warnings=[];
+ cue.simpleComposition=cue.simpleComposition||{version:1,parts:{}};
+ cue.simpleComposition.mainDirection=direction;
+ for(const p of parts(rig)){
+  if(!p.fixtureIds.some(id=>{const f=rig.fixtures.find(f=>f.id===id);return f.no>=1&&f.no<=16;}))continue;
+  if(detailAdjusted(base,rig,p.id)||(base?.groups||[]).some(g=>g.members?.some(id=>p.fixtureIds.includes(id)))){
+   warnings.push('詳細で変えた位置は主の向きを反映していません');continue;
+  }
+  applyMainDirection(cue,rig,p,previous);
+ }
  return {cue,warnings:[...new Set(warnings)]};
 }
 function adjust(base,rig,id,changes){
@@ -499,7 +625,8 @@ function drawLaserType(ctx,project,source,aim,dims,light,level=1){
  L.drawProjected(ctx,project,rays,[light.color],level,100,{alphaScale:1,fill:false,surface:false});return rays;
 }
 function targetStatus(cue,pieces){const warnings=[];for(const value of Object.values(cue?.simpleComposition?.parts||{})){if(!['spot','gobo'].includes(value.patternId)||!value.target?.startsWith('person:'))continue;try{if(JSON.stringify(target(value.target,pieces))!==JSON.stringify(value.targetPoint))warnings.push('対象の配置が変わりました。ピンスポットの位置を選び、適用して再照準してください');}catch(e){warnings.push(e.message);}}return [...new Set(warnings)];}
-function withRig(design,dims,venueType,id,wings){const next=clone(design);next.rig=createRig(dims,venueType,id,wings);next.fixtureGroups=[];delete next.plans;delete next.activePlanRef;
+function withRig(design,dims,venueType,id,wings,context){if(!root.GAMMA_LIGHT_MODEL.supportedDesign(design))root.GAMMA_LIGHT_MODEL.validate(design);const next=clone(design);next.rig=createRig(dims,venueType,id,wings,context);next.version=designVersionForRig(design,next.rig);next.fixtureGroups=[];delete next.plans;delete next.activePlanRef;
+ if(isRoundRig(next.rig))next.stage=clone(dims);
  for(const row of [...next.scenes,...(next.archivedScenes||[])]){const reset=cue=>{const value={...clone(cue||{}),lights:{},groups:[],migrationState:'needs-reset',simpleComposition:{version:1,parts:{}}};delete value.simplePreset;return value;};row.cue=reset(row.cue);for(const q of row.lxq||[])q.cue=reset(q.cue);}
  return next;}
 // Upgrade copies only. Rendering is owned by resolved cues, never recomposed here.
@@ -569,9 +696,10 @@ function upgradeStandardCue(cue,before,after,report){
  }
 }
 function upgradeStandardProject(project,{draftExists=false}={}){
- if(draftExists||!isLegacyStandard(project?.lightingDesign?.rig))return null;
+ if(draftExists||!root.GAMMA_LIGHT_MODEL.supportedDesign(project?.lightingDesign)||!isLegacyStandard(project?.lightingDesign?.rig))return null;
  const next=clone(project),report={uvCues:0,sideFloorCues:0,flashCues:0,flashConflicts:0,designs:0};
  const upgradeDesign=design=>{
+  if(!root.GAMMA_LIGHT_MODEL.supportedDesign(design))return;
   if(isLegacyStandard(design?.rig)){
    const before=design.rig,after=upgradeStandardRig(before),gone=before.fixtures.filter(f=>!after.fixtures.some(n=>n.id===f.id)).map(f=>f.id);
    for(const row of [...(design.scenes||[]),...(design.archivedScenes||[])])for(const cue of [row.cue,...(row.lxq||[]).map(q=>q.cue)])upgradeStandardCue(cue,before,after,report);
@@ -589,11 +717,11 @@ const UPGRADE_NOTICE='標準セットを新しい版へ更新しました。元�
 const upgradingHosts=new WeakSet();
 async function upgradeOpenedShow(host,draftExists,notify){
  const context=host.context();
- if(upgradingHosts.has(host)||context.readOnly||draftExists||context.draftRecoveryUnavailable||Object.keys(context.draftRecords||{}).length||host.recoveryDrafts?.().length||!isLegacyStandard(context.design?.rig))return false;
+ if(!root.GAMMA_LIGHT_MODEL.supportedDesign(context.design)||upgradingHosts.has(host)||context.readOnly||draftExists||context.draftRecoveryUnavailable||Object.keys(context.draftRecords||{}).length||host.recoveryDrafts?.().length||!isLegacyStandard(context.design?.rig))return false;
  // The host owns storage, identity guards and the existing version-copy transaction.
  upgradingHosts.add(host);
  try{await host.beginSimpleCopy(context.design,context.basis,{standardRigUpgrade:true});notify(UPGRADE_NOTICE);return true;}
  finally{upgradingHosts.delete(host);}
 }
-root.GAMMA_PART_LIGHTING=Object.freeze({hasRemovedReferences,DEFAULT_PRESET_ID,STANDARD_RIG_REVISION,NEW_SPOT_POSITIONS,SIDE_HIGH_POSITIONS,isLegacyStandard,upgradeStandardProject,upgradeOpenedShow,UPGRADE_NOTICE,patternDescriptions,searchlightDescriptions,searchlightForms,isSearchlight,searchlightFixtures,searchlightDims,searchlightHasAudience,canUseSimple,rebuildRig,resolveFollowCue,drawLaserType,presets,presetChoices,patterns,availableParts,createRig,compatible,parts,defaults,compose,migrateLegacy,sideIds,eligibleFixtures,countedFixtures,lampCountChoices,displayedCount,displayedSpread,adjust,detailAdjusted,withRig,gain,setEnabled,targetStatus,assessStage,areas,displayOptions,supportsArea,supportsCross,areaChoices,fixtureStates});
+root.GAMMA_PART_LIGHTING=Object.freeze({mainDirections,mainDirection,mainFactor,setMainDirection,ROUND_PRESET_ID,ROUND_RIG_REVISION,roundNames,isRoundRig,createRoundRig,centerClearance,designVersionForRig,hasRemovedReferences,DEFAULT_PRESET_ID,STANDARD_RIG_REVISION,NEW_SPOT_POSITIONS,SIDE_HIGH_POSITIONS,isLegacyStandard,upgradeStandardProject,upgradeOpenedShow,UPGRADE_NOTICE,patternDescriptions,searchlightDescriptions,searchlightForms,isSearchlight,searchlightFixtures,searchlightDims,searchlightHasAudience,canUseSimple,rebuildRig,resolveFollowCue,drawLaserType,presets,presetChoices,patterns,availableParts,createRig,compatible,parts,defaults,compose,migrateLegacy,sideIds,eligibleFixtures,countedFixtures,lampCountChoices,displayedCount,displayedSpread,adjust,detailAdjusted,withRig,gain,setEnabled,targetStatus,assessStage,areas,displayOptions,supportsArea,supportsCross,areaChoices,fixtureStates,savedFixtureIds});
 })(typeof window==='undefined'?globalThis:window);
