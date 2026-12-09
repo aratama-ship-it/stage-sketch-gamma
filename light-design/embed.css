@@ -111,27 +111,29 @@ html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar { column-gap: 10
 /* 段を試している間（fitFigbar）に帯の最小幅が .body を押し広げ、その幅で図のキャンバスが作られて戻らなくなるのを防ぐ
    （1440→1100 へ縮めたとき、帯が窓より68px広いまま残った・2026-10-07 実測）。帯と本文は窓の幅を超えない。 */
 html[data-gamma-embedded] .body, html[data-gamma-embedded] .figbar { min-width: 0; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar:not([data-fit="center"]):not([data-fit="wrap"]) { grid-template-columns: auto minmax(0, 1fr) auto; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar:not([data-fit="center"]):not([data-fit="wrap"]) > .scenebox { grid-column: 2; grid-row: 1; justify-self: center; max-width: 100%; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar:not([data-fit="wrap"]) .gamma-light-actions { grid-column: 3; grid-row: 1; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="noname"] .qnow em,
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="noname"] .sno-word,
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="nums"] .qnow em,
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="nums"] .sno-word,
-/* #scenerow を足すのは、gamma-ui-tokens.css の :is(.qnav, #scene-prev, …)（ID の強さ）に勝つため */
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="nums"] #scenerow .qnav,
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="noname"] #scenerow #allscenes { display: none; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar { grid-template: minmax(max(34px, 2.4 * clamp(13px,1.1vw,16px)), auto) auto / max-content repeat(2, var(--icon-sm,34px)) minmax(0, 1fr) max-content; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar > #scenerow {
+  display: grid !important; grid-area: 1 / 2 / 3 / -1; grid-template: subgrid / subgrid;
+  align-self: stretch; align-items: start; gap: normal 12px;
+}
+html[data-gamma-embedded][data-gamma-light-mode="move"] #scenenav { grid-area: 1 / 1 / 2 / -1; align-items: start; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] #scenerow > :is(#q-prev,#q-next,#qnow) { grid-row: 2; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] .gamma-light-actions { grid-area: 2 / -2; }
+/* 描画時間の桁が変わっても、右列から中央の送りを押し動かさない。 */
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar .gamma-light-actions #runtime-status {
+  flex: none; width: 18em; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-gamma-embedded][data-gamma-light-mode="move"] #qsep { display: none; }
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="norun"] #runtime-status,
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="noname"] #runtime-status,
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="nums"] #runtime-status,
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] #runtime-status {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="nums"] .sno { border: 1px solid var(--line-dark); padding: 0 9px; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="nums"] > .scenebox { gap: 8px; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] { grid-template-columns: minmax(0, 1fr) auto; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] > .scenebox { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] .gamma-light-actions { grid-column: 2; grid-row: 1; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] { grid-template-columns: repeat(2, var(--icon-sm,34px)) minmax(0, 1fr) max-content; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] > #scenerow { grid-column: 1 / -1; grid-row: 2 / 4; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] > .fb:first-child { grid-column: 1 / 4; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] .gamma-light-actions { grid-row: 1; }
 
 /* 修正バッチ 2026-10-07 #14: 状態の行（未適用・控え・警告）は灯体情報パネルの最下部、操作の結果（#insp-log）の上。 */
 html[data-gamma-embedded] #panel-insp .gamma-light-state-row {
@@ -336,6 +338,11 @@ html[data-gamma-light-mode=move] .leftcol { overflow:auto; }
 .gamma-stack-panel > .gamma-stack-body { display:flex; flex-direction:column; gap:var(--gamma-gap); }
 .gamma-stack-panel > .gamma-stack-body > :is(.inspbody,.lxbody,.list) { flex:0 0 auto; overflow:visible; max-height:none; }
 html[data-gamma-light-mode=place] .gamma-stack-panel > :is(.gamma-stack-head,.gamma-stack-height) { display:none; }
+/* 配置では高さの取っ手がないため、機材欄の外枠で必要な分だけ縦に送る。 */
+html[data-gamma-light-mode=place] #panel-fixtures { overflow-x:hidden; overflow-y:auto; }
+html[data-gamma-light-mode=place] #panel-fixtures > .gamma-stack-body {
+  height:auto!important; flex:0 0 auto; overflow:visible;
+}
 html[data-gamma-light-mode=move] .gamma-stack-panel > .gamma-stack-body > #fixture-list-title { display:none; }
 /* L1: optional shared columns; LXQ spans both columns at their foot. */
 html[data-gamma-light-mode=move] .figgrid:not([data-solo=side]) > .leftcol.gamma-stack-columns[data-stack-layout=split] { display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; }
@@ -378,7 +385,9 @@ html[data-gamma-embedded] #scenerow :is(.sno,.sno b,.sno-name,.qnow,.qcue,.qnow 
 html[data-gamma-embedded] #scenerow .sno-word {color:var(--milk-dim)}
 html[data-gamma-embedded] #scenerow .sno-name {display:block;min-width:0;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}
 html[data-gamma-embedded] #scenerow .sno :is(b,.sno-word) {flex:none}
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar:not([data-fit="center"]) #scenerow .sno-name {max-width:4ch}
+html[data-gamma-embedded][data-gamma-light-mode="move"] #scenerow :is(.sno,.qnow) { flex: 1 1 0; width: auto; text-align: start; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] #scenerow .qnow { min-height: var(--icon-sm,34px); align-items: center; }
+html[data-gamma-embedded][data-gamma-light-mode="move"] #scenerow :is(.sno-name,.qnow em,.qdraft) { max-width: none; overflow: visible; text-overflow: unset; white-space: normal; overflow-wrap: anywhere; }
 html[data-gamma-embedded] #scenerow :is(.sno,.scenenav) {min-width:0}
 
 html[data-gamma-embedded] .figbar[data-fit="center"] #scenerow .qnow em {max-width:none}

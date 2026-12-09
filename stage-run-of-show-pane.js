@@ -21,7 +21,15 @@
   const editor=()=>frame?.contentWindow?.GAMMA_RUN_OF_SHOW_EDITOR;
   const workspace=frame?.parentElement,loadingText=workspace?.querySelector('.gamma-ros-loading');
   let loadingObserver=null,pendingCueSheet=null,pendingPrint=null;
-  function openPendingCueSheet(){if(pendingCueSheet && editor()?.showCueSheet){const request=pendingCueSheet;pendingCueSheet=null;editor().showCueSheet(request.kind,request.key);}}
+  function openPendingCueSheet(){
+    const cueEditor=editor();
+    if(!pendingCueSheet||!cueEditor?.showCueSheet)return;
+    const request=pendingCueSheet;
+    pendingCueSheet=null;
+    // Access can change while the run-of-show iframe loads.
+    if(request.auto&&window.SHOSAI_STAGE_CUE_SHEET_HOST?.readOnly?.()===false)return;
+    cueEditor.showCueSheet(request.kind,request.key);
+  }
   function syncLoading(){
     const doc=frame.contentDocument,paperState=doc?.getElementById('pagination-status')?.dataset.state;
     // Continuous entry never paginates, so it reports state "free" instead of the pages-ready class.
@@ -40,13 +48,13 @@
     }
   });
   window.GAMMA_RUN_OF_SHOW_PANE={
-    open(){if(!loaded){workspace.dataset.loading='true';syncLoading();frame.src='run-of-show/index.html?v=20261128-int43';loaded=true;}else if(!editor()?.hasDraft())editor()?.refreshIfChanged?.();},
+    open(){if(!loaded){workspace.dataset.loading='true';syncLoading();frame.src='run-of-show/index.html?v=20261208-v0422';loaded=true;}else if(!editor()?.hasDraft())editor()?.refreshIfChanged?.();},
     printRunOfShow(win){
       if(pendingPrint)return Promise.reject(Error(text('印刷用ページを準備しています…')));
       return new Promise((resolve,reject)=>{pendingCueSheet=null;pendingPrint={win,resolve,reject};this.open();syncLoading();});
     },
     finish(){return !editor()||editor().finish();},
-    showCueSheet(kind,key){pendingCueSheet={kind,key};openPendingCueSheet();},
+    showCueSheet(kind,key,{auto=false}={}){pendingCueSheet={kind,key,auto};openPendingCueSheet();},
     showRunOfShow(){pendingCueSheet=null;return editor()?.showRunOfShow?.();},
     summary(value){if(lite){summary=value;paintBands();}},
     openScene(row){

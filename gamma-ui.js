@@ -694,6 +694,9 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
       trigger.setAttribute('role','combobox'); trigger.setAttribute('aria-haspopup','listbox'); trigger.setAttribute('aria-expanded','false');
       const text = document.createElement('span'); trigger.append(text);
       const list = document.createElement('span'); list.className = 'gamma-short-select-list'; list.hidden = true;
+      // The native options own translation. The trigger and list mirror them.
+      text.setAttribute('data-no-i18n', '');
+      list.setAttribute('data-no-i18n', '');
       // The iframe's scroll/diagram panes clip ordinary absolute-positioned menus.
       // Keep the same component and DOM ancestry, but render these menus in the top layer.
       const topLayer = framePicker && typeof list.showPopover === 'function';
@@ -718,30 +721,34 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
         text.textContent=select.selectedOptions[0]?.textContent || '';
         trigger.disabled=select.disabled;
         trigger.setAttribute('aria-label',select.getAttribute('aria-label') || label);
-        if (select.disabled || !select.isConnected || !visible(trigger)) close(false);
-        list.replaceChildren();
+        if (opened && (select.disabled || !select.isConnected || !visible(trigger))) close(false);
+        while (list.children.length > select.options.length) list.lastElementChild.remove();
         [...select.options].forEach((option,index)=>{
-          const button=document.createElement('button');button.type='button';button.setAttribute('role','option');
+          let button=list.children[index];
+          if (!button) {
+            button=document.createElement('button');button.type='button';button.setAttribute('role','option');
+            button.dataset.index=String(index);
+            button.addEventListener('click',event=>{
+              event.preventDefault();
+              if(!select.options[index] || select.options[index].disabled || select.disabled)return;
+              select.selectedIndex=index;
+              // Return focus before change handlers can rebuild options or disable a loading field.
+              close(true); select.dispatchEvent(new Event('change',{bubbles:true}));
+              if (select.isConnected) { sync(); close(true); }
+              else {
+                close(false); enhanceControls(document.body);
+                const replacement = [...document.querySelectorAll(shortSelects)].find(next =>
+                  select.id ? next.id === select.id : next.getAttribute('aria-label') === label);
+                const target = replacement?.closest('.gamma-short-select')?.querySelector('.gamma-short-select-trigger');
+                target?.focus({preventScroll:true});
+                requestAnimationFrame(() => { if (target?.isConnected && visible(target)) target.focus({preventScroll:true}); });
+              }
+            });
+            list.append(button);
+          }
           button.setAttribute('aria-selected',String(option.selected));button.disabled=option.disabled;
-          button.textContent=option.textContent;button.dataset.index=String(index);
+          if (button.textContent !== option.textContent) button.textContent=option.textContent;
           if (framePicker) button.title=option.textContent;
-          button.addEventListener('click',event=>{
-            event.preventDefault();
-            if(option.disabled||select.disabled)return;
-            select.selectedIndex=index;
-            // Return focus before change handlers can rebuild options or disable a loading field.
-            close(true); select.dispatchEvent(new Event('change',{bubbles:true}));
-            if (select.isConnected) { sync(); close(true); }
-            else {
-              close(false); enhanceControls(document.body);
-              const replacement = [...document.querySelectorAll(shortSelects)].find(next =>
-                select.id ? next.id === select.id : next.getAttribute('aria-label') === label);
-              const target = replacement?.closest('.gamma-short-select')?.querySelector('.gamma-short-select-trigger');
-              target?.focus({preventScroll:true});
-              requestAnimationFrame(() => { if (target?.isConnected && visible(target)) target.focus({preventScroll:true}); });
-            }
-          });
-          list.append(button);
         });
       };
       const open = () => {sync();if(trigger.disabled)return;
@@ -788,13 +795,7 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
       select.addEventListener('change',sync);
       const observer = new MutationObserver(sync);
       observer.observe(select,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','selected','aria-label']});
-      const record = { select, refresh() {
-        text.textContent = select.selectedOptions[0]?.textContent || '';
-        trigger.disabled = select.disabled;
-        trigger.setAttribute('aria-label',select.getAttribute('aria-label') || label);
-        [...list.children].forEach((button,index) => button.setAttribute('aria-selected',String(index === select.selectedIndex)));
-        if (select.disabled) close(false);
-      }, dispose() {
+      const record = { select, refresh: sync, dispose() {
         observer.disconnect(); select.removeEventListener('change',sync);
         window.removeEventListener('keydown',onKey,true);
         document.removeEventListener('pointerdown',onPointer,true);

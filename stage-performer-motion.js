@@ -121,6 +121,23 @@
     return { entry: { from: { ...entry.from }, to: { ...entry.to }, ctrl: entry.ctrl ? { ...entry.ctrl } : null },
       size: { width: size.width, depth: size.depth }, table, length };
   }
+  function planPerformerTransitionPaths(movers, size, heights) {
+    const motion = root.STAGE_PERFORMER_MOTION;
+    const paths = new Map();
+    let longest = 0;
+    if (!motion?.buildRoutePath) return { paths, longest };
+    for (const entry of movers) {
+      if (entry.piece.type !== "performer" || entry.stationary
+          || heights.get(entry.sourcePiece) > 0.05
+          || (!entry.exit && heights.get(entry.piece) > 0.05)) continue;
+      const path = motion.buildRoutePath(entry, size);
+      if (path.length > 0) {
+        paths.set(entry, path);
+        longest = Math.max(longest, path.length);
+      }
+    }
+    return { paths, longest };
+  }
   function planWalk(entry, size, options = {}) {
     const path = options.path || buildRoutePath(entry, size);
     const { length } = path;
@@ -391,5 +408,5 @@
     const reverse = transition.sourceSceneId === toSceneId;
     return transition.start + (transition.end - transition.start) * (reverse ? 1 - clamp(progress) : clamp(progress));
   }
-  root.STAGE_PERFORMER_MOTION = Object.freeze({ standard, upright, twoBone, samplePoseTransition, angleMix, route, routeDistance, buildRoutePath, pointAt, progress, planWalk, sampleWalk, planJog, sampleJog, sample, smooth, blackoutPhase, transitionSeconds });
+  root.STAGE_PERFORMER_MOTION = Object.freeze({ standard, upright, twoBone, samplePoseTransition, angleMix, route, routeDistance, buildRoutePath, planPerformerTransitionPaths, pointAt, progress, planWalk, sampleWalk, planJog, sampleJog, sample, smooth, blackoutPhase, transitionSeconds });
 })(typeof window === 'undefined' ? globalThis : window);

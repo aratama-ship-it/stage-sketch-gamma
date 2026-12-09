@@ -44,6 +44,7 @@
   }
   function createSession({pricingUrl=PRICING}={}){
     const storage=memoryStorage(),sessionStorage=memoryStorage(),installed=new WeakSet(),cleanups=new Set();
+    const manualDownloads=new WeakSet();
     let dirty=false,interacted=false,owner=null,ui=null,returnFocus=null,closed=false;
     function closeGuide(){if(!ui)return;ui.modal.close();ui.modal.hidden=true;ui.backdrop.hidden=true;owner.GAMMA_UI?.layers.sync();returnFocus?.focus?.();}
     function render(){
@@ -85,6 +86,11 @@
     }
     const session={active:true,ready:true,storage,sessionStorage,message:LABEL,label:LABEL,
       markChanged:()=>{if(interacted&&!closed)dirty=true;},dirty:()=>dirty,showGuide,closeGuide,
+      clickAiDraftManualDownload(link){
+        if(link.download!=='stage-sketch-ai-manual.md'||!link.href.startsWith('blob:'))throw Error('Invalid AI manual download');
+        manualDownloads.add(link);
+        try{link.click();}finally{manualDownloads.delete(link);}
+      },
       onDispose:fn=>cleanups.add(fn),
       decision:(feature='edit')=>({allowed:['edit','view'].includes(feature),reason:'preview-no-save'}),
       install(win){
@@ -105,7 +111,7 @@
           '@media print { html[data-gamma-browser-preview="true"] body { display:none !important; } }');
         win.document.head.append(printStyle);
         const recovery=url=>/(?:^|\/)storage-recovery\.html(?:[?#]|$)/.test(String(url||''));
-        const blocked=link=>link?.hasAttribute?.('download')||/^(?:blob:|data:)/.test(link?.href||'')||recovery(link?.href);
+        const blocked=link=>!manualDownloads.has(link)&&(link?.hasAttribute?.('download')||/^(?:blob:|data:)/.test(link?.href||'')||recovery(link?.href));
         const anchor=win.HTMLAnchorElement?.prototype;
         if(anchor){const click=anchor.click;anchor.click=function(){if(blocked(this)){showGuide();return;}return click.call(this);};}
         const stop=event=>{event.preventDefault();event.stopImmediatePropagation();showGuide();};
@@ -275,14 +281,14 @@
   // flag to true to expose the retained switch, count ruler and editing tools.
   // This is presentation policy; never use it to normalize saved show values.
   // POLICY_CURRENT §2: enable only with the first paid release, on Pages only.
-  const RELEASE_FEATURES = Object.freeze({countTimeline:false,browserPreview:true,assistTrial:false});
+  const RELEASE_FEATURES = Object.freeze({countTimeline:false,browserPreview:true,assistTrial:false,rehearsal:false});
   const PREVIEW_NOTICE_FROM = '';
   const PREVIEW_PRICING_URL = 'https://stagesketch.app/#start';
   const ALL_TABS = Object.freeze(["normal","venue-setup","light-placement","light-design","script","3d","run-of-show","rehearsal"]);
   const ALL_ON = Object.freeze({idleAreas:true,arrowTool:true,memoTool:true,penTool:true,lightRender:true,fpv:true,timeline:true,audio:true,cues:true,share:true,cueSheet:true,venueLighting:true,scriptEditor:true,formations:true,sceneAlternatives:true,routeTool:true,machinery:true});
   const common = {tabs:ALL_TABS,dropScripts:[],dropStyles:[],features:ALL_ON,hiddenPanels:[]};
   const edition = (key,file,label,scope={}) => Object.freeze({...common,file,label,title:`舞台スケッチ γ ${label} | Stage Sketch Gamma ${label}`,h1:`舞台スケッチ γ ${label}`,...scope});
-  const EDITIONS = Object.freeze({studio:edition("studio","stage.html","Studio"),company:edition("company","company.html","Company"),lite:edition("lite","run.html","Lite",{
+  const EDITIONS = Object.freeze({studio:edition("studio","stage.html","Studio",{title:"舞台スケッチ γ | Stage Sketch Gamma",h1:"舞台スケッチ γ"}),company:edition("company","company.html","Company"),lite:edition("lite","run.html","Lite",{
     tabs:["normal","venue-setup","run-of-show"],
     dropScripts:["stage-first-person-loader.js", "stage-fixture-body.js", "stage-lighting-plans.js", "stage-lighting-plan-overlay.js", "light-design/rig-engine.js", "light-design/laser-effects.js", "stage-light-eval.js", "stage-light-receiver.js", "stage-light-render.js", "gamma-light-cue-overlay.js", "stage-cue-sheet.js", "stage-vox-panel.js", "stage-script-editor.js", "stage-timeline.js", "stage-session.js", "stage-study-owner.js", "stage-usage.js", "gamma-formation.js", "gamma-formation-model.js", "gamma-formation-presets.js", "stage-scene-alternatives-ui.js"],
     dropStyles:["stage-script-editor.css","stage-vox-panel.css","gamma-formation.css"],
@@ -292,6 +298,7 @@
   if(typeof module!=="undefined" && module.exports) module.exports=api;
   root.GAMMA_EDITIONS=api;
   if(root.document){
+    root.document.documentElement.dataset.rehearsalHidden = String(!RELEASE_FEATURES.rehearsal);
     root.GAMMA_BROWSER_PREVIEW_MODEL?.initialize(root);
     const key=api.detect(root.document);
     if(key === "lite" && !root.GAMMA_BROWSER_PREVIEW?.active) { try { if(!localStorage.getItem("gamma:shosai-stage-lang")) { const lang=localStorage.getItem("gamma:run:language"); if(["ja","en"].includes(lang)) localStorage.setItem("gamma:shosai-stage-lang",lang); } } catch (_) {} }
@@ -368,12 +375,35 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     }catch(_){return {ok:false,error:'invalid-license'};}
   }
   function createAccess({storage,config,wallNow=()=>Date.now(),elapsedNow=()=>performance.now(),changed=()=>{}}) {
-    const key='gamma:license:v1', deviceKey='gamma:license:device:v1';
+    const key='gamma:license:v1', deviceKey='gamma:license:device:v1', markKey='gamma:license:logout:v1';
     let cache=null,claims=null,state=config.required?'unverified':'legacy',error='',wall=wallNow(),elapsed=elapsedNow(),anchor=0,locked=false;
     let device; try{device=config.device||storage.getItem(deviceKey);if(!DEVICE.test(device||'')){device=crypto.randomUUID();storage.setItem(deviceKey,device);}}
     catch(_){error='storage';state=config.required?'unverified':'legacy';}
     const now=()=>Math.max(wallNow(),anchor+Math.max(0,wallNow()-wall,elapsedNow()-elapsed));
     function readStored(raw=storage.getItem(key)){return raw?JSON.parse(raw):null;}
+    // Logout mark: its own key, so a tab that predates it cannot overwrite it with a receipt.
+    // It is never removed: a logout writes a new id with open:true, a new online check
+    // lifts it by writing open:false under the same id. The id tells a check whether a
+    // logout happened while it was waiting, even after a later sign-in.
+    // An unreadable value is an open mark. Storage that cannot be read gives
+    // failed:true: restore and clear treat it as no mark, every comparison changes nothing.
+    function readLogoutMark(){
+      let raw;try{raw=storage.getItem(markKey);}catch(_){return {id:'',open:false,failed:true};}
+      if(raw===null||raw===undefined)return {id:'',open:false};
+      try{const mark=JSON.parse(raw);if(mark&&mark.v===1&&typeof mark.id==='string'&&mark.id)return {id:mark.id,open:typeof mark.open==='boolean'?mark.open:true};}catch(_){}
+      return {id:'?',open:true};
+    }
+    function writeLogoutMark(id,open){
+      try{storage.setItem(markKey,JSON.stringify({v:1,id,at:Date.now(),open}));}catch(_){return false;}
+      const mark=readLogoutMark();return !mark.failed&&mark.id===id&&mark.open===open;
+    }
+    const newMarkId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    // memoryMark: the mark id when the grant in memory was taken. confirmedAfter: the
+    // logout id after which this tab passed a new online check. Both live in memory only.
+    let memoryMark='',confirmedAfter=null;
+    // A logout since the memory was taken (a new id, even if a sign-in closed it since),
+    // or an open mark this tab was not confirmed after. An unreadable mark proves nothing.
+    const loggedOutSinceMemory=mark=>!mark.failed&&(mark.id!==memoryMark||(mark.open&&mark.id!==confirmedAfter));
     function adoptStoredDenial(raw){
       if(!claims||!cache||cache.denied)return false;
       let stored;
@@ -385,13 +415,27 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
       state='renewal-required';
       return true;
     }
-    function persist(){
+    // Returns the text written, or undefined when nothing was written.
+    function persist(fresh=false,unmarking=false){
       if(!cache)return;
+      // While this device is logged out, or when the memory is from before a later
+      // logout (even one closed by a new sign-in), nothing writes a receipt. The one
+      // exception is a new online check closing the mark (internal only).
+      if(!unmarking){const mark=readLogoutMark();if(mark.failed||mark.open||mark.id!==memoryMark)return;}
+      // Only a newly accepted grant may create the receipt. A checkpoint or denial
+      // never writes back one that a logout removed or another account replaced.
+      if(!fresh){
+        const raw=storage.getItem(key);if(raw===null)return;
+        let stored;try{stored=JSON.parse(raw);}catch(_){/* Unreadable: overwrite as before. */}
+        if(stored&&typeof stored==='object'&&stored.account!==cache.account)return;
+      }
       const adopted=adoptStoredDenial();
       cache.observed=Math.max(cache.observed||0,now());
       cache.wall=Math.max(cache.wall||0,wallNow());
-      storage.setItem(key,JSON.stringify(cache));
+      const text=JSON.stringify(cache);
+      storage.setItem(key,text);
       if(adopted)changed();
+      return text;
     }
     function read(){
       if(claims&&!locked&&now()>=accessUntil(claims)){locked=true;state='renewal-required';error='renewal-required';changed();}
@@ -400,33 +444,132 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
         paymentEnded:claims&&locked&&error==='renewal-required'&&claims.paymentIssue&&now()>=claims.paymentIssue.graceUntil?claims.paymentIssue:null,device});
     }
     function deny(reason){locked=true;state='renewal-required';error=reason;if(cache){cache.denied=reason;try{persist();}catch(_){/* Retain the last signed grant. */}}changed();return false;}
-    async function accept(value,{restoring=false,nonce}={}) {
-      if(config.required!==true)return deny('license-unavailable');
-      const account=value?.account;
-      if(cache&&account===cache.account&&value?.token===cache.token&&claims&&!restoring){read();return !locked;}
-      const checked=await verify(value?.token,{...config,device,account,nonce,minimumSequence:cache?.account===account?cache.seq:0});
-      if(!checked.ok)return deny('invalid-license');
-      const c=checked.claims;
-      if(!restoring&&cache?.account===account&&c.seq<=cache.seq)return deny('replay');
-      claims=c;anchor=restoring?Math.max(c.iat,Number(value.observed)||c.iat):c.iat;
-      wall=wallNow();elapsed=elapsedNow();locked=false;state='licensed';error='';
+    // Take a verified grant into memory.
+    // carryTime: keep the observed/wall times a restored receipt keeps (the Mac grant that closes a mark).
+    function take(value,c,restoring,markId,carryTime=false){
+      const account=value.account,carry=restoring||carryTime;memoryMark=markId;
+      claims=c;anchor=carry?Math.max(c.iat,Number(value.observed)||c.iat):c.iat;
+      wall=wallNow();elapsed=elapsedNow();locked=false;state='licensed';error='';confirmedAfter=null;
       cache={account,token:value.token,seq:c.seq,observed:anchor,wall};
-      if(restoring){
+      if(carry){
         if(value.denied)return deny(value.denied);
         if(!Number.isFinite(value.wall)||wall<value.wall)return deny('clock-rollback');
         anchor+=Math.max(0,wall-value.wall);
       }
-      try{persist();}catch(_){return deny('storage');}read();changed();return !locked;
+      return true;
     }
-    return Object.freeze({read,device,accept,deny,
-      async restore(){
-        // Roll-forward build with no trust at all (required:false, no issuer, no keys): never read a paid grant cached by an earlier required build; it stays on disk untouched.
-        if(config.required!==true&&!config.issuer&&!Object.keys(config.keys||{}).length)return read();
-        let hadGrant=false;
-        try{const raw=storage.getItem(key);hadGrant=Boolean(raw);if(raw){cache=readStored(raw);await accept(cache,{restoring:true});}}
-        catch(_){if(config.required||hadGrant||cache)deny('invalid-license');}return read();
+    // logoutMark: the mark id read when the check started (renew and the Mac cached
+    // request pass it). Only an online check that passes one may lift an open mark.
+    async function accept(value,{restoring=false,nonce,logoutMark,carryTime=false}={}) {
+      if(config.required!==true)return deny('license-unavailable');
+      const m0=readLogoutMark(),given=typeof logoutMark==='string';
+      // Logged out: a restored receipt (Web or the Mac cached one) or a direct call is not taken in.
+      if(m0.open&&(restoring||!given))return false;
+      const idStart=given?logoutMark:m0.id;
+      const account=value?.account;
+      if(!m0.open&&cache&&account===cache.account&&value?.token===cache.token&&claims&&!restoring){read();return !locked;}
+      const checked=await verify(value?.token,{...config,device,account,nonce,minimumSequence:cache?.account===account?cache.seq:0});
+      const m1=readLogoutMark();
+      // The mark cannot be read now: nothing changes.
+      if(m1.failed)return false;
+      // A logout happened while this was waiting (even if a sign-in followed): drop
+      // the late result. Memory goes only when it is itself from an older logout.
+      if(m1.id!==idStart||(m1.open&&(restoring||!given))){if(cache&&memoryMark!==m1.id){forget();changed();}return false;}
+      if(!checked.ok)return deny('invalid-license');
+      const c=checked.claims;
+      if(!restoring&&cache?.account===account&&c.seq<=cache.seq)return deny('replay');
+      // While the mark is open, an expired grant is not taken into memory.
+      if(m1.open&&Math.max(wallNow(),c.iat)>=accessUntil(c))return false;
+      // The memory and confirmation as they were, kept in case the mark cannot be read while lifting.
+      const before={cache,claims,state,error,wall,elapsed,anchor,locked,memoryMark,confirmedAfter};
+      if(take({...value,account},c,restoring,m1.id,carryTime===true)!==true)return false;
+      if(m1.open)return liftLogoutMark(m1.id,before);
+      try{persist(true);}catch(_){return deny('storage');}read();changed();return !locked;
+    }
+    // A new online check that started after the logout passed every check: write
+    // the receipt, confirm it, and only then close the same mark it started under.
+    function liftLogoutMark(id,before){
+      // An expired grant never lifts the mark.
+      read();if(locked){changed();return false;}
+      // The mark cannot be read: skip this grant. The earlier memory and confirmation
+      // come back only if they belong to the generation last read here (id); an earlier
+      // memory from another generation is dropped, since a different id was read.
+      const keep=()=>{
+        if(before.cache&&before.memoryMark!==id&&before.confirmedAfter!==id){forget();changed();return false;}
+        ({cache,claims,state,error,wall,elapsed,anchor,locked,memoryMark,confirmedAfter}=before);changed();return false;
+      };
+      let mark=readLogoutMark();
+      if(mark.failed)return keep();
+      if(mark.id!==id){forget();changed();return false;}
+      let written;
+      try{written=persist(true,true);if(written!==undefined&&storage.getItem(key)!==written)written=undefined;}catch(_){written=undefined;}
+      mark=readLogoutMark();
+      if(mark.failed)return keep();
+      if(mark.id!==id){
+        // Logged out again meanwhile: remove only the receipt this tab wrote.
+        if(written!==undefined){try{if(storage.getItem(key)===written)storage.removeItem(key);}catch(_){/* The open mark still stops every restore. */}}
+        forget();changed();return false;
+      }
+      // Written: close the mark, then use what reading it back shows.
+      if(written!==undefined)writeLogoutMark(id,false);
+      const after=readLogoutMark();
+      if(after.failed)return keep();
+      if(after.id!==id){
+        // Another logout: no editing on this result.
+        if(written!==undefined){try{if(storage.getItem(key)===written)storage.removeItem(key);}catch(_){/* An open mark still stops every restore. */}}
+        forget();changed();return false;
+      }
+      // Still open under the same id (not written, or not closed): this tab passed the
+      // check after this logout and stays editable (confirmedAfter), as in L10.
+      confirmedAfter=id;
+      read();changed();return !locked;
+    }
+    function forget(){cache=null;claims=null;locked=false;state=config.required?'unverified':'legacy';error='';confirmedAfter=null;}
+    async function restore(){
+      // Roll-forward build with no trust at all (required:false, no issuer, no keys): never read a paid grant cached by an earlier required build; it stays on disk untouched.
+      if(config.required!==true&&!config.issuer&&!Object.keys(config.keys||{}).length)return read();
+      // Logged out on this device: no receipt is read or checked.
+      const mark=readLogoutMark();if(mark.open)return read();
+      let hadGrant=false;
+      try{const raw=storage.getItem(key);hadGrant=Boolean(raw);if(raw){memoryMark=mark.id;cache=readStored(raw);await accept(cache,{restoring:true});}}
+      catch(_){if(config.required||hadGrant||cache)deny('invalid-license');}return read();
+    }
+    // A logout since the memory was taken drops the memory at once. Returns true
+    // when this tab is now logged out by another tab.
+    function dropIfLoggedOut(){
+      const mark=readLogoutMark();
+      if(!cache){if(mark.open&&!mark.failed)changed();return mark.open&&!mark.failed;}
+      if(!loggedOutSinceMemory(mark))return false;
+      forget();changed();return true;
+    }
+    return Object.freeze({read,device,accept,deny,restore,
+      // Logout: mark the device as logged out (a new id), drop the memory and remove
+      // the receipt. Success means the mark was written and read back.
+      clear(){
+        let marked=writeLogoutMark(newMarkId(),true);
+        forget();
+        try{storage.removeItem(key);}catch(_){/* Checked below. */}
+        // A full storage may accept the mark once the receipt is gone.
+        if(!marked)marked=writeLogoutMark(newMarkId(),true);
+        let removed=false;try{removed=storage.getItem(key)===null;}catch(_){removed=false;}
+        changed();return {marked,removed};
       },
-      storageChanged(changedKey,raw){if(changedKey===key&&adoptStoredDenial(raw))changed();},
+      // The mark as it stands now ({id,open}); renew passes its id back to accept.
+      logoutMark:readLogoutMark,
+      // Returns true when another tab's logout dropped this tab to view only.
+      storageChanged(changedKey,raw){
+        // Another tab logged out: stop editing here as well (the value is read again).
+        if(changedKey===markKey)return raw!==null&&raw!==undefined&&dropIfLoggedOut();
+        if(changedKey!==key)return false;
+        if(cache&&dropIfLoggedOut())return true;
+        // A removed receipt alone (for example a settings reset) keeps a valid memory.
+        // Another account's receipt is not taken in either (until a reload, as before).
+        if(raw===null||raw===undefined)return false;
+        if(adoptStoredDenial(raw))changed();
+        return false;
+      },
+      // Back/forward cache and a tab shown again: check the mark. Returns true as above.
+      revisit(){return Boolean(cache)&&dropIfLoggedOut();},
       checkpoint(){try{persist();}catch(_){deny('storage');}},
       decision(){return {allowed:read().state==='licensed'||state==='legacy',reason:error||'license-required'};},
       remaining(){read();return claims&&!locked?Math.max(0,accessUntil(claims)-now()):null;},
@@ -449,13 +592,21 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
   if(/\/storage-recovery\.html$/.test(root.location?.pathname||''))return;
   const config=root.GAMMA_LICENSE_CONFIG||{required:false,keys:{},issuer:''};
   const configurationReady=config.required===true&&Boolean(config.issuer)&&Object.keys(config.keys||{}).length>0;
-  const store={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
+  // Mac only: the bundled licence setting could not be read. Licence required,
+  // not verified, never editable, decided in memory before any device setup:
+  // no device or licence storage, no Web Locks/IndexedDB, no bridge, no network.
+  // Any other or missing state keeps the existing path.
+  const unreadable=config.state==='unreadable';
+  const inertState=Object.freeze({state:'unverified',error:'config-unreadable',plan:null,user:'',until:null,nextRenewalAt:null,paymentIssue:null,paymentEnded:null,device:''});
+  const inertAccess=()=>Object.freeze({read:()=>inertState,device:'',accept:async()=>false,deny:()=>false,restore:async()=>inertState,
+    storageChanged(){},checkpoint(){},decision:()=>({allowed:false,reason:'config-unreadable'}),remaining:()=>null,needsCheck:()=>false,networkFailure(){}});
+  const store={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)};
   let access=null;
   const makeAccess=device=>root.GAMMA_LICENSE_MODEL.createAccess({storage:store,config:device?{...config,device}:config,changed:()=>root.dispatchEvent(new Event('gamma-license-change'))});
   // Serialize first-tab registration without hardware fingerprints. Native uses
   // its Keychain UUID. Web Locks is preferred; the dedicated IDB transaction is
   // the fallback for supported engines without that API.
-  const deviceReady=(async()=>{
+  const deviceReady=unreadable?Promise.resolve(access=inertAccess()):(async()=>{
     if(config.device){access=makeAccess(config.device);return;}
     if(root.navigator?.locks?.request){await root.navigator.locks.request('gamma-license-device-v1',()=>{access=makeAccess();});return;}
     if(root.indexedDB){
@@ -500,8 +651,10 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
   function text(el,source){translated.set(el,source);el.textContent=tx(source);return el;}
   new MutationObserver(()=>{for(const [el,source] of translated)el.textContent=tx(source);render();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   let pending=null,initialization=null,ui=null,lastError='';
-  let sessionUser, settingsUser='', signedOut=false, setupIncomplete=false, loginError='';
+  let sessionUser, settingsUser='', signedOut=false, logoutFailed=false, setupIncomplete=false, loginError='';
   let accountSettingsCheck=null;
+  // The logout mark id read when a form sign-in succeeded (see loggedOutElsewhere).
+  let loginMark;
   const signedInAccount=(fallback=settingsUser)=>sessionUser ?? (read().user || fallback);
   const loginErrors={
     'invalid-credentials':'アカウント名かパスワードが違います。現在のパスワードを確認してください。',
@@ -511,6 +664,7 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     'default':messages.default,
   };
   async function request(action,body={}){
+    if(unreadable)throw Error('license-unavailable');
     const native=root.stageSketchBridge?.licenseRequest;
     if(typeof native==='function'){
       const result=await native({action,...body});
@@ -551,6 +705,7 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     }finally{clearTimeout(timer);}
   }
   async function renew({explicit=false,background=false,afterLogin=false}={}){
+    if(unreadable){render();return false;}
     await deviceReady;
     if(config.required!==true){
       lastError=access.read().state==='legacy'?'license-not-introduced':'license-unavailable';
@@ -566,15 +721,20 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     }
     if(!explicit&&!access.needsCheck())return true;
     pending=(async()=>{
+      // The logout mark id as this check starts: a logout during it voids the result,
+      // a success and a failure alike.
+      const logoutMark=access.logoutMark?.()?.id;
       try{
         const nonce=crypto.randomUUID();
         const result=await request('activate',{device:access.device,nonce,label:root.STAGE_RUNTIME?.isMac?.()?'Mac':'Web'});
         if(!result?.token)throw Error(result?.error||'license-unavailable');
         lastError='';
-        const ok=await access.accept(result,{nonce});lastError=ok?'':access.read().error;
+        const ok=await access.accept(result,{nonce,logoutMark});lastError=ok?'':access.read().error;
         if(ok)setupIncomplete=false;
         return ok;
       }catch(error){
+        // A logout since this check started: its failure is not recorded either.
+        if(logoutMark!==undefined){const now=access.logoutMark?.();if(now?.failed||now?.id!==logoutMark)return false;}
         // Persist the denial only on the cached grant of the same account.
         const own=error.confirmedExpiry&&(!read().user||error.account===read().user);
         if(background&&!own)return false;
@@ -585,15 +745,31 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     })();return pending;
   }
   async function initialize(){
+    if(unreadable)return read();
     if(initialization)return initialization;
     initialization=(async()=>{
-      await deviceReady;await access.restore();
-      if(typeof root.stageSketchBridge?.licenseRequest==='function'){
-        try{
-          const result=await request('cached');
-          if(result?.token)await access.accept(result,{restoring:true});
-          else if(result?.mode==='unavailable'&&result.error==='license-unavailable')setupIncomplete=true;
-        }catch(_){access.networkFailure();}
+      await deviceReady;
+      // Mac: Swift is the source of truth. Every page load (also a reload in the same run) asks its
+      // current state once, before the Web receipt is restored. A failed request changes nothing here.
+      const native=typeof root.stageSketchBridge?.licenseRequest==='function';
+      let swift=null,failed=false;
+      // Logged out when the request started: its answer is not taken as a restore, even if a new
+      // sign-in closes the mark meanwhile.
+      const start=native?access.logoutMark?.():undefined;
+      if(native){try{swift=await request('cached');}catch(_){failed=true;}}
+      // Swift's logout mark stands: place the Web mark (no text), unless one is already open.
+      if(swift?.loggedOut===true){const now=access.logoutMark?.();if(!now?.open&&!now?.failed)access.clear();}
+      await access.restore();
+      if(native){
+        if(failed)access.networkFailure();
+        else if(swift?.token){
+          if(!start?.open)await access.accept(swift,{restoring:true,logoutMark:start?.id});
+          // The Web mark is open but Swift says it is not logged out and holds a grant: Swift saved it
+          // after this logout (a new activate). Take it through the same verified path a new online
+          // check uses to close the mark. Only an explicit loggedOut:false from the bridge does this.
+          else if(swift.loggedOut===false&&!swift.denied&&start.id)await access.accept(swift,{logoutMark:start.id,carryTime:true});
+        }
+        else if(swift?.mode==='unavailable'&&swift.error==='license-unavailable')setupIncomplete=true;
       }
       if(!config.required||root.navigator?.onLine===false)return access.read();
       if(access.decision().allowed)void renew({explicit:true,background:true});
@@ -602,6 +778,7 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     })();return initialization;
   }
   function observeIdentity(identity,{recheck=true}={}){
+    if(unreadable)return;
     const mode=identity?.license?.mode;
     if(recheck&&config.required&&mode==='required'&&(read().paymentIssue||read().paymentEnded)&&identity.user===read().user)void renew({explicit:true});
     // A stopped grant can have a still-valid offline signature. Recheck it
@@ -617,6 +794,8 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     if(mode==='required'&&!config.required){lastError='license-unavailable';access.deny(lastError);}
   }
   function message(){
+    // Existing setup-incomplete copy: true for an unreadable setting, and what this state showed before.
+    if(unreadable)return tx(messages['license-unavailable']);
     const r=read();
     if(lastError===renewalRejected)return tx(messages[renewalRejected]);
     if(r.paymentIssue)return tx('支払いが失敗しています。カードを更新してください。');
@@ -651,7 +830,8 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     ui.actions.hidden=!signedIn;
     ui.details.hidden=!signedIn||((r.state!=='licensed'||Boolean(r.paymentIssue))&&lastError!=='device-limit');
     const status=unavailable ? (r.state==='legacy'||lastError==='license-not-introduced'?messages.legacy:messages['license-unavailable'])
-      : signedOut ? 'ログアウトしました。次回更新日まではこの端末で編集できます。相談を使うときはもう一度ログインします。' : 'ログインしていません';
+      // Provisional wording pending the owner's review.
+      : signedOut ? 'ログアウトしました。この端末では閲覧と書き出しだけ使えます。編集や相談を使うときは、もう一度ログインしてください。' : 'ログインしていません';
     if(signedIn){
       const template=tx('{{user}} でログイン中'), slot=template.indexOf('{{user}}');
       const name=document.createElement('span');
@@ -680,7 +860,7 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     }
     ui.date.textContent=signedIn&&r.nextRenewalAt?tx('次回更新: {date}').replace('{date}',dateAtMinute(r.nextRenewalAt)):'';
     ui.date.hidden=!ui.date.textContent;
-    ui.operationStatus.textContent=signedIn&&lastError?tx(messages[lastError]||messages.default):'';
+    ui.operationStatus.textContent=(signedIn||logoutFailed)&&lastError?tx(messages[lastError]||messages.default):'';
     ui.operationStatus.hidden=!ui.operationStatus.textContent;
     ui.alert.textContent=loginError?tx(loginError)+' '+tx('アカウント名は残っています。パスワードをもう一度入力してください。'):'';
     ui.alert.hidden=ui.login.hidden||!loginError;
@@ -749,7 +929,8 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
       text(signIn,'確認しています…');
       try{
         const result=await request('login',credentials);
-        sessionUser=result.user||credentials.user;signedOut=false;lastError='';
+        sessionUser=result.user||credentials.user;signedOut=false;logoutFailed=false;lastError='';
+        loginMark=access?.logoutMark?.()?.id;
         credentials.pass='';
         await renew({explicit:true,afterLogin:true});
         root.dispatchEvent(new Event('gamma-license-change'));
@@ -774,7 +955,13 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
       try{const value=await request('devices');if(account!==signedInAccount())return;devices.replaceChildren();admin.hidden=value.admin!==true;
         const count=document.createElement('p');count.textContent=tx('登録端末: {count} / {limit}').replace('{count}',value.devices.length).replace('{limit}',value.limit);devices.append(count);
         for(const item of value.devices){const row=document.createElement('p'),name=document.createElement('span');name.textContent=(item.label||tx('端末'))+' · '+dateAtMinute(item.registeredAt);
-          const remove=button('この端末登録を解除',async()=>{try{await request('revoke',{device:item.id});if(item.id===access.device){lastError='revoked';access.deny('revoked');}await list();render();}catch(e){lastError=messages[e.message]?e.message:'default';render();}});row.append(name,remove);devices.append(row);}
+          const remove=button('この端末登録を解除',async()=>{try{
+            // A late answer applies only to the same logout generation and account it started with.
+            const startMark=access.logoutMark?.(),startUser=read().user;
+            await request('revoke',{device:item.id});
+            const nowMark=access.logoutMark?.();
+            if(item.id===access.device&&!nowMark?.failed&&nowMark?.id===startMark?.id&&read().user===startUser){lastError='revoked';access.deny('revoked');}
+            await list();render();}catch(e){lastError=messages[e.message]?e.message:'default';render();}});row.append(name,remove);devices.append(row);}
       }catch(e){lastError=messages[e.message]?e.message:'default';render();}
     }
     // A fixed external HTTPS entry, without a token, Cookie or credentials in
@@ -789,9 +976,16 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
       }
     }catch(_){/* No unconfigured or loopback recovery destination. */}
     const signOut=button('ログアウト',async()=>{
-      signOut.disabled=true;
+      signOut.disabled=true;logoutFailed=false;
       try{
         await request('logout');
+        // Logged out on this device: the receipt goes too, so the next person
+        // cannot edit with it. A check started before the logout settles first.
+        await deviceReady;if(pending)await pending;
+        const cleared=access.clear();
+        // The logout mark could not be written and read back: memory is dropped
+        // (view only here), but the logout is reported as failed, not signed in.
+        if(cleared?.marked!==true){sessionUser='';signedOut=false;logoutFailed=true;lastError='default';return;}
         sessionUser='';signedOut=true;lastError='';loginError='';
         details.open=false;devices.replaceChildren();admin.hidden=true;
         root.dispatchEvent(new Event('gamma-license-change'));
@@ -811,12 +1005,23 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
   }
   root.GAMMA_LICENSE=Object.freeze({read,decision:()=>access?.decision()||{allowed:!config.required},remaining:()=>access?.remaining()??null,needsCheck:()=>access?.needsCheck()??true,initialize,renew,observeIdentity,message,paymentRecovery,signedInAccount,mount});
   document.addEventListener('DOMContentLoaded',render,{once:true});
-  root.addEventListener('focus',()=>{if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});});
+  // Logged out by another tab: the signed-in name goes too, so the login form shows.
+  // After a form sign-in, only a logout placed later (a different mark id) does so.
+  function loggedOutElsewhere(dropped){
+    if(!dropped)return;
+    if(loginMark!==undefined&&access?.logoutMark?.()?.id===loginMark)return;
+    sessionUser='';loginMark=undefined;render();
+  }
+  root.addEventListener('focus',()=>{loggedOutElsewhere(access?.revisit?.());if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});});
   root.addEventListener('pagehide',()=>access?.checkpoint());
+  // A page restored from the back/forward cache missed storage events meanwhile.
+  root.addEventListener('pageshow',event=>{if(event.persisted)loggedOutElsewhere(access?.revisit?.());});
   root.addEventListener('storage',event=>{
-    if(event.storageArea===root.localStorage)access?.storageChanged(event.key,event.newValue);
+    // Unreadable setting: return before reading the event or localStorage.
+    if(unreadable)return;
+    if(event.storageArea===root.localStorage)loggedOutElsewhere(access?.storageChanged(event.key,event.newValue));
   });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)access?.checkpoint();else {render();if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)access?.checkpoint();else {loggedOutElsewhere(access?.revisit?.());render();if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});}});
   root.addEventListener('gamma-license-change',render);
 })(globalThis);
 

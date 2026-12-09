@@ -11,6 +11,7 @@ window.ROSDistributionUI={create({read,apply,persist,finish,report,basis,text=va
   const missingPositions='前の配布版には立ち位置の記録がないため比べられません';
   const positionError='配布版の立ち位置の記録を確認できません。保存内容は変更していません。';
   let busy=false,returnFocus=null,draftPositions,loadingPositions;
+  let positionLoadFailures=0;
   function loadPositionSheet(){
     // Lite omits the Q UI and its script from the main page.
     if(stageSource()?.exportDocumentString&&!positionSheet()){
@@ -18,7 +19,11 @@ window.ROSDistributionUI={create({read,apply,persist,finish,report,basis,text=va
         const script=new URL(rosDistributionScriptURL);
         const source=new URL('../stage-cue-sheet.js',script);
         source.search=script.search;
-        loadingPositions=import(source.href).finally(()=>{loadingPositions=null;});
+        if(positionLoadFailures)source.search+=(source.search?'&':'?')+'stage-retry='+positionLoadFailures;
+        loadingPositions=import(source.href).catch(error=>{
+          positionLoadFailures++;
+          throw error;
+        }).finally(()=>{loadingPositions=null;});
       }
       return loadingPositions;
     }
@@ -181,7 +186,12 @@ window.ROSDistributionUI={create({read,apply,persist,finish,report,basis,text=va
   async function action(fn){if(busy)return;setBusy(true);message('');try{await fn();}catch(error){message(error.message,true);report?.(error);}finally{setBusy(false);render();}}
   $('distribution-create').addEventListener('click',()=>action(async()=>{
     const guard=basis(),doc=read(),recipients=D.targets($('distribution-targets').value);
-    await loadPositionSheet();
+    const loading=loadPositionSheet();
+    try{await loading;}catch(error){
+      message(text(positionError),true);
+      report?.(error);
+      return;
+    }
     const positions=readPositions();
     const r=await D.create(doc,{label:$('distribution-label').value,targets:recipients,includeNotes:$('distribution-notes').checked,positions,history:doc.distributions});
     draftPositions=positions;

@@ -268,6 +268,15 @@ function removeLayer(id){
  if(busy||context.readOnly||!supported())return;finishLevelGesture();
  try{const result=F.remove(draft,state.rig,state.dims,sc().pieces||[],id);remember();provisional=null;if(partId===id){partId='';functionId='';editingPartId='';}setDraft(result);}catch(e){error=e.message;render();}
 }
+async function confirmRemoveLayer(id){
+ if(busy||context?.readOnly||!supported()||!occupied(id))return;
+ const origin=context,scene=sc().id,cue=targetId,before=draft;
+ if(!await parent.GAMMA_SURFACE_DIALOG.confirm(T('このレイヤーを削除しますか？'),(_dialog,ok)=>{ok.textContent=T('削除');}))return;
+ const latest=parent.GAMMA_LIGHT_HOST.context();
+ if(!same(origin,latest)||origin.basis!==latest.basis||latest.readOnly||latest.activeSceneId!==scene||
+  !same(origin,context)||sc().id!==scene||targetId!==cue||draft!==before||!occupied(id))return;
+ removeLayer(id);
+}
 function renderLayers(parts){
  const list=$('simple-layers'),ids=new Set();
  for(const part of parts.filter(p=>occupied(p.id))){
@@ -277,7 +286,7 @@ function renderLayers(parts){
    const level=el('span');level.className='simple-layer-level';level.dataset.noI18n='';
    const toggle=el('button');toggle.type='button';toggle.className='simple-layer-toggle';toggle.onclick=()=>toggleLayer(part.id);
    const select=el('button','調整');select.type='button';select.className='simple-layer-select';select.onclick=()=>chooseLayer(part.id);
-   const remove=el('button','削除');remove.type='button';remove.className='simple-layer-remove';remove.onclick=()=>removeLayer(part.id);const header=el('div');header.className='simple-layer-header';header.append(name,level,toggle,select,remove);row.append(header);list.append(row);
+   const remove=el('button','削除');remove.type='button';remove.className='simple-layer-remove';remove.onclick=()=>confirmRemoveLayer(part.id);const header=el('div');header.className='simple-layer-header';header.append(name,level,toggle,select,remove);row.append(header);list.append(row);
   }
   const value=storedMeta(part.id),enabled=layerEnabled(part);row.classList.toggle('is-selected',editingPartId===part.id);
   const editor=layerEditor(part.id),editorTitle=editor.querySelector('[data-control-base="simple-part-title"]');if(editorTitle)editorTitle.textContent=T(functionName(value.patternId))+' · '+T(part.name);if(editor.parentElement!==row)row.append(editor);
@@ -577,7 +586,7 @@ function paint(){
  if(!active()||!supported()||document.hidden)return;const old={show:state.show,sel:state.sel,solo:state.solo,dim:state.dim,t:state.play.t};try{state.show={...state.show,blackout:previewBlackout,beam:true,performers:true,floor:true,fixtures:false,names:true,path:false,no:false,grid:false};state.sel=new Set();state.solo=false;state.dim=100;state.play.t=state.play.on?old.t:0;const cv=$('simple-front'),source=hooks.drawSimpleFront({pixelWidth:Math.max(1000,cv.clientWidth)*(window.GAMMA_RENDER_RESOLUTION?.factor()||1),cue:draft||saved(),live:!edited&&!mirrorPending(),seat:state.frontSeats?.[previewSeat]||previewSeat,fixtureHintIds:hinted?.fixtureIds||[]});cv.width=source.width;cv.height=source.height;cv.getContext('2d').drawImage(source,0,0);}finally{state.show=old.show;state.sel=old.sel;state.solo=old.solo;state.dim=old.dim;state.play.t=old.t;}
  const marker=$('simple-fixture-hint');if(marker&&!marker.hidden)paintFixtureHint();
 }
-function render(){if(!context)return;refreshPending();
+function render(onSaveStatusChange=()=>GAMMA_LIGHT_EDITOR.refreshSaveStatus()){if(!context)return;refreshPending();
  const entry=$('simple-mode-on'),blocked=!P.canUseSimple(state.rig,state.dims,context.venueType,context.wings);
  entry.setAttribute('aria-disabled',String(blocked));entry.classList.toggle('is-unavailable',blocked);if(blocked)entry.setAttribute('aria-haspopup','dialog');else entry.removeAttribute('aria-haspopup');
  entry.dataset.tipDescription=blocked?T(standardSetRequired):'';
@@ -600,7 +609,7 @@ function render(){if(!context)return;refreshPending();
  if(panel.hidden)workLight.removeAttribute('aria-keyshortcuts');
  else workLight.setAttribute('aria-keyshortcuts','G');
  const showUnavailable=blocked&&!active()&&!unavailable.hidden;
- if(modeChanged||wasUnavailable!==showUnavailable)GAMMA_LIGHT_EDITOR.refreshSaveStatus();
+ if(modeChanged||wasUnavailable!==showUnavailable)onSaveStatusChange();
  $('simple-mode-on').setAttribute('aria-pressed',String(wanted));$('simple-mode-off').setAttribute('aria-pressed',String(!wanted));applyLayout();if(!active()){renderCueFades();return;}
  if(!pendingSelected&&!edited&&!timeEdited&&!mirrorPending()&&!busy&&targetId!==(hooks.lxEditingQ(sc())?.id||'')){targetId=hooks.lxEditingQ(sc())?.id||'';reset();}
  if(sceneId!==sc().id&&!draftOrigin){clearLocationHint();targetId=hooks.lxEditingQ(sc())?.id||'';reset();}
@@ -826,7 +835,7 @@ for(const event of ['click','change','dragstart'])document.addEventListener(even
 function lightingKey(e){
  if(state.mode!=='move'||e.defaultPrevented||e.isComposing||e.keyCode===229||e.repeat||e.metaKey||e.ctrlKey||e.altKey||!$('dialog').hidden||e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[contenteditable=true],[role=combobox],[role=listbox],[role=option],.gamma-short-select'))return;
  const key=e.key.toLowerCase();
- if(key===' '&&e.target?.closest?.('.simple-layer-name,.simple-layer-select,#simple-adjust-heading')){e.stopImmediatePropagation();return;}
+ if(key===' '&&e.target?.closest?.('.simple-layer-name,.simple-layer-select,.simple-layer-remove,#simple-adjust-heading')){e.stopImmediatePropagation();return;}
  if(key==='g'){e.preventDefault();e.stopImmediatePropagation();if(active())$('simple-work-light').click();else $('lighttoggles').querySelector('[data-show=blackout]').click();}
  if(key==='c'){e.preventDefault();e.stopImmediatePropagation();clearTimeout(keyNoticeTimer);keyNotice.textContent=T('照明タブでは照明を消すことはできません');keyNotice.hidden=false;keyNoticeTimer=setTimeout(()=>{keyNotice.hidden=true;},3000);}
  if((active()||detailPreview.active())&&(refreshPending()||busy)&&['arrowup','arrowdown','arrowleft','arrowright'].includes(key)){
@@ -851,7 +860,18 @@ window.addEventListener('pagehide',()=>parent.removeEventListener('keydown',pare
 window.addEventListener('pageshow',e=>{if(e.persisted)parent.addEventListener('keydown',parentLightingKey,true);});
 window.addEventListener('gamma-light-cue-select',e=>{if(!active()||busy||refreshPending())return;targetId=e.detail.lxId;reset();render();});
 // The redraw dispatches synchronously, so skip before queuing the reset.
-window.addEventListener('gamma-light-edit',()=>{if(!refreshingDraftHistory&&context&&!busy&&!detailPreview.active())queueMicrotask(()=>{if(!edited&&!timeEdited&&(!active()||!mirrorPending()))reset();render();});});
+window.addEventListener('gamma-light-edit',()=>{
+ if(!refreshingDraftHistory&&context&&!busy&&!detailPreview.active())queueMicrotask(()=>{
+  if(!context)return;
+  const shouldReset=!edited&&!timeEdited&&(!active()||!mirrorPending());
+  const pendingBefore=refreshPending();
+  if(shouldReset)reset();
+  // Combine a render status change and the pending transition into one notice.
+  let saveStatusChanged=false;
+  render(()=>{saveStatusChanged=true;});
+  if(pendingBefore!==refreshPending()||saveStatusChanged)GAMMA_LIGHT_EDITOR.refreshSaveStatus();
+ });
+});
 function spreadInput(e){
  const node=e.target;if(node.value===''||!node.validity.valid)return;
  const value=Number(node.value);if(!Number.isFinite(value))return;
@@ -912,7 +932,7 @@ window.GAMMA_SIMPLE_LIGHT_UI=Object.freeze({status:()=>({busy,error,preview:refr
  leaveDetail(){if(detailPreview.active()){detailPreview.close();wanted=true;}},
  commitDetail:()=>track(()=>saveCandidate(true)),
  configurePreset(id,options={}){if(busy||context?.readOnly||state.dirty||edited||timeEdited){error='未適用の編集を先に適用してください';render();return;}if(!P.presets.some(p=>p.id===id))return;return $('simple-configure').onclick(id,options);},
- accepted(next){context=next;targetId=pendingId||targetId;reset();render();},active,available:()=>!!context&&P.canUseSimple(state.rig,state.dims,context.venueType,context.wings),render,sync:render,refreshPlayback:(force=false)=>{if(force||!edited||state.play.on)paint();},defaultMode:()=>mode(true),detailForAssist:()=>mode(false),waitForApply:request=>{const ownConversion=request?.purpose==='venueVersion'&&operation?.kind==='conversion'&&['documentSessionId','pageGeneration','deliveryGeneration'].every(key=>request[key]===context?.[key])&&owned(operation);return ownConversion?Promise.resolve():task||Promise.resolve();},
+ accepted(next){context=next;targetId=pendingId||targetId;reset();render();},active,available:()=>!!context&&P.canUseSimple(state.rig,state.dims,context.venueType,context.wings),render:()=>render(),sync:()=>render(),refreshPlayback:(force=false)=>{if(force||!edited||state.play.on)paint();},defaultMode:()=>mode(true),detailForAssist:()=>mode(false),waitForApply:request=>{const ownConversion=request?.purpose==='venueVersion'&&operation?.kind==='conversion'&&['documentSessionId','pageGeneration','deliveryGeneration'].every(key=>request[key]===context?.[key])&&owned(operation);return ownConversion?Promise.resolve():task||Promise.resolve();},
  onContext(next){const different=!same(context,next);if(!different&&context?.basis!==next.basis&&(edited||timeEdited||mirrorPending())&&!busy){error='ショーが更新されています。下書きを確認してから適用してください';render();return;}context=next;if(different){detailPreview.close();draftOrigin=null;mirrorBaseline='';clearLocationHint();functionId='';editingPartId='';busy=false;operation=null;task=null;wanted=true;targetId=null;draft=null;sceneId='';edited=false;timeEdited=false;}if(!busy&&!edited&&!timeEdited&&!mirrorPending()){targetId=hooks.lxEditingQ(sc())?.id||'';reset();}render();},clearDocumentContext(){detailPreview.close();draftOrigin=null;levelGesture=null;clearLocationHint();$('simple-location-hint').hidden=true;context=null;operation=null;busy=false;task=null;draft=null;},captureRuntime:()=>clone({draftOrigin,mirrorBaseline,context,wanted,draft,partId,functionId,editingPartId,targetId,edited,timeEdited,fullTiming,assistCueId,fade,sceneId,error,pendingId,pendingSelected,undoDrafts,redoDrafts,provisional}),restoreRuntime(x){if(!x)return;({draftOrigin=null,mirrorBaseline='',context,wanted,draft,partId,functionId='',editingPartId='',targetId,edited,timeEdited,fullTiming=false,assistCueId,fade,sceneId,error,pendingId,pendingSelected=false,undoDrafts=[],redoDrafts=[],provisional=null}=clone(x));clearLocationHint();busy=false;operation=null;if(!wanted&&refreshPending()&&!resetDetail())wanted=true;render();},
  selectionForAssist:()=>({active:active(),cueId:q()?.id||null}),
  previewLayerForAssist(id,cue,cueId){

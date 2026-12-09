@@ -17,7 +17,7 @@
   }
   // Pure preflight for OL-1/5. Reuse the browser's beta lighting converter, without
   // importing venues, touching the live show, or opening a browser database.
-  function prepareLegacy(text, host) {
+  function prepareLegacy(text, host, { privateAiDraft = false } = {}) {
     const fail = code => { throw Error(code); };
     if (typeof text !== "string" || new TextEncoder().encode(text).length > 32 * 1024 * 1024) fail("legacy-too-large");
     const doc = host.STAGE_DATA_SAFETY.parseJson(text);
@@ -47,7 +47,7 @@
     const venue = host.SHOSAI_VENUES?.list.find(v => v.id === project.venue);
     const size = venue?.sizes.find(s => s.id === project.venueSize);
     const venues = size ? {[venue.id]: {[size.id]: {width:size.width, depth:size.depth, height:size.height}}} : undefined;
-    const converted = host.STAGE_LIGHT_PANEL_IMPORT.prepare(doc, {sourceText:text, venues}).document;
+    const converted = host.STAGE_LIGHT_PANEL_IMPORT.prepare(doc, privateAiDraft ? {venues} : {sourceText:text, venues}).document;
     const envelope = converted.project ? converted : {kind:"shosai-stage-sketch", version:4, project:converted};
     return {show:JSON.stringify(envelope), title:envelope.project.title};
   }
@@ -151,8 +151,12 @@
     let resolveInitial, bufferedOpen = null;
     const initialOpen = new Promise(resolve => { resolveInitial = resolve; });
     const capability = "documentSessionV1";
+    const aiDraftCapability = "openAiDraftV1";
+    const aiDraftFileCapability = "pickAiDraftFileV1";
     const driveRequests = new Map();
     let pendingFileSave = null;
+    let pendingAiDraft = null;
+    let pendingAiDraftFile = null;
     const driveBackupAvailable = () => active && opened && owner && !readOnly && !tentative && !transition && !prepared
       && shellSession?.capabilities?.includes("driveBackupV1") === true;
     function driveBackupRequest(action, options = {}) {
@@ -204,6 +208,46 @@
         try { ownedPost("saveProjectFile", source); }
         catch (_) { finish("NATIVE_SAVE_UNCONFIRMED"); }
       });
+    }
+    function openAiDraft(text, filename) {
+      if (!active || !shellSession?.capabilities?.includes(aiDraftCapability) || !runtime
+          || readOnly || contractViewing || tentative || transition || prepared || pendingAiDraft) return Promise.resolve("failed");
+      const source = { ...identity(), pageGeneration: shellSession.pageGeneration, requestId: requestId() };
+      return new Promise(resolve => {
+        const finish = status => {
+          if (pendingAiDraft?.source !== source) return;
+          host.clearTimeout(timer);
+          pendingAiDraft = null;
+          resolve(status);
+          if (status === "failed" && tentative?.aiDraftRequestId === source.requestId) restoreTentative();
+        };
+        const timer = host.setTimeout(() => finish("failed"), 120000);
+        pendingAiDraft = { source, finish };
+        try { ownedPost("openAiDraft", source, { text, filename }); }
+        catch (_) { finish("failed"); }
+      });
+    }
+    function pickAiDraftFile() {
+      const failed = { status: "failed", reason: "file-read" };
+      if (!active || !shellSession?.capabilities?.includes(aiDraftFileCapability) || !runtime
+          || readOnly || contractViewing || tentative || transition || prepared || pendingAiDraft) return Promise.resolve(failed);
+      if (pendingAiDraftFile) return Promise.resolve({ status: "cancelled" });
+      const requestOwner = identity();
+      const source = { ...requestOwner, pageGeneration: shellSession.pageGeneration, requestId: requestId() };
+      return new Promise(resolve => {
+        const finish = result => {
+          if (pendingAiDraftFile?.source !== source) return;
+          pendingAiDraftFile = null;
+          resolve(result);
+        };
+        // The native panel waits for the user and replies when it closes.
+        pendingAiDraftFile = { source, requestOwner, finish };
+        try { ownedPost("pickAiDraftFile", source); }
+        catch (_) { finish(failed); }
+      });
+    }
+    function cancelAiDraftFilePick() {
+      pendingAiDraftFile?.finish({ status: "cancelled" });
     }
     // Publish the same runtime capability used by every document operation.
     // A prepared/tentative delivery stays blocked until explicit commit or rollback.
@@ -261,7 +305,7 @@
     }
     const timeout = host.setTimeout(() => {
       if (opened || runtime) return;
-      active = false; resolveInitial(null);
+      active = false; pendingAiDraft?.finish("failed"); cancelAiDraftFilePick(); resolveInitial(null);
     }, 10000);
     // An explicit shell library/migration request confirms the native session
     // without fabricating a document. No changed/flushed until a real open arrives.
@@ -319,7 +363,8 @@
       let entries;
       try { entries = validate(payload); }
       catch (error) {
-        if (typeof payload?.requestId === "string") post("opened", {requestId:payload.requestId, ok:false, error:String(error.message || error)});
+        if (typeof payload?.requestId === "string") post("opened", {requestId:payload.requestId, ok:false,
+          error:payload.privateAiDraft ? "ai-draft-open-failed" : String(error.message || error)});
         throw error;
       }
       if (fields.some(key => payload?.[key] != null) && !sessionful(payload)) throw Error("Invalid document identity");
@@ -335,10 +380,14 @@
         if (sessionful(payload) && (!once("open:" + payload.requestId) || !once("delivery:" + payload.deliveryGeneration))) return false;
         const previous = {opened, audio, removedAudio, readOnly, lastSent, readOnlyValue, owner,noticeReceipt,standardRigParentStatus,draftOwnerId,draftRecords:structuredClone(draftRecords),draftRecoveryEntries,draftRecoveryUnavailable,draftRecoveryStopped,draftRecoveryExitSupported};
         const incoming = sessionful(payload) ? Object.fromEntries(fields.map(key => [key,payload[key]])) : null;
+        if (payload.privateAiDraft && (!pendingAiDraft || payload.aiDraftRequestId !== pendingAiDraft.source.requestId)) {
+          ownedPost("opened", {...incoming,requestId:payload.requestId}, {ok:false,error:"ai-draft-open-failed"});
+          return false;
+        }
         if (payload.venueRequestId && (!venueRequest || venueRequest.expired || payload.venueRequestId !== venueRequest.source.requestId))
           throw Error("Expired venue candidate delivery");
         const delivery = {bridge:previous, runtime:prepared?.runtime || runtime.captureRuntime?.(), requestId:payload.requestId,
-          venueRequestId:payload.venueRequestId, incoming, expired:false};
+          venueRequestId:payload.venueRequestId, aiDraftRequestId:payload.aiDraftRequestId, incoming, expired:false};
         tentative = delivery;
         setTransitioning(true);
         opened = false; generation++;
@@ -362,13 +411,14 @@
         } catch (error) {
           if (tentative !== delivery) return;
           restoreTentative();
-          ownedPost("opened", {...incoming,requestId:payload.requestId}, {ok:false,error:String(error.message || error)});
+          ownedPost("opened", {...incoming,requestId:payload.requestId},
+            {ok:false,error:payload.privateAiDraft ? "ai-draft-open-failed" : String(error.message || error)});
           throw error;
         }
       });
       // AppKit evaluateJavaScript does not await returned promises. The UI reports
       // a failed import; no replacement changed/flushed is sent on failure.
-      opening.catch(error => {if(matches(sourceOwner) && !tentative)runtime.error(error);});
+      opening.catch(error => {if(!payload.privateAiDraft && matches(sourceOwner) && !tentative)runtime.error(error);});
       return opening;
     }
     // The selected scene is view state. Keep it in saved packages/flushes,
@@ -582,7 +632,14 @@
         host.dispatchEvent?.(new CustomEvent('gamma-draft-owner-change'));return true;
       },
       configureSession(payload) {
-        if (owner || opened || !payload?.capabilities?.includes(capability) || !tokenOK(payload.pageGeneration)) return false;
+        if (!payload?.capabilities?.includes(capability) || !tokenOK(payload.pageGeneration)) return false;
+        if (payload.pageGeneration !== shellSession?.pageGeneration || !payload.capabilities.includes(aiDraftCapability)) {
+          pendingAiDraft?.finish("failed");
+        }
+        if (payload.pageGeneration !== shellSession?.pageGeneration || !payload.capabilities.includes(aiDraftFileCapability)) {
+          cancelAiDraftFilePick();
+        }
+        if (owner || opened) return false;
         shellSession = {capabilities:[...payload.capabilities],pageGeneration:payload.pageGeneration}; return true;
       },
       // Explicit shell acknowledgement before slow document/provider IO. Enter the
@@ -604,6 +661,7 @@
       },
       commitDocumentTransition(payload) {
         if (!tentative || !matches(payload) || tentative.requestId !== payload?.requestId || !opened) return false;
+        if (tentative.aiDraftRequestId && tentative.aiDraftRequestId !== pendingAiDraft?.source.requestId) return false;
         if (tentative.venueRequestId) {
           if (!venueRequest || venueRequest.expired || venueRequest.source.requestId !== tentative.venueRequestId) return false;
           venueRequest.committed = true; venueRequest.deliveredIdentity = identity(); host.clearTimeout(venueRequest.timer);
@@ -681,11 +739,32 @@
           if (typeof host.dispatchEvent === "function") host.dispatchEvent(new CustomEvent("stageSketchProject:audioConfirmedLate", {detail:{trackId:payload.trackId, ok}}));
         }
       },
-      prepareLegacy(text) {
+      openAiDraftResult(payload) {
+        const pending = pendingAiDraft;
+        if (!pending || payload?.requestId !== pending.source.requestId || payload.pageGeneration !== pending.source.pageGeneration
+            || !["opened", "cancelled", "failed"].includes(payload.status)) return false;
+        pending.finish(payload.status);
+        return true;
+      },
+      pickAiDraftFileResult(payload) {
+        const pending = pendingAiDraftFile;
+        if (!pending || payload?.requestId !== pending.source.requestId || payload.pageGeneration !== pending.source.pageGeneration
+            || !["selected", "cancelled", "failed"].includes(payload.status)) return false;
+        if (!matches(pending.requestOwner)) pending.finish({ status: "cancelled" });
+        else pending.finish({
+          status: payload.status,
+          name: typeof payload.name === "string" ? payload.name : "",
+          size: payload.size,
+          text: payload.status === "selected" && typeof payload.text === "string" ? payload.text : undefined,
+          reason: payload.reason,
+        });
+        return true;
+      },
+      prepareLegacy(text, privateAiDraft = false) {
         if (!active) throw Error("Project ready expired; reload before opening");
         // Pin the native session while the user considers the NSAlert, even at launch.
         requestLibrary();
-        return prepareLegacy(text, host);
+        return prepareLegacy(text, host, { privateAiDraft });
       },
       async beforeQuit() {
         await opening;
@@ -872,13 +951,20 @@
       file.text().then(text => post("openLegacyFile", {text, filename:file.name}),
         () => post("openLegacyFile", {error:"legacy-read-failed"}));
     }, true);
-    const sendReady = () => post("ready", { formatVersion:1, capabilities:[capability,"draftOwnerV2","venueVersionV1","driveBackupV1"] });
+    const sendReady = () => post("ready", { formatVersion:1, capabilities:[capability,"draftOwnerV2","venueVersionV1","driveBackupV1",aiDraftCapability,aiDraftFileCapability] });
     // bfcache restores the installed ports without evaluating this script again.
     // Do not revive a bridge whose initial native handshake already expired.
+    host.addEventListener?.("pagehide", () => {
+      pendingAiDraft?.finish("failed");
+      cancelAiDraftFilePick();
+    });
     host.addEventListener?.("pageshow", event => { if (event.persisted && active) sendReady(); });
     sendReady();
     return {
       initialOpen, store, changed, updateContractStatus, identity, matches, saveFile, createVenueVersion, cancelVenueVersion, driveBackupAvailable, driveBackupRequest,
+      get openAiDraft() { return shellSession?.capabilities?.includes(aiDraftCapability) ? openAiDraft : undefined; },
+      get pickAiDraftFile() { return shellSession?.capabilities?.includes(aiDraftFileCapability) ? pickAiDraftFile : undefined; },
+      cancelAiDraftFilePick,
       get standardRigParentStatus() { return standardRigParentStatus; },
       venueOperationFor(intent) {
         const key=JSON.stringify([identity().documentSessionId,contentSignature(runtime.snapshot().show),intent]);

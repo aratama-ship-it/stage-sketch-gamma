@@ -1,14 +1,15 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<meta name="gamma-shell-seal" content="f6b087ead1e8dd6e5483b95a9b9fda02 stage.html">
 <script src="stage-bundle-head-runtime.43d1ccbbb3f0be5c9c2e86dd2186067da360efe832c53d56e771770dcb3236ce.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>舞台スケッチ γ Studio | Stage Sketch Gamma Studio</title>
+<title>舞台スケッチ γ | Stage Sketch Gamma</title>
 <meta name="theme-color" content="#191512">
-<meta name="stage-sketch-gamma-version" content="v0.4.21">
+<meta name="stage-sketch-gamma-version" content="v0.4.22">
 <meta name="gamma-edition" content="studio">
-  <script src="stage-bundle-head-edition.979279b506855ac4b65327c730cd412f0a16679f7eeadeadce2f894653839c0f.js"></script>
+  <script src="stage-bundle-head-edition.fd2fff7f6d947833b97f8365b8d2aca4ce8cb35ce39b7e75fc79d740cc233105.js"></script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -16,16 +17,16 @@
 <link rel="manifest" href="stage-sketch.webmanifest">
 <link rel="apple-touch-icon" href="icons/stage-sketch-180.png">
 <link rel="icon" href="icons/stage-sketch-192.png" sizes="192x192" type="image/png">
-<link rel="stylesheet" href="stage-bundle-base.248631f87715eb7ec0504f078563ee5e85e8b8fe8e6430c6628b547d31b475de.css">
+<link rel="stylesheet" href="stage-bundle-base.b685f39ca63f831be29b447248bf6799f82a9824364be7cef4b3f8c0c74acfbb.css" data-stage-css-sources="style.css?v=20261208-v0422">
 <style>
   /* 単独ページでは、他の画面へ行く帯を持たない。
      その代わり上の余白だけ詰めて、絵が早く出るようにする。 */
   body { padding-top: 0; }
   .spine { display: none; }
 </style>
-<link rel="stylesheet" href="stage-bundle-head-before-light.41ecc5562cb000a70d161e2a3f0e6145b04fd77131792da140f9d124889a2809.css">
+<link rel="stylesheet" href="stage-bundle-head-before-light.b11649cad002ddf64bf1ca2c813e0ce9ff93f4972f980f263b7e1f4bec02eb6b.css" data-stage-css-sources="gamma-ui-tokens.css?v=20261208-v0422 gamma.css?v=20261208-v0422 stage-welcome.css?v=20261208-v0422 gamma-mobile.css?v=20261208-v0422">
 <script src="stage-bundle-head-light.97a059967d9e4417626aa854852f1e1f328f0bce9533e66c1a0c8f95f2685162.js"></script>
-<link rel="stylesheet" href="stage-bundle-head-after-light.a18cfeb0403a6983ad02b69c1aba2492614a0194d96844df2fe15dbc1de366bf.css">
+<link rel="stylesheet" href="stage-bundle-head-after-light.a18cfeb0403a6983ad02b69c1aba2492614a0194d96844df2fe15dbc1de366bf.css" data-stage-css-sources="gamma-formation.css?v=20261208-v0422 stage-scene-alternatives.css?v=20261208-v0422 stage-vox-panel.css?v=20261208-v0422 stage-panel-columns.css?v=20261208-v0422 stage-panel-bottom.css?v=20261208-v0422 stage-script-editor.css?v=20261208-v0422 stage-venue-preview.css?v=20261208-v0422 stage-venue-viewpoints.css?v=20261208-v0422 stage-run-of-show.css?v=20261208-v0422 stage-timecode.css?v=20261208-v0422 stage-q-link.css?v=20261208-v0422 stage-show-overview.css?v=20261208-v0422">
 </head>
 <body class="is-standalone">
 
@@ -88,7 +89,7 @@
                版番号はロゴへ焼き込まず、これまでどおり別表示で右に残す。
                読み上げ用の見出しは #stage-sketch-title（visually-hidden の h1）が担う。 -->
           <!-- ログイン札（role=status）は aria-hidden／data-no-i18n の飾りの外へ置く。
-               .stage-header-app-kicker-badges は Studio の右へ幅を取らず重ねる（gamma.css）。
+               .stage-header-app-kicker-badges は行の右へ幅を取らず重ねる（gamma.css）。
                通常フローへ戻すと英語・1440pxでタブが折り返す。id・role・hidden を保つ。 -->
           <div class="stage-header-app-identity">
             <!-- 赤いキッカー（STAGE SKETCH GAMMA）は本人要望で残す。置き換えたのは題の側だけ。
@@ -96,12 +97,9 @@
             <span class="stage-header-app-kicker-row">
               <span class="stage-header-app-kicker-deco" aria-hidden="true" data-no-i18n>
                 <span class="stage-header-app-kicker">STAGE SKETCH GAMMA</span>
-                <span class="stage-app-version">0.4.21</span>
-                <!-- 2026-10-05 本人指示: 版（Lite／Studio／Company）を上部で見分けられるようにする。
-                     stage.html＝Studio。company.html は build-editions.mjs がこの文字だけ Company に替えて生成する。
-                     置き場はキッカー行（ロゴ上の空白に重ねた行）＝ロゴの右に札を置くと 1900px でも右上の操作群が
-                     折り返したため（2026-10-05 実測）、幅を増やさないこの行に入れる。 -->
-                <span class="stage-header-edition" data-no-i18n>Studio</span>
+                <span class="stage-app-version">0.4.22</span>
+                <!-- Lite／Company の札は build-editions.mjs がこの位置へ入れる。 -->
+                <span class="stage-header-edition" data-no-i18n hidden></span>
               </span>
               <span class="stage-header-app-kicker-badges"><span class="stage-session-guest-badge" id="stage-session-guest-badge" role="status" hidden>ゲスト（閲覧＋矢印）</span><span class="stage-session-whoami" id="stage-session-whoami" role="status" hidden></span></span>
             </span>
@@ -113,7 +111,7 @@
         </div>
         <div class="stage-brand-block">
           <div class="stage-brand-row">
-            <h1 id="stage-sketch-title" class="visually-hidden" data-no-i18n>舞台スケッチ γ Studio</h1>
+            <h1 id="stage-sketch-title" class="visually-hidden" data-no-i18n>舞台スケッチ γ</h1>
             <nav class="stage-workspace-tabs" id="stage-workspace-tabs" aria-label="表示">
               <button type="button" class="stage-workspace-tab is-active" id="stage-workspace-normal"
                       data-stage-workspace-mode="normal" data-stage-panel-layout-default="split"
@@ -347,6 +345,10 @@
                   <button type="button" id="stage-export-json" class="stage-minor-action"
                           aria-label="プロジェクトを書き出す（音源入り）" aria-keyshortcuts="Meta+S Control+S">書き出す</button>
                   <button type="button" id="stage-import-json-open" class="stage-minor-action">ファイルから読み込む</button>
+                  <button type="button" id="stage-ai-draft-project-open" class="stage-minor-action" data-ai-draft-open hidden
+                          aria-haspopup="dialog" aria-controls="stage-ai-draft-modal" aria-describedby="stage-ai-draft-project-hint"
+                          title="Codex や Claude Code に作ってもらった案から始めます">ショーの概要を一から作る</button>
+                  <span id="stage-ai-draft-project-hint" hidden>Codex や Claude Code に作ってもらった案から始めます</span>
                 </div>
                 <input type="file" id="stage-import-json" accept=".stagesketch,.json,.stageproj,.stageproj.zip,.zip,application/json,application/zip" hidden>
                 <button type="button" id="stage-import-project-folder-open" class="stage-project-folder-link">プロジェクトのフォルダを読み込む</button><input type="file" id="stage-import-project-folder" webkitdirectory multiple hidden>
@@ -2315,7 +2317,12 @@
         <a id="stage-show-save-recovery" href="storage-recovery.html" target="_blank" rel="noopener" hidden>保存容量を修復（別タブ）</a>
       </div>
     </section>
-    <button type="button" id="stage-shows-samples-open" class="stage-minor-action" data-contract-view>サンプルプロジェクト</button>
+    <button type="button" id="stage-shows-samples-open" class="stage-minor-action stage-show-list-entry" data-contract-view>サンプルプロジェクト</button>
+    <div class="stage-ai-draft-entry" data-ai-draft-entry hidden>
+      <button type="button" id="stage-ai-draft-shows-open" class="stage-minor-action stage-show-list-entry" data-ai-draft-open data-contract-view
+              aria-haspopup="dialog" aria-controls="stage-ai-draft-modal" aria-describedby="stage-ai-draft-shows-hint">ショーの概要を一から作る</button>
+      <p class="stage-pref-hint" id="stage-ai-draft-shows-hint">Codex や Claude Code に作ってもらった案から始めます</p>
+    </div>
     <div class="stage-show-list" id="stage-show-list"></div>
   </div>
 </div>
@@ -2669,10 +2676,14 @@
        </div>
      </div>
      <div class="stage-prefs-links stage-pref-ai">
-          <a class="stage-about-link stage-pref-ai-link" id="stage-ai-showwright-link"
+          <div class="stage-ai-draft-entry" data-ai-draft-entry hidden>
+            <button type="button" id="stage-ai-showwright-link" class="stage-minor-action" data-ai-draft-open data-contract-view
+                    aria-haspopup="dialog" aria-controls="stage-ai-draft-modal" aria-describedby="stage-ai-draft-prefs-hint">ショーの概要を一から作る</button>
+            <p class="stage-pref-hint" id="stage-ai-draft-prefs-hint">Codex や Claude Code に作ってもらった案から始めます</p>
+          </div>
+          <a class="stage-about-link" id="stage-ai-draft-public-link"
              href="https://aratama-ship-it.github.io/stage-sketch-gamma/public/ai-json/"
-             target="_blank" rel="noopener noreferrer"
-             aria-label="AI showwright for StageSketch"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z"/><path d="M18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.456-2.456L14.25 6l1.035-.259a3.375 3.375 0 0 0 2.456-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z"/></svg><span data-no-i18n>AI Showwright</span></a>
+             target="_blank" rel="noopener noreferrer">公開ページで開く</a>
      </div>
      <p class="stage-pref-boundary-note">これは構図・色・距離感を考えるための2D習作です。舞台機構、リギング、安全距離、施工寸法を決める図面ではありません。</p>
    </details>
@@ -2891,18 +2902,30 @@
     <h2 id="stage-release-title">アップデート履歴</h2>
     <button type="button" class="stage-modal-close" id="stage-release-close" aria-label="閉じる"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
-  <div class="stage-modal-body stage-release-body" id="stage-release-body" data-release-history-src="release-history.json?v=20261128-int43">
+  <div class="stage-modal-body stage-release-body" id="stage-release-body" data-release-history-src="release-history.json?v=20261208-v0422">
     <p class="stage-release-lead">公開済みのアップデートを、新しい順に記録しています。</p>
     <!-- release-history:latest:begin（tools/build-release-history.mjs が作る・直接編集しない） -->
-    <section class="stage-release-entry" aria-labelledby="stage-release-v0421-title">
-      <header class="stage-release-entry-head"><h3 id="stage-release-v0421-title">v0.4.21</h3><time datetime="2026-11-16">2026-11-16</time></header>
+    <section class="stage-release-entry" aria-labelledby="stage-release-v0422-title">
+      <header class="stage-release-entry-head"><h3 id="stage-release-v0422-title">v0.4.22</h3><time datetime="2026-12-08">2026-12-08</time></header>
       <ul>
-        <li>有料版（月額契約）を始めました。契約のない端末では、編集は止まり、閲覧と書き出しだけができます（作品は消えません）。旧ベータの方は、期限付きの権利で今までどおり使えます。</li>
-        <li>Mac版：有料版の確認に対応しました。契約を確かめられたときだけ、AI相談役が使えます。</li>
-        <li>正面図で、カーテンの外に落ちる光が床まで届くようになりました。</li>
-        <li>環境設定のショートカットで、キーの記録中に Esc を押すと、記録だけが取り消されます。割り当てのないキーは「−」で表示します。</li>
-        <li>アイコンの箱を正方形（34／44）にそろえ、プログラムの再生ボタンのマークを大きく描きました。</li>
-        <li>同じ期間の支払いが二重にあったとき、返金しても残りの支払いが生きている間は利用権を保ちます。</li>
+        <li>「ショーの概要を一から作る」を追加しました。AI が作った案を端末上で点検し、点検を通った案を別のショーとして開けます。スマートフォンの閲覧画面からも公開ページを開けます。体験版では新しいショーは保存されません。</li>
+        <li>AI に渡す説明書に会場・規模・上演時間を添え、返ってきた案との違いを確かめられます。説明書はファイルに保存するか、コピーできます。条件が変わったときは、説明書を保存し直す案内が出ます。</li>
+        <li>AI が作った案は、ファイルを選ぶか、ドラッグまたは貼り付けで読み込めます。説明文ごと貼り付けたときも点検できます。点検で直す所が見つかったときは、AI に渡す依頼文が出ます。</li>
+        <li>「読み込む前に見比べる」で、追加・消失するシーンの一覧を窓の本文と一緒に、最後までスクロールできるようにしました。バックアップの復元で競合する音源名も縦に並べて表示します。</li>
+        <li>ブラウザのタブ名と画面上部から「Studio」の表記を外し、広い画面でヘッダーの左端をそろえました。設定などの窓を開いている間は、画面の幅によるパソコン表示とタブレット表示の自動切替を待ちます。</li>
+        <li>ブラウザ版を開き直したときは、ショーが決まってから表示を戻します。起動中に新しく表示を選んだときは、その表示を使います。</li>
+        <li>言語を切り替えると、開いたままの一覧や選択肢も切り替わります。選んだ項目と入力した文字、キーボードで操作している位置を保ちます。英語・韓国語・簡体字・繁体字で抜けていた訳も補いました。</li>
+        <li>明るい配色で、自動保存の見出しや状態、相談やショー一覧などの文字を読みやすくしました。</li>
+        <li>進行表では、キュー表と進行表を切り替えても左のパネルのスクロール位置を引き継ぎ、広げたときの幅も覚えます。幅の狭い画面では編集の操作を用紙の上に並べます。契約の確認に時間がかかっても、編集できると分かった後に Qシートへ自動で切り替わらなくなりました。</li>
+        <li>進行表の Qシートで「全体表」を末尾までスクロールできるようにしました。更新の後も開いたままのタブで末尾まで送れないときは、舞台スケッチのタブをすべて閉じて開き直してください。</li>
+        <li>照明デザインでは上の段でシーン、下の段でキューを前後に送れます。長い題は折り返して全文を表示します。</li>
+        <li>かんたん照明でレイヤーの「削除」を押すと、「このレイヤーを削除しますか？」と確認します。Tab キーで「削除」に移って Space キーを押しても、同じ確認が出ます。</li>
+        <li>照明の詳細を保存して配置に戻り、「元に戻す」を使ったあとも、「元に戻す」と「やり直す」のボタンの状態が更新されるようにしました。</li>
+        <li>この版を一度使ったあと、次の更新の途中で通信が切れても、前の版を開くために必要な控えがそろっていれば、その版で開けるようにしました。</li>
+        <li>0.4.21 からの最初の更新の途中で通信が切れて開けないときは、通信が戻ってからもう一度開いてください。</li>
+        <li>Lite の進行表で立ち位置を読み込めなかったときに案内を出し、通信が戻ったら読み込み直せるようにしました。</li>
+        <li>ブラウザ版で「設定をリセット」しても、有効な利用権の控えと端末の登録を保ち、オフラインでも編集に戻れるようにしました。</li>
+        <li>ブラウザ版でログアウトすると、この端末では閲覧と書き出しだけ使えます。別のタブに戻ったときにもログアウトが反映されます。</li>
         <li>説明書の画像は v0.4.1 時点の画面です。</li>
       </ul>
     </section>
@@ -2938,6 +2961,120 @@
   <footer class="stage-action-row stage-import-actions">
     <button type="button" class="btn-quiet" id="stage-import-as-new">別のショーとして開く</button>
     <button type="button" class="stage-minor-action" id="stage-import-replace">いまのショーを置き換える</button>
+  </footer>
+</div>
+
+<div class="stage-modal-backdrop" id="stage-ai-draft-backdrop" hidden></div>
+<div class="stage-modal stage-shows-modal stage-ai-draft-modal" id="stage-ai-draft-modal" role="dialog" aria-modal="true"
+     aria-labelledby="stage-ai-draft-title" hidden>
+  <header class="stage-modal-head">
+    <h2 id="stage-ai-draft-title">ショーの概要を一から作る</h2>
+    <button type="button" class="stage-modal-close" id="stage-ai-draft-close" aria-label="閉じる"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </header>
+  <div class="stage-modal-body stage-ai-draft-body">
+    <section>
+      <h3 class="stage-ai-draft-step"><span aria-hidden="true">1</span> Codex や Claude Code に頼む</h3>
+      <fieldset class="stage-ai-draft-basics" id="stage-ai-draft-basics" data-no-i18n>
+        <legend class="stage-ai-draft-label">決まっている事があれば（空のままでも進めます）</legend>
+        <div class="stage-ai-draft-basic-fields">
+          <div class="stage-ai-draft-basic-control">
+            <label for="stage-ai-draft-venue">会場</label>
+            <select class="stage-select" id="stage-ai-draft-venue"></select>
+          </div>
+          <div class="stage-ai-draft-basic-control">
+            <label for="stage-ai-draft-venue-size">大きさ</label>
+            <select class="stage-select" id="stage-ai-draft-venue-size" disabled></select>
+          </div>
+          <div class="stage-ai-draft-basic-number">
+            <div class="stage-ai-draft-basic-control">
+              <label for="stage-ai-draft-minutes">全体の時間</label>
+              <input class="stage-text-input" id="stage-ai-draft-minutes" type="text" inputmode="numeric" autocomplete="off"
+                     aria-describedby="stage-ai-draft-minutes-unit">
+              <span id="stage-ai-draft-minutes-unit">分</span>
+            </div>
+            <p class="stage-ai-draft-basic-error" id="stage-ai-draft-minutes-error" hidden>1〜180 分の間で入れてください。</p>
+          </div>
+          <div class="stage-ai-draft-basic-number">
+            <div class="stage-ai-draft-basic-control">
+              <label for="stage-ai-draft-cast">出演者</label>
+              <input class="stage-text-input" id="stage-ai-draft-cast" type="text" inputmode="numeric" autocomplete="off"
+                     aria-describedby="stage-ai-draft-cast-unit">
+              <span id="stage-ai-draft-cast-unit">人</span>
+            </div>
+            <p class="stage-ai-draft-basic-error" id="stage-ai-draft-cast-error" hidden>1〜99 人の間で入れてください。</p>
+          </div>
+        </div>
+        <span class="visually-hidden" role="status" aria-live="polite" id="stage-ai-draft-basic-errors" data-no-i18n></span>
+      </fieldset>
+      <div class="stage-ai-draft-manual-row" data-no-i18n>
+        <button type="button" class="btn-quiet" id="stage-ai-draft-manual-file">説明書を保存</button>
+        <div class="stage-ai-draft-manual-copy">
+          <span id="stage-ai-draft-manual-copy-guide">画面に貼って使う時は</span>
+          <button type="button" class="btn-quiet" id="stage-ai-draft-copy-manual">コピー</button>
+        </div>
+      </div>
+      <p class="stage-ai-draft-manual-status" id="stage-ai-draft-manual-stale" role="status" data-no-i18n></p>
+      <p class="stage-ai-draft-manual-status" id="stage-ai-draft-manual-save-status" role="status" data-no-i18n></p>
+      <div class="stage-ai-draft-manual-hints" data-no-i18n>
+        <p id="stage-ai-draft-manual-session-guide">Codex や Claude Code で新しいセッションを始め、保存した説明書のファイルと一緒に、作りたいショーの構想を伝えてください。</p>
+        <p id="stage-ai-draft-manual-drop-guide">できあがったファイルを、下の枠へドラッグ＆ドロップしてください。</p>
+        <p id="stage-ai-draft-manual-model-guide">モデルは、なるべく強い物を選んでください。</p>
+        <p id="stage-ai-draft-manual-language-guide" hidden>説明書は日本語です。構想はあなたの言葉で伝えてかまいません。</p>
+      </div>
+      <textarea class="stage-text-input" id="stage-ai-draft-manual-text" aria-label="説明書" rows="3" readonly hidden></textarea>
+    </section>
+    <section>
+      <h3 class="stage-ai-draft-step"><span aria-hidden="true">2</span> AI が作った案を開く</h3>
+      <div class="stage-ai-draft-columns">
+        <section class="stage-ai-draft-panel stage-ai-draft-input" id="stage-ai-draft-source" data-mode="empty" aria-labelledby="stage-ai-draft-source-title">
+          <h4 class="stage-ai-draft-label" id="stage-ai-draft-source-title">AI の案</h4>
+          <input type="file" id="stage-ai-draft-file" hidden>
+          <div class="stage-ai-draft-source-main" id="stage-ai-draft-source-main">
+            <div class="stage-ai-draft-source-center" id="stage-ai-draft-drop-prompt">
+              <p id="stage-ai-draft-drop-guide">AI が作ったファイルをここへ置いてください</p>
+              <button type="button" class="btn-quiet" id="stage-ai-draft-choose">ファイルを選ぶ</button>
+            </div>
+            <div class="stage-ai-draft-source-center" id="stage-ai-draft-file-info" hidden>
+              <div class="stage-ai-draft-file-summary" id="stage-ai-draft-file-summary" data-no-i18n></div>
+              <p class="stage-ai-draft-note">別のファイルは、ここへ置くか下のボタンから</p>
+              <p id="stage-ai-draft-multiple" hidden>1 つ目のファイルだけ読みました。</p>
+            </div>
+            <textarea class="stage-text-input" id="stage-ai-draft-input" placeholder="ここに貼ってください"
+                      aria-labelledby="stage-ai-draft-source-title" autocomplete="off" autocapitalize="off" spellcheck="false" hidden></textarea>
+            <p id="stage-ai-draft-repaste" hidden>直したファイルが返ってきたら、もう一度ここで開いてください。</p>
+          </div>
+          <div class="stage-ai-draft-source-actions">
+            <span id="stage-ai-draft-paste-guide">文で返ってきた時は</span>
+            <button type="button" class="btn-quiet" id="stage-ai-draft-paste">文を貼る</button>
+            <button type="button" class="btn-quiet" id="stage-ai-draft-replace" data-no-i18n hidden>別のファイルを選ぶ</button>
+            <button type="button" class="btn-quiet" id="stage-ai-draft-clear" disabled hidden>リセット</button>
+          </div>
+          <span class="visually-hidden" role="status" aria-live="polite" id="stage-ai-draft-source-status" data-no-i18n></span>
+        </section>
+        <section class="stage-ai-draft-panel stage-ai-draft-result" aria-labelledby="stage-ai-draft-result-title" data-state="empty">
+          <h4 class="stage-ai-draft-label" id="stage-ai-draft-result-title">点検の結果</h4>
+          <div class="stage-ai-draft-result-body" id="stage-ai-draft-result-body">
+            <div class="stage-ai-draft-outcome" id="stage-ai-draft-outcome">
+              <p id="stage-ai-draft-state" data-no-i18n></p>
+              <div id="stage-ai-draft-result-details" data-no-i18n></div>
+            </div>
+            <span class="visually-hidden" role="status" aria-live="polite" id="stage-ai-draft-announcement" data-no-i18n></span>
+            <p id="stage-ai-draft-trimmed" hidden>JSON の前後の文は外して読みました。</p>
+            <div id="stage-ai-draft-fix" hidden>
+              <label class="stage-ai-draft-label" for="stage-ai-draft-fix-text">直しの依頼文</label>
+              <textarea class="stage-text-input" id="stage-ai-draft-fix-text" rows="3" readonly></textarea>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+    <p class="stage-ai-draft-note">選んだ内容はこの端末の中だけで点検します。どこにも送りません。</p>
+    <p id="stage-ai-draft-preview-note" hidden>体験版では、開いたショーは保存されません。</p>
+    <p id="stage-ai-draft-copy-status" role="status" data-no-i18n></p>
+  </div>
+  <footer class="stage-action-row stage-ai-draft-actions">
+    <button type="button" class="btn-quiet" id="stage-ai-draft-dismiss">閉じる</button>
+    <button type="button" class="stage-minor-action" id="stage-ai-draft-action" data-no-i18n disabled>新しいショーとして開く</button>
   </footer>
 </div>
 
@@ -3855,17 +3992,17 @@
   </button>
 </div>
 
-<script src="stage-bundle-body-before-manual.47e46a774ee7ebc08ab7d3d88805b47c660a43fd17f9f48dc8a2a8201d5bc94d.js"></script>
+<script src="stage-bundle-body-before-manual.b8d1f824dc401d59d46a30d4c9176b2b16b18daa6935afe9934011fcd50676a5.js"></script>
 <script src="stage-bundle-manual-scope.0537abee0b7acb692a76a4ed031825da3d1dc47c68cd17fe0346015a0099b5c3.js"></script>
-<script src="stage-bundle-manual-meta.a6bf349053095ae219c4e76a84d221af7cc8835c092a5f5e9915648c63cd7aa4.js" data-manual-content="manual-gamma/manual-content.js?v=20261128-int43"></script>
-<script src="stage-bundle-body-before-language-1.6c1340b297dd7683f4f11b2e5a13a86c16e5f92ef74158d98174490de41ec0e9.js"></script>
+<script src="stage-bundle-manual-meta.d69e297cc5a1b298265dbfb097b1395b70e59fe068845d141463b31b5d7e2b34.js" data-manual-content="manual-gamma/manual-content.js?v=20261208-v0422"></script>
+<script src="stage-bundle-body-before-language-1.a1b0b6f7b21d56b0986b49afe4bee8263d13757d4182c4c290ed06228db73d9e.js"></script>
 <script src="stage-bundle-body-before-language-2.3492c318153e08fbb3e30146a1fd7baeebbe38f5aed4a0f33210252f8145c602.js"></script>
 <script src="stage-bundle-body-before-language-3.25af597d569b415fb35de55c85e40ac3d7a5c5f46a7542ae227e2753fcf9b2f5.js"></script>
-<script src="stage-bundle-language-loader.fb3dbd09ab2b747ca6107559a280790019dcb4c1bf482c7b4d9ffa0d45c358f8.js"></script>
-<script src="stage-bundle-body-after-language.5f4c842184b5d4ead1b3eeadfd82c3bd8cb7e1d2082c382294c443c6265f331f.js"></script>
-<link rel="stylesheet" href="stage-bundle-field.abe3a0c820e9d04bafcee1655ae8bd324132d053e220de16db302d2f0b019d2d.css">
-<script src="stage-bundle-body-after-field-css-1.4026fc312629e329e32587b82e24ef4c3e93903dc3593d850a028f592c69cc76.js"></script>
+<script src="stage-bundle-language-loader.62413032d765bdc33d5b7d9b38a50aeeb12c05228e6a5fbdfb1bd52d1e555283.js"></script>
+<script src="stage-bundle-body-after-language.db522bb6efae1c4507cec60b8b03f9f21e0779b0558e089a6ee60f6c956bfb40.js"></script>
+<link rel="stylesheet" href="stage-bundle-field.abe3a0c820e9d04bafcee1655ae8bd324132d053e220de16db302d2f0b019d2d.css" data-stage-css-sources="stage-field-run.css?v=20261208-v0422">
+<script src="stage-bundle-body-after-field-css-1.5be5900672f4d8380b512804d5bf61debf84c6247bb0a409c82d1e1a8a9f62a4.js"></script>
 <script src="stage-bundle-body-after-field-css-2.bec39f12e3df29b217a67942679c238c6c9224b1e0a770049eaef90e5df79eb0.js"></script>
-<script src="stage-bundle-body-after-field-css-3.28bf353cd570e5d8e9209eaf6d6e2417d93949e4aff4eddffae1b585ed99d073.js"></script>
+<script src="stage-bundle-body-after-field-css-3.202781a3608f0e9dd408b429db27fff7a8c559ccf79372aafdf9caf96ffab548.js"></script>
 </body>
 </html>

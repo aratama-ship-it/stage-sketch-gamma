@@ -154,6 +154,7 @@
   if(!root.document)return Object.freeze(model);
   const document=root.document;
   let host=null,mode='samples',entries=[],dialog=null,list=null,status=null,errorBox=null,count=null,previous=null,loadGeneration=0,busy=false,requestedFeature=false,closeRequested=false;
+  let statusKey='', rowLabels=[];
   const saved=new Set(),pending=new Map(),acquirer=createAcquirer(root);
   const language=()=>document.documentElement.lang||'ja';
   const tx=text=>language()==='ja'?text:(root.SHOSAI_I18N_PACKS?.[language()]?.text?.[text]||root.SHOSAI_I18N?.text?.[text]||text);
@@ -167,8 +168,19 @@
     const body=element('div','stage-modal-body');status=element('p','stage-profile-hint');status.setAttribute('role','status');count=element('p','stage-profile-hint');count.id='stage-project-library-count';
     errorBox=element('section','stage-show-save-error');errorBox.setAttribute('role','alert');errorBox.hidden=true;
     list=element('div','stage-show-list');list.id='stage-project-library-list';body.append(status,count,errorBox,list);dialog.append(head,body);document.body.append(dialog);
+    for (const node of [title, status, count, list]) node.setAttribute('data-no-i18n', '');
+    new root.MutationObserver(() => { if (dialog.open) relabel(); })
+      .observe(document.documentElement, {attributes: true, attributeFilter: ['lang']});
     // A closed <dialog> still matches .stage-modal:not([hidden]); keep hidden in sync so E/Space shortcuts are not blocked after closing.
-    dialog.addEventListener('close',()=>{if(dialog.open)return;acquirer.cancel();dialog.hidden=true;++loadGeneration;previous?.focus?.({preventScroll:true});});
+    dialog.addEventListener('close',()=>{
+      if(dialog.open)return;
+      acquirer.cancel();dialog.hidden=true;++loadGeneration;
+      const action=previous?.dataset?.welcomeAction;
+      const target=!previous?.isConnected && action
+        ? document.getElementById('stage-welcome')?.querySelector(`[data-welcome-action="${action}"]`)
+        : previous;
+      target?.focus?.({preventScroll:true});
+    });
     dialog.addEventListener('cancel',e=>{if(busy&&acquirer.transferred){e.preventDefault();requestClose();}else acquirer.cancel();});
     dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)requestClose();}});
   }
@@ -176,25 +188,54 @@
     acquirer.cancel();
     // Native may already be importing/restoring a document. Keep the editor inert
     // until its acknowledgement, so a late restoration cannot overwrite new edits.
-    if(busy&&acquirer.transferred){closeRequested=true;status.textContent=tx('入手を中止しています…');return;}
+    if(busy&&acquirer.transferred){closeRequested=true;setStatus('入手を中止しています…');return;}
     dialog.close();
   }
   function showError(text){errorBox.replaceChildren(element('p','',text));const close=element('button','stage-minor-action',tx('閉じる'));close.type='button';close.onclick=()=>{errorBox.hidden=true;};errorBox.append(close);errorBox.hidden=false;}
-  function render(){
+  function setStatus(key) {
+    statusKey = key;
+    status.textContent = key ? tx(key) : '';
+  }
+  function relabel() {
     dialog.querySelector('h2').textContent=tx(mode==='samples'?'サンプルプロジェクト':'以前のプロジェクト');
-    status.textContent=tx(mode==='samples'?'見本を選び、入手して開きます。':'元のショーと音源は端末に残ります。');
-    count.hidden=mode!=='legacy';count.textContent=tx('残り {count} 件').replace('{count}',entries.filter(e=>!saved.has(e.id)).length);
+    setStatus(statusKey);
+    count.textContent=tx('残り {count} 件').replace('{count}',entries.filter(e=>!saved.has(e.id)).length);
+    rowLabels.forEach(update => update());
+  }
+  function render(){
+    statusKey=mode==='samples'?'見本を選び、入手して開きます。':'元のショーと音源は端末に残ります。';
+    count.hidden=mode!=='legacy';
     list.replaceChildren();
-    if(!entries.length){list.append(element('p','stage-profile-hint',tx(mode==='samples'?'見本がありません。':'以前のショーはありません。')));return;}
+    rowLabels=[];
+    if(!entries.length){
+      const empty=element('p','stage-profile-hint');
+      list.append(empty);
+      rowLabels.push(() => { empty.textContent=tx(mode==='samples'?'見本がありません。':'以前のショーはありません。'); });
+    }
     for(const entry of entries){
       const row=element('div','stage-show-row');row.dataset.sampleId=mode==='samples'?entry.id:'';row.dataset.legacyId=mode==='legacy'?entry.id:'';
-      const copy=element('div','stage-show-open');copy.append(element('span','stage-show-title',mode==='samples'?(entry.name[language()]||entry.name.ja):entry.title));
-      if(mode==='samples') {copy.append(element('span','stage-show-meta',entry.description[language()]||entry.description.ja),element('span','stage-show-meta',`${entry.version} · ${Math.ceil(entry.bytes/1024)} KB · ${tx(entry.hasAudio?'音源あり':'音源なし')}`));}
+      const copy=element('div','stage-show-open'), title=element('span','stage-show-title',entry.title);
+      copy.append(title);
+      if(mode==='samples') {
+        const description=element('span','stage-show-meta'), meta=element('span','stage-show-meta');
+        copy.append(description,meta);
+        rowLabels.push(() => {
+          title.textContent=entry.name[language()]||entry.name.ja;
+          description.textContent=entry.description[language()]||entry.description.ja;
+          meta.textContent=`${entry.version} · ${Math.ceil(entry.bytes/1024)} KB · ${tx(entry.hasAudio?'音源あり':'音源なし')}`;
+        });
+      }
       row.append(copy);
-      const done=mode==='legacy'&&saved.has(entry.id),button=element('button','stage-minor-action',tx(done?'保存済み':mode==='samples'?'入手して開く':'プロジェクトとして保存'));
+      const done=mode==='legacy'&&saved.has(entry.id),button=element('button','stage-minor-action');
       button.type='button';button.disabled=busy||done;button.onclick=()=>acquire(entry,button);row.append(button);list.append(row);
+      rowLabels.push(() => {
+        const working=button.getAttribute('aria-busy')==='true';
+        button.textContent=tx(working ? (mode==='samples'?'入手しています…':'プロジェクトを作っています…')
+          : done?'保存済み':mode==='samples'?'入手して開く':'プロジェクトとして保存');
+      });
       if (mode === 'samples') button.setAttribute('data-contract-view', '');
     }
+    relabel();
   }
   async function fetchLocal(url,signal){const response=await root.fetch(url,{credentials:'same-origin',signal});if(!response.ok||response.redirected)fail('library-fetch');return response;}
   function base64(bytes){let out='';for(let i=0;i<bytes.length;i+=32768)out+=String.fromCharCode(...bytes.subarray(i,i+32768));return root.btoa(out);}
@@ -261,7 +302,7 @@
     if(nextMode==='legacy'&&!native())return;
     if(busy)return;
     host?.closeShows?.();makeDialog();previous=returnFocus || document.activeElement;closeRequested=false;mode=nextMode;entries=[];errorBox.hidden=true;
-    if(!dialog.open){dialog.hidden=false;dialog.showModal();}render();status.textContent=tx('読み込んでいます…');const token=++loadGeneration;
+    if(!dialog.open){dialog.hidden=false;dialog.showModal();}render();setStatus('読み込んでいます…');const token=++loadGeneration;
     try{const data=nextMode==='samples'?await loadIndex():await readLegacy(root);if(token!==loadGeneration)return;entries=data;render();
       if(requestedFeature&&nextMode==='samples'&&native()){
         requestedFeature=false;const sample=entries.find(e=>e.id==='feature-test');
@@ -269,7 +310,7 @@
         await acquire(sample,list.querySelector('[data-sample-id="feature-test"] button'));
       }
     }
-    catch(_){if(token===loadGeneration){status.textContent='';showError(tx(nextMode==='samples'?'見本を入手して開けませんでした。もう一度お試しください。':'以前のショーを読み取れませんでした。保存領域は変更していません。'));}}
+    catch(_){if(token===loadGeneration){setStatus('');showError(tx(nextMode==='samples'?'見本を入手して開けませんでした。もう一度お試しください。':'以前のショーを読み取れませんでした。保存領域は変更していません。'));}}
   }
   root.addEventListener('pagehide',()=>acquirer.cancel());
   root.addEventListener('stageSketchProject:requestSamples',event=>{requestedFeature ||= event.detail?.featureTest===true;open('samples');});

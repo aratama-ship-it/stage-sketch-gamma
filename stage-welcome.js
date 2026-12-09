@@ -5,7 +5,7 @@
   if (!root) return;
   const skins = {dark:'warm-black', blue:'blue-black', light:'paper-light'};
   let payload = null, selected = 0, revision = 0, previousFocus = null, editorInert = false;
-  let update = null, locale = 'ja';
+  let update = null, locale = 'ja', renderedLocale = null;
   const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
   // Shell payloads may carry a language map instead of a string (review R5).
   const pickText = v => typeof v === 'string' ? v : (v && typeof v === 'object' ? (v[locale] || v.ja || v.en || Object.values(v).find(x => typeof x === 'string') || '') : '');
@@ -16,21 +16,38 @@
     .some(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
   const editor = () => document.querySelector('.stage-sketch');
   const numeric = value => Number.isSafeInteger(value) && value > 0;
-  function action(name, id) {
+  function action(name, id, trigger) {
+    if (name === 'aiDraft') return window.STAGE_AI_DRAFT?.open(trigger);
     if (name === 'openRecent' && !payload?.recent.some(item => item.id === id)) return false;
     return window.stageSketchProject?.welcomeAction?.(name, id);
   }
   function button(name, label, key = '', primary = false, id) {
-    const node = el('button', primary ? 'stage-welcome-primary' : '', '');
+    const node = el('button', 'stage-welcome-button');
+    if (primary) node.classList.add('stage-welcome-primary');
+    if (name === 'samples' || name === 'aiDraft') node.classList.add('stage-welcome-secondary');
     node.type = 'button'; node.tabIndex = 0; node.dataset.welcomeAction = name;
     if (paths[name]) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true');
       const path = document.createElementNS(svg.namespaceURI, 'path'); path.setAttribute('d', paths[name]); svg.append(path); node.append(svg);
     }
     node.append(el('span', '', tx(label)));
-    if (key) { node.append(el('kbd', '', key)); if (name === 'new' || name === 'open') node.setAttribute('aria-keyshortcuts', 'Meta+' + (name === 'new' ? 'N' : 'O')); }
-    node.onclick = () => action(name, id);
+    if (name === 'new' || name === 'open') node.setAttribute('aria-keyshortcuts', name === 'new' ? 'Meta+N' : 'Meta+O');
+    if (key) node.append(el('kbd', '', key));
+    node.onclick = () => action(name, id, node);
     return node;
+  }
+  function aiDraftButton() {
+    const node = button('aiDraft', '概要を一から作る');
+    node.hidden = !window.STAGE_AI_DRAFT?.available();
+    node.title = tx('Codex や Claude Code に作ってもらった案から始めます');
+    node.setAttribute('aria-description', node.title);
+    node.setAttribute('aria-haspopup', 'dialog');
+    node.setAttribute('aria-controls', 'stage-ai-draft-modal');
+    return node;
+  }
+  function syncAiDraftEntry() {
+    const entry = root.querySelector('[data-welcome-action="aiDraft"]');
+    if (entry) entry.hidden = !window.STAGE_AI_DRAFT?.available();
   }
   function date(value) {
     const time = typeof value === 'string' ? Date.parse(value) : NaN;
@@ -116,11 +133,13 @@
     }
   }
   function render() {
+    renderedLocale = locale;
     root.replaceChildren();
     const header = el('header', 'stage-welcome-header'), brand = el('div', 'stage-welcome-brand');
     const logo = el('img'); logo.src = 'assets/brand/logo-jp-gamma-inline-white.svg'; logo.alt = 'Stage Sketch γ'; brand.append(logo);
     const nav = el('nav', 'stage-welcome-actions'); nav.setAttribute('aria-label',tx('プロジェクト操作'));
-    nav.append(button('new','新規','⌘N'), button('open','開く…','⌘O'), button('samples','サンプル'));
+    nav.append(button('new','新規'), button('open','開く…'), button('samples','サンプル'));
+    if (payload.recent.length) nav.append(aiDraftButton());
     if (payload.legacyAvailable === true) nav.append(button('legacy','以前のショー'));
     header.append(brand,nav);
     const main = el('div','stage-welcome-main'), index = el('section','stage-welcome-index'), head = el('div','stage-welcome-index-head');
@@ -139,11 +158,13 @@
     } else {
       index.append(el('p','stage-welcome-empty-index',tx('最近のプロジェクトはありません')));
       const empty = el('section','stage-welcome-empty'), heading = el('div'); heading.append(el('h1','',tx('新規プロジェクト')));
-      const bottom = el('div'), tools = el('div','stage-welcome-empty-tools'); tools.append(button('new','新規','⌘N',true),button('open','ファイルから開く','⌘O')); bottom.append(tools);
+      const bottom = el('div'), tools = el('div','stage-welcome-empty-tools'); tools.append(button('new','新規','',true),button('open','ファイルから開く'),aiDraftButton()); bottom.append(tools);
       const sample = payload.bundledSamples?.[0];
       if (sample) {
         const item = el('div','stage-welcome-sample'), b = button('samples','コピーして開く');
-        b.prepend(el('small','',tx('同梱サンプル')),el('span','', sampleName(sample)));
+        const copy = el('span','stage-welcome-sample-copy');
+        copy.append(...b.children);
+        b.append(el('small','',tx('同梱サンプル')),el('span','', sampleName(sample)),copy);
         const url = imageURL(sample.thumbnailURL ?? sample.thumbnailUrl);
         if (url) { const img = el('img'); img.src = url; img.alt = tx('保存時の正面図'); img.onerror = () => { img.hidden = true; }; item.append(img); }
         item.append(b); bottom.append(item);
@@ -152,7 +173,8 @@
     }
     const foot = el('footer','stage-welcome-foot');
     foot.append(el('span','', ['Mac',payload.appVersion,payload.build != null ? 'build ' + payload.build : ''].filter(Boolean).join(' · ')));
-    const notice = el('div','stage-welcome-update'); notice.setAttribute('role','status'); foot.append(notice,el('span','stage-welcome-keys',payload.recent.length ? tx('↑↓ 選択　⏎ 開く') : '⌘N　⌘O'));
+    const notice = el('div','stage-welcome-update'); notice.setAttribute('role','status'); foot.append(notice);
+    if (payload.recent.length) foot.append(el('span','stage-welcome-keys',tx('↑↓ 選択　⏎ 開く')));
     root.append(header,main,foot); if (payload.recent.length) select(selected); renderUpdate();
   }
   async function show(input) {
@@ -220,16 +242,31 @@
     if (row && ['ArrowUp','ArrowDown'].includes(event.key)) { event.preventDefault(); select(selected + (event.key === 'ArrowDown' ? 1 : -1), true); }
     if (row && event.key === 'Enter') { event.preventDefault(); action('openRecent',payload.recent[selected].id); }
   },true);
-  // The settings notice lives outside the welcome root and opts out of DOM i18n.
-  // Language commits and deferred pack completion must refresh its own renderer.
-  function refreshUpdateLanguage() {
+  // The welcome and the native update notice own their localized copy.
+  function refreshLanguage() {
     locale = document.documentElement.lang || 'ja';
+    if (payload && !root.hidden && locale !== renderedLocale) {
+      const active = document.activeElement;
+      const action = active?.dataset?.welcomeAction;
+      const rowFocused = active?.getAttribute?.('role') === 'option';
+      const list = root.querySelector('.stage-welcome-list');
+      const scroll = list?.scrollTop;
+      const hadFocus = root.contains(active);
+      render();
+      if (list) root.querySelector('.stage-welcome-list').scrollTop = scroll;
+      if (hadFocus && !modalOpen()) {
+        const target = rowFocused ? root.querySelector('[role="option"][aria-selected="true"]')
+          : action && root.querySelector(`[data-welcome-action="${action}"]`);
+        target?.focus({preventScroll:true});
+      }
+      return;
+    }
     renderUpdate();
   }
-  new MutationObserver(refreshUpdateLanguage).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
-  window.addEventListener('stage-language-assets-ready', refreshUpdateLanguage);
+  new MutationObserver(refreshLanguage).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
+  window.addEventListener('stage-language-assets-ready', refreshLanguage);
   window.addEventListener('stageSketchProject:nativeUpdate', event => nativeUpdate(event.detail));
-  window.STAGE_WELCOME = Object.freeze({show,hide,nativeUpdate,get visible(){return !root.hidden;}});
+  window.STAGE_WELCOME = Object.freeze({show,hide,nativeUpdate,syncAiDraftEntry,get visible(){return !root.hidden;}});
 
   // Local-only fixture preview. No browser database or real file is touched.
   const params = new URLSearchParams(location.search);

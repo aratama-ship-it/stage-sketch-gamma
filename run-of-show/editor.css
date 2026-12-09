@@ -939,6 +939,11 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
     #paper-item-picker, #paper-item-picker + .gamma-short-select-trigger,
     #paper-add, #paper-duplicate, #paper-up, #paper-down, .band-output .band-layer-button
   ) { height:var(--gamma-icon-box); min-height:var(--gamma-icon-box); }
+  @media (width < 701px) {
+    body.ros-unified-panels #paper-band .band-items .band-subgroup {
+      grid-template-columns:repeat(auto-fit,minmax(var(--gamma-icon-box),1fr));
+    }
+  }
   @media (pointer:coarse) {
     body.ros-unified-panels #preview :is(#band-selection,.band-items,.band-output) { --gamma-icon-box:var(--ctrl-lg); }
   }
@@ -971,5 +976,34 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   body.ros-unified-panels #preview[data-ros-panels=single][data-ros-side=right] {
     grid-template-areas:"note panel" "paper panel";
     grid-template-columns:minmax(0,1fr) var(--left-w,240px);
+  }
+}
+
+@media screen and (width < 900px) {
+  body.ros-unified-panels #preview > #paper-panel { flex-direction:column; }
+  body.ros-unified-panels #paper-panel > #band-status { overflow-wrap:anywhere; }
+  body.ros-unified-panels:not(.showing-cue-sheet) #preview > #paper-panel { grid-area:panel; }
+  body.ros-unified-panels:not(.showing-cue-sheet) #preview > #document-error { grid-area:note; }
+  body.ros-unified-panels:not(.showing-cue-sheet) #preview > .doc-frame { grid-area:paper; min-width:0; }
+}
+
+@media screen and (width < 701px) {
+  body.ros-unified-panels:not(.showing-cue-sheet) #preview[data-ros-panels] {
+    height:auto;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"panel" "note" "paper";
+    grid-template-rows:auto auto auto;
+  }
+  /* Keep most of the iframe available for the paper, even with every section open. */
+  body.ros-unified-panels:not(.showing-cue-sheet) #preview > #paper-panel {
+    display:block; height:auto; max-height:45vh; overflow:auto; overscroll-behavior:contain;
+  }
+  body.ros-unified-panels:not(.showing-cue-sheet) #paper-panel > .paper-sticky { overflow:visible; }
+  body.ros-unified-panels #preview :is(.ros-left-resize,.ros-right-resize) { display:none; }
+  body.ros-unified-panels:not(.showing-cue-sheet) #paper-band .band-items > .ros-left-content {
+    flex-direction:column; flex-wrap:nowrap; align-items:stretch;
+  }
+  body.ros-unified-panels:not(.showing-cue-sheet) #paper-band .band-items .band-subgroup {
+    grid-template-columns:repeat(2,var(--gamma-icon-box));
   }
 }

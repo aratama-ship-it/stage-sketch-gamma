@@ -96,6 +96,10 @@ html [data-panel="assist"] .assist-head > button.stage-panel-help::before {
   border:1px solid currentColor;border-radius:50%;pointer-events:none;
 }
 [data-panel="assist"] .stage-panel-help[aria-expanded="true"]::before {color:var(--brass);}
+html[data-stage-skin="paper-light"] [data-panel="assist"] :is(.assist-head > button.stage-panel-help, .assist-actions > .assist-send, .assist-menu > summary, .assist-history > summary) {color:var(--chrome-ink);}
+/* Keep the help ring on its existing palette when the glyph uses daylight ink. */
+html[data-stage-skin="paper-light"] [data-panel="assist"] .assist-head > button.stage-panel-help:not([aria-expanded="true"])::before {color:var(--paper);}
+html[data-stage-skin="paper-light"] [data-panel="assist"] .assist-actions > .assist-context {color:var(--milk-dim);}
 [data-panel="assist"] .stage-panel-body [hidden] {display:none!important;}
 html [data-panel="assist"] .stage-panel-body :is(button,select,summary) {
   box-sizing:border-box;min-height:var(--assist-hit);min-width:var(--assist-hit);max-width:100%;
@@ -137,6 +141,10 @@ html [data-panel="assist"] .assist-menu-group > button {
 .assist-menu-group > button > .gamma-control-text {
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
   overflow:hidden;text-box:normal;
+}
+.assist-menu-group > button > .gamma-control-text:lang(zh) {
+  /* Leave room for the glyphs above the line box in both Chinese locales. */
+  padding-block-start:1px;
 }
 html [data-panel="assist"] .assist-menu-group > button:where(:not(:disabled)):hover {border-color:var(--edge-control);}
 html [data-panel="assist"] .assist-menu-group > button[aria-pressed="true"] {background:var(--gamma-selected-bg);border-color:var(--brass);}

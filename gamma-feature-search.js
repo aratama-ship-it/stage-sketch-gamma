@@ -200,8 +200,11 @@
   // and focus through the visible control supplied by the shared select UI.
   const controlOf = (el) => el.matches("#stage-lang.gamma-short-select-native")
     ? el.closest(".gamma-short-select")?.querySelector(".gamma-short-select-trigger") || el : el;
+  const hiddenRehearsalEntry = (el) => window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal === false &&
+    el.closest('#gamma-rehearsal, #stage-scene-run-records, #stage-field-run-dialog, [data-gm-workspace="rehearsal"], [data-shortcut-id="workspace.rehearsal"]');
   function routeTo(el, depth = 0, chain = new Set()) {
     el = controlOf(el);
+    if (hiddenRehearsalEntry(el)) return null;
     if (depth > 6 || chain.has(el)) { lastBlocked = "depth:" + describe(el); return null; }
     const own = new Set(chain); own.add(el);
     const ancestors = [];
@@ -554,6 +557,7 @@
     const row = destination || shown[i];
     if (!row || going) return;
     if (row.kind === "guide") { openGuide(row.query); return; }
+    if (hiddenRehearsalEntry(row.el)) return;
     going = true;
     let target = controlOf(row.el);
     const name = row.label.shown;

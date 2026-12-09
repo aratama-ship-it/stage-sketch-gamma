@@ -6,13 +6,21 @@
   if(/\/storage-recovery\.html$/.test(root.location?.pathname||''))return;
   const config=root.GAMMA_LICENSE_CONFIG||{required:false,keys:{},issuer:''};
   const configurationReady=config.required===true&&Boolean(config.issuer)&&Object.keys(config.keys||{}).length>0;
-  const store={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)};
+  // Mac only: the bundled licence setting could not be read. Licence required,
+  // not verified, never editable, decided in memory before any device setup:
+  // no device or licence storage, no Web Locks/IndexedDB, no bridge, no network.
+  // Any other or missing state keeps the existing path.
+  const unreadable=config.state==='unreadable';
+  const inertState=Object.freeze({state:'unverified',error:'config-unreadable',plan:null,user:'',until:null,nextRenewalAt:null,paymentIssue:null,paymentEnded:null,device:''});
+  const inertAccess=()=>Object.freeze({read:()=>inertState,device:'',accept:async()=>false,deny:()=>false,restore:async()=>inertState,
+    storageChanged(){},checkpoint(){},decision:()=>({allowed:false,reason:'config-unreadable'}),remaining:()=>null,needsCheck:()=>false,networkFailure(){}});
+  const store={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)};
   let access=null;
   const makeAccess=device=>root.GAMMA_LICENSE_MODEL.createAccess({storage:store,config:device?{...config,device}:config,changed:()=>root.dispatchEvent(new Event('gamma-license-change'))});
   // Serialize first-tab registration without hardware fingerprints. Native uses
   // its Keychain UUID. Web Locks is preferred; the dedicated IDB transaction is
   // the fallback for supported engines without that API.
-  const deviceReady=(async()=>{
+  const deviceReady=unreadable?Promise.resolve(access=inertAccess()):(async()=>{
     if(config.device){access=makeAccess(config.device);return;}
     if(root.navigator?.locks?.request){await root.navigator.locks.request('gamma-license-device-v1',()=>{access=makeAccess();});return;}
     if(root.indexedDB){
@@ -57,8 +65,10 @@
   function text(el,source){translated.set(el,source);el.textContent=tx(source);return el;}
   new MutationObserver(()=>{for(const [el,source] of translated)el.textContent=tx(source);render();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   let pending=null,initialization=null,ui=null,lastError='';
-  let sessionUser, settingsUser='', signedOut=false, setupIncomplete=false, loginError='';
+  let sessionUser, settingsUser='', signedOut=false, logoutFailed=false, setupIncomplete=false, loginError='';
   let accountSettingsCheck=null;
+  // The logout mark id read when a form sign-in succeeded (see loggedOutElsewhere).
+  let loginMark;
   const signedInAccount=(fallback=settingsUser)=>sessionUser ?? (read().user || fallback);
   const loginErrors={
     'invalid-credentials':'アカウント名かパスワードが違います。現在のパスワードを確認してください。',
@@ -68,6 +78,7 @@
     'default':messages.default,
   };
   async function request(action,body={}){
+    if(unreadable)throw Error('license-unavailable');
     const native=root.stageSketchBridge?.licenseRequest;
     if(typeof native==='function'){
       const result=await native({action,...body});
@@ -108,6 +119,7 @@
     }finally{clearTimeout(timer);}
   }
   async function renew({explicit=false,background=false,afterLogin=false}={}){
+    if(unreadable){render();return false;}
     await deviceReady;
     if(config.required!==true){
       lastError=access.read().state==='legacy'?'license-not-introduced':'license-unavailable';
@@ -123,15 +135,20 @@
     }
     if(!explicit&&!access.needsCheck())return true;
     pending=(async()=>{
+      // The logout mark id as this check starts: a logout during it voids the result,
+      // a success and a failure alike.
+      const logoutMark=access.logoutMark?.()?.id;
       try{
         const nonce=crypto.randomUUID();
         const result=await request('activate',{device:access.device,nonce,label:root.STAGE_RUNTIME?.isMac?.()?'Mac':'Web'});
         if(!result?.token)throw Error(result?.error||'license-unavailable');
         lastError='';
-        const ok=await access.accept(result,{nonce});lastError=ok?'':access.read().error;
+        const ok=await access.accept(result,{nonce,logoutMark});lastError=ok?'':access.read().error;
         if(ok)setupIncomplete=false;
         return ok;
       }catch(error){
+        // A logout since this check started: its failure is not recorded either.
+        if(logoutMark!==undefined){const now=access.logoutMark?.();if(now?.failed||now?.id!==logoutMark)return false;}
         // Persist the denial only on the cached grant of the same account.
         const own=error.confirmedExpiry&&(!read().user||error.account===read().user);
         if(background&&!own)return false;
@@ -142,15 +159,31 @@
     })();return pending;
   }
   async function initialize(){
+    if(unreadable)return read();
     if(initialization)return initialization;
     initialization=(async()=>{
-      await deviceReady;await access.restore();
-      if(typeof root.stageSketchBridge?.licenseRequest==='function'){
-        try{
-          const result=await request('cached');
-          if(result?.token)await access.accept(result,{restoring:true});
-          else if(result?.mode==='unavailable'&&result.error==='license-unavailable')setupIncomplete=true;
-        }catch(_){access.networkFailure();}
+      await deviceReady;
+      // Mac: Swift is the source of truth. Every page load (also a reload in the same run) asks its
+      // current state once, before the Web receipt is restored. A failed request changes nothing here.
+      const native=typeof root.stageSketchBridge?.licenseRequest==='function';
+      let swift=null,failed=false;
+      // Logged out when the request started: its answer is not taken as a restore, even if a new
+      // sign-in closes the mark meanwhile.
+      const start=native?access.logoutMark?.():undefined;
+      if(native){try{swift=await request('cached');}catch(_){failed=true;}}
+      // Swift's logout mark stands: place the Web mark (no text), unless one is already open.
+      if(swift?.loggedOut===true){const now=access.logoutMark?.();if(!now?.open&&!now?.failed)access.clear();}
+      await access.restore();
+      if(native){
+        if(failed)access.networkFailure();
+        else if(swift?.token){
+          if(!start?.open)await access.accept(swift,{restoring:true,logoutMark:start?.id});
+          // The Web mark is open but Swift says it is not logged out and holds a grant: Swift saved it
+          // after this logout (a new activate). Take it through the same verified path a new online
+          // check uses to close the mark. Only an explicit loggedOut:false from the bridge does this.
+          else if(swift.loggedOut===false&&!swift.denied&&start.id)await access.accept(swift,{logoutMark:start.id,carryTime:true});
+        }
+        else if(swift?.mode==='unavailable'&&swift.error==='license-unavailable')setupIncomplete=true;
       }
       if(!config.required||root.navigator?.onLine===false)return access.read();
       if(access.decision().allowed)void renew({explicit:true,background:true});
@@ -159,6 +192,7 @@
     })();return initialization;
   }
   function observeIdentity(identity,{recheck=true}={}){
+    if(unreadable)return;
     const mode=identity?.license?.mode;
     if(recheck&&config.required&&mode==='required'&&(read().paymentIssue||read().paymentEnded)&&identity.user===read().user)void renew({explicit:true});
     // A stopped grant can have a still-valid offline signature. Recheck it
@@ -174,6 +208,8 @@
     if(mode==='required'&&!config.required){lastError='license-unavailable';access.deny(lastError);}
   }
   function message(){
+    // Existing setup-incomplete copy: true for an unreadable setting, and what this state showed before.
+    if(unreadable)return tx(messages['license-unavailable']);
     const r=read();
     if(lastError===renewalRejected)return tx(messages[renewalRejected]);
     if(r.paymentIssue)return tx('支払いが失敗しています。カードを更新してください。');
@@ -208,7 +244,8 @@
     ui.actions.hidden=!signedIn;
     ui.details.hidden=!signedIn||((r.state!=='licensed'||Boolean(r.paymentIssue))&&lastError!=='device-limit');
     const status=unavailable ? (r.state==='legacy'||lastError==='license-not-introduced'?messages.legacy:messages['license-unavailable'])
-      : signedOut ? 'ログアウトしました。次回更新日まではこの端末で編集できます。相談を使うときはもう一度ログインします。' : 'ログインしていません';
+      // Provisional wording pending the owner's review.
+      : signedOut ? 'ログアウトしました。この端末では閲覧と書き出しだけ使えます。編集や相談を使うときは、もう一度ログインしてください。' : 'ログインしていません';
     if(signedIn){
       const template=tx('{{user}} でログイン中'), slot=template.indexOf('{{user}}');
       const name=document.createElement('span');
@@ -237,7 +274,7 @@
     }
     ui.date.textContent=signedIn&&r.nextRenewalAt?tx('次回更新: {date}').replace('{date}',dateAtMinute(r.nextRenewalAt)):'';
     ui.date.hidden=!ui.date.textContent;
-    ui.operationStatus.textContent=signedIn&&lastError?tx(messages[lastError]||messages.default):'';
+    ui.operationStatus.textContent=(signedIn||logoutFailed)&&lastError?tx(messages[lastError]||messages.default):'';
     ui.operationStatus.hidden=!ui.operationStatus.textContent;
     ui.alert.textContent=loginError?tx(loginError)+' '+tx('アカウント名は残っています。パスワードをもう一度入力してください。'):'';
     ui.alert.hidden=ui.login.hidden||!loginError;
@@ -306,7 +343,8 @@
       text(signIn,'確認しています…');
       try{
         const result=await request('login',credentials);
-        sessionUser=result.user||credentials.user;signedOut=false;lastError='';
+        sessionUser=result.user||credentials.user;signedOut=false;logoutFailed=false;lastError='';
+        loginMark=access?.logoutMark?.()?.id;
         credentials.pass='';
         await renew({explicit:true,afterLogin:true});
         root.dispatchEvent(new Event('gamma-license-change'));
@@ -331,7 +369,13 @@
       try{const value=await request('devices');if(account!==signedInAccount())return;devices.replaceChildren();admin.hidden=value.admin!==true;
         const count=document.createElement('p');count.textContent=tx('登録端末: {count} / {limit}').replace('{count}',value.devices.length).replace('{limit}',value.limit);devices.append(count);
         for(const item of value.devices){const row=document.createElement('p'),name=document.createElement('span');name.textContent=(item.label||tx('端末'))+' · '+dateAtMinute(item.registeredAt);
-          const remove=button('この端末登録を解除',async()=>{try{await request('revoke',{device:item.id});if(item.id===access.device){lastError='revoked';access.deny('revoked');}await list();render();}catch(e){lastError=messages[e.message]?e.message:'default';render();}});row.append(name,remove);devices.append(row);}
+          const remove=button('この端末登録を解除',async()=>{try{
+            // A late answer applies only to the same logout generation and account it started with.
+            const startMark=access.logoutMark?.(),startUser=read().user;
+            await request('revoke',{device:item.id});
+            const nowMark=access.logoutMark?.();
+            if(item.id===access.device&&!nowMark?.failed&&nowMark?.id===startMark?.id&&read().user===startUser){lastError='revoked';access.deny('revoked');}
+            await list();render();}catch(e){lastError=messages[e.message]?e.message:'default';render();}});row.append(name,remove);devices.append(row);}
       }catch(e){lastError=messages[e.message]?e.message:'default';render();}
     }
     // A fixed external HTTPS entry, without a token, Cookie or credentials in
@@ -346,9 +390,16 @@
       }
     }catch(_){/* No unconfigured or loopback recovery destination. */}
     const signOut=button('ログアウト',async()=>{
-      signOut.disabled=true;
+      signOut.disabled=true;logoutFailed=false;
       try{
         await request('logout');
+        // Logged out on this device: the receipt goes too, so the next person
+        // cannot edit with it. A check started before the logout settles first.
+        await deviceReady;if(pending)await pending;
+        const cleared=access.clear();
+        // The logout mark could not be written and read back: memory is dropped
+        // (view only here), but the logout is reported as failed, not signed in.
+        if(cleared?.marked!==true){sessionUser='';signedOut=false;logoutFailed=true;lastError='default';return;}
         sessionUser='';signedOut=true;lastError='';loginError='';
         details.open=false;devices.replaceChildren();admin.hidden=true;
         root.dispatchEvent(new Event('gamma-license-change'));
@@ -368,11 +419,22 @@
   }
   root.GAMMA_LICENSE=Object.freeze({read,decision:()=>access?.decision()||{allowed:!config.required},remaining:()=>access?.remaining()??null,needsCheck:()=>access?.needsCheck()??true,initialize,renew,observeIdentity,message,paymentRecovery,signedInAccount,mount});
   document.addEventListener('DOMContentLoaded',render,{once:true});
-  root.addEventListener('focus',()=>{if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});});
+  // Logged out by another tab: the signed-in name goes too, so the login form shows.
+  // After a form sign-in, only a logout placed later (a different mark id) does so.
+  function loggedOutElsewhere(dropped){
+    if(!dropped)return;
+    if(loginMark!==undefined&&access?.logoutMark?.()?.id===loginMark)return;
+    sessionUser='';loginMark=undefined;render();
+  }
+  root.addEventListener('focus',()=>{loggedOutElsewhere(access?.revisit?.());if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});});
   root.addEventListener('pagehide',()=>access?.checkpoint());
+  // A page restored from the back/forward cache missed storage events meanwhile.
+  root.addEventListener('pageshow',event=>{if(event.persisted)loggedOutElsewhere(access?.revisit?.());});
   root.addEventListener('storage',event=>{
-    if(event.storageArea===root.localStorage)access?.storageChanged(event.key,event.newValue);
+    // Unreadable setting: return before reading the event or localStorage.
+    if(unreadable)return;
+    if(event.storageArea===root.localStorage)loggedOutElsewhere(access?.storageChanged(event.key,event.newValue));
   });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)access?.checkpoint();else {render();if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)access?.checkpoint();else {loggedOutElsewhere(access?.revisit?.());render();if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});}});
   root.addEventListener('gamma-license-change',render);
 })(globalThis);

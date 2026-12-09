@@ -1,4 +1,4 @@
-@import url("gamma-select.css?v=20261116-v0421");
+@import url("gamma-select.css?v=20261208-v0422");
 /* Gamma shared tokens. See gamma-dev/DESIGN_TOKENS.md. */
 :root {
   --gamma-gap: 8px;
@@ -26,6 +26,7 @@
   --gamma-control-tracking: .04em;
   --gamma-panel-title-tracking: .06em;
   --gamma-hit: 36px;
+  --gamma-workspace-tab-padding-inline: 12px;
   --gamma-playback-warning-layer: 900;
 
   /* 文字サイズの階段。0.5px刻みはここでは使わない。 */
@@ -510,6 +511,7 @@ html[data-stage-skin] .stage-canvas-bar .stage-seat-list .stage-seat:focus-visib
 /* Legacy fixed chrome colors adapt locally; diagrams and color/gobo swatches do not. */
 html[data-stage-skin="paper-light"] :is(.script-ed-search, .script-ed-input, .script-ed-inline, .script-ed-group-head, .script-ed-row.is-dragging) { background: var(--desk-2); }
 html[data-stage-skin="paper-light"] :is(.stage-feature-search-path, #gamma-light-status) { color: var(--milk-dim); }
+html[data-stage-skin="paper-light"] .stage-help-result > .stage-help-chapter { color: var(--milk-dim); }
 html[data-stage-skin="paper-light"] #gamma-light-status.is-failure .gamma-light-status-title { color: var(--danger); }
 html[data-stage-skin="paper-light"] #gamma-venue-workspace .stage-lighting-plan-body { background: var(--recess); }
 html[data-stage-skin="paper-light"] #gamma-venue-workspace .stage-lighting-source-choices button[aria-pressed="true"] strong { color: var(--brass); }
@@ -657,8 +659,8 @@ html[data-stage-skin] :is(.stage-panel-title,.stage-control-label,.stage-field-l
 }
 html[data-stage-skin] .stage-scene-more button { font-size:var(--gamma-small-text); }
 /* Tables and full diagram workspaces retain their content-sized shells. */
-html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-modal:not(.stage-formation-modal,.stage-scene-grid-modal,.stage-venue-pick-modal,.stage-venue-editor-modal,.stage-cue-sheet-modal,.stage-reach-modal) { width:min(var(--gamma-dialog-sm),calc(100vw - 40px)); }
-html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-modal:is(.stage-shows-modal,.stage-export-modal,.stage-rehearsal-export-modal,.stage-help-modal,.stage-about-modal,.stage-release-modal,.stage-scene-create-modal,.stage-project-settings-modal,.stage-venue-import-modal,.stage-lighting-plan-modal,.stage-venue-apply-modal,.stage-beat-template-modal,.stage-feedback-modal) {
+html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-modal:not(.stage-formation-modal,.stage-scene-grid-modal,.stage-venue-pick-modal,.stage-venue-editor-modal,.stage-cue-sheet-modal,.stage-reach-modal,.stage-ai-draft-modal) { width:min(var(--gamma-dialog-sm),calc(100vw - 40px)); }
+html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-modal:is(.stage-shows-modal,.stage-export-modal,.stage-rehearsal-export-modal,.stage-help-modal,.stage-about-modal,.stage-release-modal,.stage-scene-create-modal,.stage-project-settings-modal,.stage-venue-import-modal,.stage-lighting-plan-modal,.stage-venue-apply-modal,.stage-beat-template-modal,.stage-feedback-modal):not(:where(.stage-ai-draft-modal)) {
   width:min(var(--gamma-dialog-md),calc(100vw - 40px));
 }
 html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-modal:is(.stage-pose-modal,.stage-prefs-modal,.stage-selected-light-preset-modal) {
@@ -668,6 +670,11 @@ html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-mod
 /* V-01: labels need the same 96px column as their actual words. */
 @media(min-width:901px) {
   html[data-stage-skin] #gamma-venue-workspace .stage-venue-editor-ceiling .stage-venue-editor-setting { grid-template-columns:96px minmax(0,1fr); }
+}
+@media(min-width:701px) {
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) #stage-workspace-tabs .stage-workspace-tab {
+    padding-inline:var(--gamma-workspace-tab-padding-inline);
+  }
 }
 /* H-09: at half-screen widths keep all tabs on one row and tools on the next. */
 @media(min-width:960px) and (max-width:1180px) {
@@ -1069,6 +1076,7 @@ html[data-stage-skin] :is(.stage-timeline-shortcut,.view-key,.stage-present-mini
 }
 html[data-shortcut-marks="false"] :is(.stage-timeline-shortcut,.view-key,.stage-present-mini-shortcut,.gamma-mode-exit kbd) { display:none!important; }
 #stage-timeline-muted-status { color:var(--paper); background:var(--desk); border:1px solid var(--brass); padding:2px 6px; font-size:11px; font-weight:600; white-space:nowrap; }
+html[data-stage-skin="paper-light"] #stage-timeline-muted-status { color:var(--chrome-ink); }
 #stage-timeline-muted-status[hidden] { display:none; }
 
 #stage-music-cue-audio { display:grid; gap:8px; }
@@ -1199,6 +1207,13 @@ html[data-stage-skin] :is(button,input,select,textarea,[role="button"],[role="co
   border-style:dashed; opacity:var(--gamma-disabled-opacity)!important;
   box-shadow:none!important; cursor:not-allowed!important;
 }
+/* Workspace tabs have no border when enabled. Keep the disabled dash inside the same box. */
+html[data-stage-skin] #stage-workspace-tabs .stage-workspace-tab:is(:disabled,[aria-disabled="true"]) {
+  border-width:0;
+}
+html[data-stage-skin] #stage-workspace-tabs .stage-workspace-tab:is(:disabled,[aria-disabled="true"]):not(:focus-visible) {
+  outline:1px dashed var(--gamma-disabled-edge); outline-offset:-1px;
+}
 #gamma-disabled-tooltip {
   position:fixed; inset:auto; z-index:10020; box-sizing:border-box; max-width:min(380px,calc(100vw - 16px));
   padding:8px 12px; margin:0; border:1px solid var(--brass); border-radius:var(--radius-sm);
@@ -1284,6 +1299,7 @@ html[data-stage-skin] :is(button,input,select,textarea,[role="button"],[role="co
 }
 .gamma-stack-head .gamma-stack-title { grid-column:2; margin:0; flex:1 1 auto; min-width:0; font-size:var(--gamma-small-text,var(--fs-3)); letter-spacing:var(--gamma-panel-title-tracking); color:var(--brass); }
 .gamma-stack-head .gamma-stack-grip { position:absolute; left:2px; top:50%; transform:translateY(-50%); box-sizing:border-box; display:flex; align-items:center; justify-content:center; width:var(--ctrl-lg); height:var(--ctrl-lg); padding:3px 2px; font-size:var(--fs-4); line-height:1; touch-action:none; cursor:grab; color:rgba(240,231,214,.53); }
+html[data-stage-skin="paper-light"] .gamma-stack-head .gamma-stack-grip { color:var(--milk-dim); }
 .gamma-stack-head .gamma-stack-mark { grid-column:3; }
 .gamma-stack-head .gamma-stack-mark::before { content:'▾'; color:var(--milk-dim); }
 .gamma-stack-head[aria-expanded=false] .gamma-stack-mark { transform:rotate(-90deg); }
@@ -1350,3 +1366,5 @@ html[data-stage-skin] #stage-timeline-grip .stage-timeline-shortcut {
 html[data-stage-skin] #stage-timeline-grip .stage-timeline-shortcut > span {
   text-box:trim-both cap alphabetic;
 }
+/* Keep these labels readable during the grip's color transition on skin changes. */
+html[data-stage-skin="paper-light"] #stage-timeline-grip :is(.stage-timeline-grip-label, .stage-timeline-shortcut > span) { color:var(--milk-dim); }

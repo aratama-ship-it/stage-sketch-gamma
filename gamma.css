@@ -1,4 +1,5 @@
 /* Gamma dimensions and theme tokens: gamma-ui-tokens.css. */
+html[data-rehearsal-hidden="true"] #gamma-rehearsal { display: none !important; }
 .stage-brand-row { flex-wrap: wrap; gap: var(--gamma-gap); }
 /* Lite's two derived bands. No clock/timer state is stored in the show. */
 html[data-gamma-edition="lite"]{--ros-clock-h:36px;--ros-return-h:44px;--ros-band-edge:3px;--ros-band-gap:8px;--ros-band-small-gap:4px;--ros-band-pad:12px}
@@ -27,7 +28,7 @@ html[data-stage-skin] .stage-center-bar :is(.stage-tool-grid button.is-icon, .st
   padding: 0;
 }
 #stage-workspace-tabs { flex-wrap: wrap; }
-#stage-workspace-tabs button { min-height: var(--gamma-hit); white-space: nowrap; }
+#stage-workspace-tabs button { min-height: var(--ctrl-lg); white-space: nowrap; }
 body[data-gamma-workspace^="light-"] .stage-sketch-grid { display: none !important; }
 body[data-gamma-workspace="light-placement"] #stage-timeline-panel { display: none !important; }
 body[data-gamma-workspace="venue-setup"] .stage-sketch-grid { display: none !important; }
@@ -496,6 +497,7 @@ dialog.gamma-light-leave-modal::backdrop { background: rgba(var(--stage-ui-scrim
 #gamma-light-playback-bar button { height:var(--preview-control); min-height:var(--preview-control); padding:0 12px; border:1px solid var(--line-dark); border-radius:var(--radius-sm); background:var(--desk-2); color:var(--paper); font:inherit; }
 #gamma-light-playback-bar button[hidden] { display:none; }
 #gamma-light-playback-status { margin:0; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+html[data-stage-skin="paper-light"] #gamma-light-playback-bar > :is(#gamma-light-playback-return, #gamma-light-playback-status) { color:var(--chrome-ink); }
 #gamma-light-playback-view { min-height:280px; background:var(--desk); }
 #gamma-light-playback-canvas { display:block; width:100%; max-width:1000px; height:auto; aspect-ratio:1000/560; margin:0 auto; }
 @media(max-width:700px) { #gamma-light-playback-status { flex-basis:100%; } }
@@ -825,6 +827,35 @@ html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-sketch-head {
 /* Keep the tool rail and the native scrollbar gutter while using more stage width. */
 @media (min-width:1000px) {
   html:not(.stage-pwa-tablet):not(.stage-phone-viewer) #view-stage { padding-left:56px; padding-right:12px; }
+  /* Align both shared rows with the stage while leaving workspace controls in place.
+     Keep the same centering when .stage-sketch reaches its 3000px cap. */
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer)
+    body:is([data-gamma-workspace="light-design"], [data-gamma-workspace="venue-setup"],
+            [data-gamma-workspace="light-placement"],
+            [data-gamma-workspace="script"], [data-gamma-workspace="run-of-show"]) .stage-sketch > :is(.stage-sketch-head, #stage-storage-band) {
+    width: min(calc(100% + 44px), 3000px);
+    margin-left: max(-44px, calc((100% - 3000px) / 2 - 22px));
+  }
+  /* Rehearsal has 4px side padding and no viewport scrollbar gutter. */
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) body[data-gamma-workspace="rehearsal"] .stage-sketch > :is(.stage-sketch-head, #stage-storage-band) {
+    max-width: calc(100vw - 24px); margin-inline: auto;
+  }
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) body[data-gamma-workspace="light-design"] .stage-sketch-head {
+    margin-bottom: 8px;
+  }
+  /* The fixed 3D label uses Latin glyphs whose advances can change when selected. */
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) #stage-workspace-tabs #stage-freecam-open {
+    min-inline-size: calc(1.5em + 2 * var(--gamma-workspace-tab-padding-inline));
+  }
+  /* Reserve the English label widths in both modes, including the bold selection. */
+  html:lang(en):not(.stage-pwa-tablet):not(.stage-phone-viewer)
+    body:is([data-gamma-workspace="normal"], [data-gamma-workspace="light-design"]) #stage-workspace-tabs #stage-workspace-normal {
+    min-inline-size: calc(3em + 2 * var(--gamma-workspace-tab-padding-inline));
+  }
+  html:lang(en):not(.stage-pwa-tablet):not(.stage-phone-viewer)
+    body:is([data-gamma-workspace="normal"], [data-gamma-workspace="light-design"]) #stage-workspace-tabs #gamma-design {
+    min-inline-size: calc(4em + 2 * var(--gamma-workspace-tab-padding-inline));
+  }
 }
 .stage-pref-ai-link { display:flex; align-items:center; gap:8px; min-height:44px; }
 .stage-pref-ai-link > svg { width:20px; height:20px; flex:none; }
@@ -1055,7 +1086,7 @@ html[data-stage-skin] .stage-modal :is(input,select,textarea) { max-width: 100%;
 .cue-column-resize:focus-visible { outline:2px solid var(--brass); }
 .is-viewing-sheet .cue-sheet-custom-columns th, .is-viewing-sheet .cue-sheet-custom-columns td { min-width:0; }
 
-/* 2026-10-05 本人指示: 版の表示（Studio／Company）。赤いキッカー「STAGE SKETCH GAMMA」＋版番号の行の右端に、
+/* 版の表示（Lite／Company）。赤いキッカー「STAGE SKETCH GAMMA」＋版番号の行の右端に、
    真鍮の細い縦線で区切って置く。この行はロゴ上の空白に重ねてあり、ロゴ幅より短いので、ヘッダーの幅を増やさない
    （ロゴの右に札を置く案は 1900px で右上の操作群が折り返した＝不採用）。
    数値: 文字 --fs-2(10px) 700・字間.2em・大文字・色 --milk（地 #191512 に約10.9:1）・左に 1px 真鍮の縦線＋余白7px。
@@ -1068,10 +1099,10 @@ html[data-stage-skin] .stage-modal :is(input,select,textarea) { max-width: 100%;
 }
 @media (max-width: 900px) { .stage-header-app-kicker-row .stage-header-edition { display: none; } }
 
-/* 2026-10-07 本人指示（#11）: 「○○ でログイン中」とゲストの札は、キッカー行の Studio の右へ並べる（「| arata でログイン中」）。
-   区切りは Studio の前の縦線と同じ（1px 真鍮・左に余白7px）。文字は札として読める最小の 10px（--fs-2）・真鍮（共有セッションの色。
+/* 2026-10-07 本人指示（#11）: 「○○ でログイン中」とゲストの札は、キッカー行の右へ並べる（「| arata でログイン中」）。
+   区切りは版の札の前の縦線と同じ（1px 真鍮・左に余白7px）。文字は札として読める最小の 10px（--fs-2）・真鍮（共有セッションの色。
    地 #191512 に約4.9:1＝以前の 11px と同じ色）。行の高さを増やさないよう line-height 1。
-   ★幅を取らない: デスクトップでは札の包み（.stage-header-app-kicker-badges）を Studio の右へ「重ねる」（absolute・left:100%）。
+   ★幅を取らない: デスクトップでは札の包み（.stage-header-app-kicker-badges）をキッカー行の右へ「重ねる」（absolute・left:100%）。
      行の中へ流すと、ログイン中だけロゴ側（.stage-header-topleft）の幅が約115px 増える。2026-10-07 の実測で、
      英語の 1440px（ログイン中）はタブが次の行へ落ちてヘッダーが 167.9→188.4px に伸びた（流し込み版）。重ね版は
      ログインの有無・言語・名前の長さにかかわらず、ロゴ側の幅もタブ・右上の操作群の折り返しも変えない。
@@ -1251,6 +1282,7 @@ html[data-gamma-edition="lite"] #stage-scene-timecode-origin { display: none !im
   box-shadow: inset 2px 0 0 var(--brass);
 }
 .stage-feature-search-item.is-active .stage-feature-search-name { color: var(--paper); }
+html[data-stage-skin="paper-light"] .stage-feature-search-item.is-active .stage-feature-search-name { color: var(--milk); }
 .stage-feature-search-note { margin: 10px 0 0; color: var(--milk-dim); font-size: var(--fs-3); line-height: 1.6; min-height: 1.6em; }
 .stage-feature-search-note .stage-feature-search-guide { display: inline; margin: 0; }
 .stage-feature-search-keys { margin: 8px 0 0; color: var(--ink-soft-sm); font-size: var(--fs-2); letter-spacing: .04em; }
@@ -1368,6 +1400,9 @@ html.stage-phone-viewer #stage-feature-search-open { display: none !important; }
 .stage-transition-feasibility[hidden] { display: none; }
 /* B-2: ショー一覧で本文の取得状態を示す。 */
 .stage-show-download { font-size: 11px; line-height: 1.5; color: var(--paper); }
+html[data-stage-skin="paper-light"] .stage-show-row.is-current > .stage-show-open > .stage-show-title { color: var(--chrome-ink); }
+html[data-stage-skin="paper-light"] .stage-show-row > .stage-show-open > .stage-show-meta { color: var(--milk-dim); }
+html[data-stage-skin="paper-light"] .stage-show-row > .stage-show-open > .stage-show-download { color: var(--milk-dim); }
 .stage-show-download-cancel { min-height: 44px; max-width: 110px; white-space: normal; }
 .stage-show-open[aria-busy="true"] { cursor: wait; }
 
@@ -1931,6 +1966,7 @@ html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .gamma-header-fitted.gamma-
    left-aligned text in a wide bar. Centre the label where the button stands alone or in an action row; the
    list-like uses of .stage-minor-action (export rows, cue-sheet bar, settings rows) keep the left alignment. */
 .stage-modal .stage-modal-body > .stage-minor-action,
+.stage-modal .stage-modal-body .stage-show-list-entry,
 .stage-modal [class*="-actions"] > .stage-minor-action,
 .stage-modal .stage-action-row > .stage-minor-action { text-align: center; }
 
@@ -1966,7 +2002,9 @@ html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .gamma-header-fitted.gamma-
 /* G129B: reuse the save panel; file and browser receipts remain separate. */
 #stage-file-autosave { color:var(--paper); background:var(--desk-2); border:1px solid var(--line-dark); padding:10px; font-family:var(--sans); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
 #stage-file-autosave summary { cursor:pointer; }
+html[data-stage-skin="paper-light"] #stage-file-autosave > summary { color:var(--chrome-ink); }
 #stage-file-autosave p { margin:4px 0; color:inherit; font:inherit; }
+html[data-stage-skin="paper-light"] #stage-file-autosave > :is(#stage-file-autosave-note, #stage-file-autosave-status) { color:var(--milk-dim); }
 #stage-file-autosave button { min-height:44px; white-space:normal; }
 
 /* R-5 / adopted A. Normal flow keeps the stage and shared pointing unobstructed. */
@@ -2134,9 +2172,12 @@ html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .gamma-header-fitted.gamma-
 #stage-playback-dock .stage-playback-controls > button:disabled { opacity: .42; cursor: default; }
 /* N7-D: the rehearsal desk can occupy the full lower row. Reserve the same
    complete grip hit area as W1-B, rather than covering either control surface.
-   The existing desk fitter observes this workspace; no saved size is changed. */
+   The existing desk fitter observes this workspace; no saved size is changed.
+   Reserve the grip space during opening so the first arrangement is measured
+   at the same height as the active workspace. */
 @media (min-width: 761px) {
-  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) body[data-gamma-workspace="rehearsal"].stage-timeline-ready .field-run-dialog[data-workspace=true] {
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) body[data-gamma-workspace="rehearsal"].stage-timeline-ready .field-run-dialog[data-workspace=true],
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) body[data-gamma-rehearsal-pending].stage-timeline-ready .field-run-dialog[data-workspace=true] {
     height: max(0px, calc(100dvh - var(--gamma-rehearsal-top, 110px) - var(--stage-timeline-grip-bottom, 0px) - var(--stage-timeline-grip-hit-height) - var(--stage-timeline-grip-gap) - env(safe-area-inset-bottom, 0px)));
   }
 }
@@ -2464,6 +2505,9 @@ html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-contract-status:not([
   background:var(--paper); color:var(--storage-band-red); font-size:13px; line-height:1.5;
 }
 #stage-backup-notice:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:var(--backup-notice-gap); }
+/* Hide the notice at rehearsal activation so the first dialog top measurement
+   excludes the notice height before the hidden attribute catches up. */
+body[data-gamma-workspace="rehearsal"] #stage-backup-notice { display:none; }
 /* Leave a row for the notice above both the collapsed panel and its grip hit area. */
 @media screen {
   html:not(.stage-pwa-tablet, .stage-phone-viewer) body:not(.stage-fullscreen) .stage-sketch:has(> #stage-backup-notice:not([hidden])):has(> #stage-timeline-panel.is-collapsed:not([hidden], .is-suspended)) {

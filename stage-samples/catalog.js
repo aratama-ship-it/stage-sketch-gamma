@@ -12,7 +12,7 @@ const index = [
     "description": "",
     "type": "cued",
     "rawBytes": 1005076,
-    "url": "./stage-samples/romeo-juliet-cued.json?v=20261128-int43"
+    "url": "./stage-samples/romeo-juliet-cued.json?v=20261208-v0422"
   },
   {
     "id": "romeo-juliet-rj-second-v1",
@@ -24,7 +24,7 @@ const index = [
     "description": "",
     "type": "second",
     "rawBytes": 1537790,
-    "url": "./stage-samples/romeo-juliet-second.json?v=20261116-v0421"
+    "url": "./stage-samples/romeo-juliet-second.json?v=20261208-v0422"
   },
   {
     "id": "midsummer-rehearsal-v1",
@@ -36,7 +36,7 @@ const index = [
     "description": "γの機能を一通り見せる28シーン。職人たちの芝居づくり。",
     "type": "second",
     "rawBytes": 1877282,
-    "url": "./stage-samples/midsummer-rehearsal.json?v=20261116-v0421"
+    "url": "./stage-samples/midsummer-rehearsal.json?v=20261208-v0422"
   },
   {
     "id": "gamma-feature-test-v48-standard26",

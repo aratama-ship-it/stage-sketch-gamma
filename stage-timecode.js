@@ -242,10 +242,10 @@
     '複数の曲が同じシーンを参照しています。': ['Multiple songs refer to the same scene.', '多首曲目引用同一场景。', '多首曲目引用同一場景。', '여러 곡이 같은 장면을 참조합니다.'],
     '未対応の設定版は、この画面から上書きできません。': ['Unsupported settings versions cannot be overwritten here.', '无法在此覆盖不支持的设置版本。', '無法在此覆寫不支援的設定版本。', '지원되지 않는 설정 버전은 여기서 덮어쓸 수 없습니다.'],
   });
-  for (const [index, language] of ['en', 'zh-Hans', 'zh-Hant', 'ko'].entries()) {
-    const pack = root.SHOSAI_I18N_PACKS?.[language];
-    if (pack?.text) for (const [key, values] of Object.entries(wording)) pack.text[key] = values[index];
-  }
+  const registration = { codes: ['en', 'zh-Hans', 'zh-Hant', 'ko'], entries: wording };
+  const registry = root.SHOSAI_I18N_WORDING;
+  if (registry) registry.register(registration);
+  else (root.SHOSAI_I18N_WORDING_REGISTRATIONS ||= []).push(registration);
 
   function create({ bridge, tx, context, seek, scope, changed, refreshPosition }) {
     const node = document.createElement('dialog');

@@ -1041,8 +1041,10 @@
     const sharedReadOnly=context.readOnly&&!context.contractReadOnly;
     if(sharedReadOnly&&!cueHost?.available?.()) throw Error('共有の閲覧中は、舞台と3Dをお使いください');
     editor()?.suspend();
-    window.GAMMA_RUN_OF_SHOW_PANE?.open?.();
-    if(cueSheetRequest||sharedReadOnly||cueHost?.contractViewing?.())window.GAMMA_RUN_OF_SHOW_PANE?.showCueSheet?.();
+    const pane=window.GAMMA_RUN_OF_SHOW_PANE;
+    pane?.open?.();
+    if(cueSheetRequest) pane?.showCueSheet?.();
+    else if(sharedReadOnly||cueHost?.contractViewing?.()) pane?.showCueSheet?.(undefined,undefined,{auto:true});
   }
   let featureSelectionAttempt = 0, lightLeavePending = false;
   // The parent timeline and the iframe edit different models. Route their
@@ -1077,6 +1079,7 @@
     }
   }
   async function select(next) {
+    if(next==='rehearsal' && window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false) return;
     if (lightLeavePending) return;
     if (next !== 'light-design') pendingLightCue = null;
     const cueSheetRequest = next === "cuesheet";
@@ -1165,7 +1168,7 @@
           status.append(goVenue);
         } else if(!editor()) {
           showLightLoading(next);
-          if(!loaded) {frame.src='light-design/index.html?embed=gamma&v=20261128-int43'; loaded=true;}
+          if(!loaded) {frame.src='light-design/index.html?embed=gamma&v=20261208-v0422'; loaded=true;}
         } else if(editor()) {
           editor().open(context, next);
           if(next==='light-design')frame.contentWindow.GAMMA_SIMPLE_LIGHT_UI?.defaultMode?.();
@@ -1266,6 +1269,7 @@
     });
   }
   function workspaceShortcutButton(key) {
+    if(key==='7' && window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false) return null;
     if(key==='equipment')return lite?null:document.getElementById('gamma-placement');
     return document.querySelector(`#stage-workspace-tabs [data-stage-workspace-shortcut="${key}"]`);
   }
@@ -1331,6 +1335,7 @@
   document.getElementById('stage-workspace-normal')?.setAttribute('aria-controls', normal.id);
   function syncTabAccessibility() {
     workspaceTabs?.querySelectorAll('button').forEach(button => {
+      if (button.dataset.stageWorkspaceMode === 'rehearsal') button.hidden = window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal === false;
       button.setAttribute('role', 'tab');
       button.removeAttribute('aria-pressed');
       const active = button.classList.contains('is-active');
@@ -1426,23 +1431,32 @@
      has room.  The original DOM order (secondary, cancel, primary) is untouched. */
   const fitDialogActions=(dialog)=>{
     if(!(dialog instanceof HTMLElement) || dialog.hidden) return;
+    // The import comparison has a CSS-sized shell and wraps its own actions.
+    if(dialog.id==='stage-import-modal') return;
     /* A window laid out inside a tab (e.g. Theatre settings) is not a floating dialog: its width comes from the tab.
        Pinning it to the viewport width pushed its right column off-screen (from v0.3.47). */
     if(dialog.closest('[id^="gamma-"][id$="-workspace"]')) { dialog.style.width=''; dialog.style.maxWidth=''; return; }
     const actions=dialog.querySelector(':scope > footer, footer, .gamma-light-leave-actions');
     if(!(actions instanceof HTMLElement)) return;
     const viewportLimit=Math.max(0,window.innerWidth-32);
-    const buttons=[...actions.querySelectorAll(':scope > button')];
-    if(!buttons.length) return;
+    const widths=[...actions.querySelectorAll(':scope > button')]
+      .filter(button=>!button.hidden && getComputedStyle(button).display!=='none')
+      .map(button=>button.getBoundingClientRect().width)
+      .filter(width=>width>0);
+    if(!widths.length) return;
     const style=getComputedStyle(actions);
     const gap=Number.parseFloat(style.columnGap)||0;
     const padding=(Number.parseFloat(style.paddingLeft)||0)+(Number.parseFloat(style.paddingRight)||0);
     /* The action row is inside the window's body/footer, so include the
        surrounding window padding and border as well as the row's own padding. */
-    const dialogExtras=Math.max(0,dialog.getBoundingClientRect().width-actions.getBoundingClientRect().width);
-    const needed=Math.ceil(buttons.reduce((sum,button)=>sum+button.getBoundingClientRect().width,0)
-      +gap*Math.max(0,buttons.length-1)+padding+dialogExtras);
     const current=dialog.getBoundingClientRect().width;
+    const actionWidth=actions.getBoundingClientRect().width;
+    // A full-row grid item already follows the shell width. Adding gaps to it
+    // would feed the new width back into the next ResizeObserver notification.
+    if(style.display.includes('grid') && widths.some(width=>width>=actionWidth-padding-1)) return;
+    const dialogExtras=Math.max(0,current-actionWidth);
+    const needed=Math.ceil(widths.reduce((sum,width)=>sum+width,0)
+      +gap*(widths.length-1)+padding+dialogExtras);
     dialog.style.width=`${Math.min(viewportLimit,Math.max(current,needed))}px`;
     dialog.style.maxWidth=`${viewportLimit}px`;
   };
@@ -1461,20 +1475,22 @@
   new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(observeDialog)))
     .observe(document.body,{childList:true,subtree:true});
   window.addEventListener('resize',()=>document.querySelectorAll('.stage-modal,[role="dialog"],.dialog .in').forEach(scheduleDialogFit));
-  // 初回表示でもモード属性を付け、浮動パネルなど舞台モード専用CSSの基準を揃える。
-  // 新しいショー（劇場がまだ決まっていない）は、そのまま劇場設定を開いて始める。
-  if(lite || location.hash==='#run-of-show') select('run-of-show');
-  else if(venueSetupPending()) { gatedToVenue=true; select('venue-setup'); }
-  else {
+  function restoreStartupWorkspace() {
+    // A workspace chosen while the startup show was loading takes precedence.
+    if(featureSelectionAttempt!==0) return;
+    // A new show that still needs a venue starts in the venue editor.
+    if(venueSetupPending()) { gatedToVenue=true; return select('venue-setup'); }
     const saved=readWorkspaceMemory();
-    // The development ?feature-test=1 opener resets to the stage view after it loads the
-    // fixture; it reads this mark so an R-8 restore of the same show is kept.
-    if(saved && saved.mode!=='normal') document.body.dataset.gammaWorkspaceRestored=saved.mode;
-    void select(saved?.mode || 'normal').then(()=>{
+    const next=saved?.mode==='rehearsal' && window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false
+      ? 'normal' : saved?.mode || 'normal';
+    return select(next).then(()=>{
       // The 3D entry leaves Rehearsal for the stage view first; never replay it there.
       if(saved?.threeD && saved.mode!=='rehearsal' && mode===saved.mode && workspaceMemoryAllowed()) document.getElementById('stage-freecam-open')?.click();
     });
   }
+  if(lite || location.hash==='#run-of-show') void select('run-of-show');
+  else if(host.startupWorkspaceReady) void host.startupWorkspaceReady.then(restoreStartupWorkspace);
+  else void restoreStartupWorkspace();
   /* 共有の閲覧かどうかは body のクラスで後から決まる。決まったら鍵を見直す。 */
   new MutationObserver(syncVenueGate).observe(document.body,{attributes:true,attributeFilter:['class']});
   /* 劇場を反映したら鍵は外れる（反映後に select() が呼ばれ、その中で見直す）。
@@ -1497,14 +1513,14 @@
 (() => {
   if (!document.querySelector('[data-panel="assist"]')) return;
   const ops = document.createElement('script');
-  ops.src = 'gamma-assist-ops.js?v=20261128-int43';
+  ops.src = 'gamma-assist-ops.js?v=20261208-v0422';
   ops.onload = ops.onerror = () => {
     const script = document.createElement('script');
-    script.src = 'gamma-assist.js?v=20261128-int43';
+    script.src = 'gamma-assist.js?v=20261208-v0422';
     document.body.append(script);
   };
   const extension = document.createElement('script');
-  extension.src = 'gamma-assist-ops2.js?v=20261116-v0421';
+  extension.src = 'gamma-assist-ops2.js?v=20261208-v0422';
   extension.onload = extension.onerror = () => document.body.append(ops);
   document.body.append(extension);
 })();

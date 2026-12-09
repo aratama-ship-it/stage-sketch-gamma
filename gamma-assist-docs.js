@@ -1,4 +1,4 @@
-const {DOCS_KINDS,DOCS_LANGS,collectDocs,readRunText}=await import('./gamma-assist-docs-data.js');
+const {DOCS_KINDS,DOCS_LANGS,collectDocs,readRunText}=await import('./gamma-assist-docs-data.js?v=20261208-v0422');
 export function draftText(d,text,t){
  const recipient=d.kind==='performer'?t('docs.cast')+' — '+d.source+'\n':'';
  return t('docs.result',{title:d.title,page:d.page,pages:d.pages})+'\n'+recipient+(d.kind==='translate'?t('docs.original')+'\n'+d.records.map(r=>r.label+'\n'+r.text).join('\n\n')+'\n\n':'')+text;
@@ -11,11 +11,13 @@ export function draftFilename(d,castNumber){
 }
 export function mount({panel,t,send,bridge}){
  const doc=panel.ownerDocument,root=doc.defaultView,input=panel.querySelector('[data-assist=input]');
- const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-docs.css';doc.head.append(css);
+ const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-docs.css?v=20261208-v0422';doc.head.append(css);
  const details=doc.createElement('details');details.className='assist-docs';details.dataset.assistDocs='panel';
  const summary=doc.createElement('summary');summary.dataset.assistText='docs.title';details.append(summary);
  const makeSelect=(key,values)=>{const label=doc.createElement('label'),span=doc.createElement('span'),select=doc.createElement('select');span.dataset.assistText='docs.'+key;select.dataset.assistDocs=key;for(const value of values){const o=doc.createElement('option');o.value=value;o.dataset.assistText='docs.'+value;select.append(o);}label.append(span,select);details.append(label);return select;};
- const mode=makeSelect('kind',DOCS_KINDS),runSelect=makeSelect('run',[]),sceneSelect=makeSelect('scene',[]),cast=makeSelect('cast',[]),source=makeSelect('source',['cues','notes','draft']),language=makeSelect('language',DOCS_LANGS);language.value='en';
+ const rehearsalHidden=()=>root.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false;
+ const kinds=rehearsalHidden()?DOCS_KINDS.filter(kind=>kind!=='runNotes'):DOCS_KINDS;
+ const mode=makeSelect('kind',kinds),runSelect=makeSelect('run',[]),sceneSelect=makeSelect('scene',[]),cast=makeSelect('cast',[]),source=makeSelect('source',['cues','notes','draft']),language=makeSelect('language',DOCS_LANGS);language.value='en';
  const notice=doc.createElement('p');notice.className='assist-notice';notice.dataset.assistText='docs.notice';notice.id='assist-docs-notice';details.append(notice);
  const preview=doc.createElement('pre');preview.className='assist-docs-preview';preview.dataset.assistDocs='preview';
  const pages=doc.createElement('div');pages.className='assist-docs-pages';
@@ -41,10 +43,12 @@ export function mount({panel,t,send,bridge}){
  }
  async function load(reset=true){
   const version=++revision;if(reset)page=1;loading=true;payload=null;preview.textContent='';errorKey='';refresh(busy,ended);
-  show(runSelect,mode.value==='runNotes');show(cast,mode.value==='performer');show(source,mode.value==='translate');show(language,mode.value==='translate');
+  const runNotes=mode.value==='runNotes';
+  show(runSelect,runNotes&&!rehearsalHidden());show(cast,mode.value==='performer');show(source,mode.value==='translate');show(language,mode.value==='translate');
   try{
+   if(runNotes&&rehearsalHidden())return;
    const b=bridge();if(!b?.exportDocumentString)throw Error('scene');let raw=b.exportDocumentString(),project=JSON.parse(raw).project,run;
-   if(mode.value==='runNotes'){
+   if(runNotes){
     if(!root.GAMMA_FIELD_RUN_STORE||!root.GAMMA_FIELD_RUN_MODEL)throw Error('run');
     const rows=(await root.GAMMA_FIELD_RUN_STORE.list()).filter(x=>!x.unreadable&&x.run.source.projectId===project.id);
     if(version!==revision)return;
@@ -66,7 +70,7 @@ export function mount({panel,t,send,bridge}){
  const scope=()=>({sceneId:sceneSelect.value,projectId:lastScope,
   ...(mode.value==='performer'?{castId:cast.value,castNumber:cast.selectedIndex+1}:{}),
   ...(mode.value==='runNotes'?{runId:runSelect.value}:{})});
- async function prepare(){if(!payload||loading)throw Error('docs');const expected=JSON.stringify([payload,scope()]);await load(false);if(!payload||JSON.stringify([payload,scope()])!==expected){errorKey='docs.changed';refresh(busy,ended);throw Error('docs');}pending=structuredClone(payload);pendingSource=scope();return {docs:pending};}
+ async function prepare(){if(!payload||loading||(mode.value==='runNotes'&&rehearsalHidden()))throw Error('docs');const expected=JSON.stringify([payload,scope()]);await load(false);if(!payload||JSON.stringify([payload,scope()])!==expected){errorKey='docs.changed';refresh(busy,ended);throw Error('docs');}pending=structuredClone(payload);pendingSource=scope();return {docs:pending};}
  function after(_mode,text){
   if(!pending)return;const selected=pending;pending=null;
   if(selected.kind!=='translate'){lastDraft=text;lastDraftScene=pendingSource.sceneId;lastDraftProject=pendingSource.projectId;}

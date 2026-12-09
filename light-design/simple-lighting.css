@@ -129,7 +129,7 @@ html[data-gamma-embedded] .simple-mode-choice .showtoggles button{min-height:var
 .simple-preview-figure{position:relative;display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden}
 .simple-mode-panel #simple-location-hint{position:absolute;top:var(--simple-gap);left:var(--simple-gap);box-sizing:border-box;max-width:calc(100% - 2 * var(--simple-gap));margin:0;padding:4px 8px;background:var(--desk);color:var(--milk);border:1px solid var(--brass);font-size:var(--simple-body);line-height:1.5;overflow-wrap:anywhere;pointer-events:none}
 #simple-location-hint[hidden]{display:none}
-#simple-fixture-hint{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;border:1px solid transparent;object-fit:contain;pointer-events:none}
+#simple-fixture-hint{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;border:1px solid transparent;object-fit:contain;pointer-events:none;background:transparent}
 
 /* Choose an intended result before a physically capable position. */
 .simple-operations>.part-light-patterns{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:var(--simple-space)}

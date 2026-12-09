@@ -43,6 +43,7 @@
   }
   function createSession({pricingUrl=PRICING}={}){
     const storage=memoryStorage(),sessionStorage=memoryStorage(),installed=new WeakSet(),cleanups=new Set();
+    const manualDownloads=new WeakSet();
     let dirty=false,interacted=false,owner=null,ui=null,returnFocus=null,closed=false;
     function closeGuide(){if(!ui)return;ui.modal.close();ui.modal.hidden=true;ui.backdrop.hidden=true;owner.GAMMA_UI?.layers.sync();returnFocus?.focus?.();}
     function render(){
@@ -84,6 +85,11 @@
     }
     const session={active:true,ready:true,storage,sessionStorage,message:LABEL,label:LABEL,
       markChanged:()=>{if(interacted&&!closed)dirty=true;},dirty:()=>dirty,showGuide,closeGuide,
+      clickAiDraftManualDownload(link){
+        if(link.download!=='stage-sketch-ai-manual.md'||!link.href.startsWith('blob:'))throw Error('Invalid AI manual download');
+        manualDownloads.add(link);
+        try{link.click();}finally{manualDownloads.delete(link);}
+      },
       onDispose:fn=>cleanups.add(fn),
       decision:(feature='edit')=>({allowed:['edit','view'].includes(feature),reason:'preview-no-save'}),
       install(win){
@@ -104,7 +110,7 @@
           '@media print { html[data-gamma-browser-preview="true"] body { display:none !important; } }');
         win.document.head.append(printStyle);
         const recovery=url=>/(?:^|\/)storage-recovery\.html(?:[?#]|$)/.test(String(url||''));
-        const blocked=link=>link?.hasAttribute?.('download')||/^(?:blob:|data:)/.test(link?.href||'')||recovery(link?.href);
+        const blocked=link=>!manualDownloads.has(link)&&(link?.hasAttribute?.('download')||/^(?:blob:|data:)/.test(link?.href||'')||recovery(link?.href));
         const anchor=win.HTMLAnchorElement?.prototype;
         if(anchor){const click=anchor.click;anchor.click=function(){if(blocked(this)){showGuide();return;}return click.call(this);};}
         const stop=event=>{event.preventDefault();event.stopImmediatePropagation();showGuide();};

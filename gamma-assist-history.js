@@ -1,11 +1,11 @@
 // Mounted only after the host's paid identity gate. The archive is never request history.
 export async function mount({panel,t,identity}) {
-  const {createHistoryStore,historyEligible,historyKey}=await import('./gamma-assist-history-store.js');
+  const {createHistoryStore,historyEligible,historyKey}=await import('./gamma-assist-history-store.js?v=20261208-v0422');
   const doc=panel.ownerDocument,win=doc.defaultView;
   if(!historyEligible(identity,win.location.hostname))return null;
   let storage;try {storage=win.localStorage;} catch {storage={getItem(){throw Error('storage');}};}
   const store=createHistoryStore({storage,key:await historyKey(identity.user)});
-  const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-history.css';doc.head.append(css);
+  const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-history.css?v=20261208-v0422';doc.head.append(css);
   const settings=doc.createElement('details');settings.className='assist-history';settings.dataset.assistHistory='settings';
   const summary=doc.createElement('summary');
   const label=doc.createElement('label');label.className='assist-context';

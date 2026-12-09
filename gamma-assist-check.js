@@ -48,7 +48,7 @@ export async function revealCheckTarget(target,{bridge,workspace,featureSearch,s
 // Mounted inside the existing consultation panel. Results live only in memory.
 export function mount({panel,t,send,bridge,analyzeCheck,checkPayload,summarizeCheck,checkSeverity,CHECK_LIMITS}){
   const doc=panel.ownerDocument,w=doc.defaultView;
-  const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-check.css';doc.head.append(css);
+  const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-check.css?v=20261208-v0422';doc.head.append(css);
   const box=doc.createElement('section');box.className='assist-batch';box.setAttribute('aria-label',t('batch.title'));
   const bar=doc.createElement('div');bar.className='assist-batch-bar';
   const scope=doc.createElement('select');scope.dataset.assistBatch='scope';scope.setAttribute('aria-label',t('batch.scope'));

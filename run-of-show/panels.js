@@ -1,5 +1,5 @@
 /* G-27: the Stage panel engine, with Run-of-show storage/contents as adapters. */
-window.ROSLeftPanels={install(band,{store,text,format,language,onLayout,onCollapse,stageOpen,indexCollapsed}){
+window.ROSLeftPanels={install(band,{store,text,format,language,onLayout,onCollapse,stageOpen,indexCollapsed,narrowRail}){
   const P=window.GAMMA_PANELS,doc=band.ownerDocument,$=id=>doc.getElementById(id),KEY='gamma:ros:panels-v1';
   const fixed=band.querySelector('.band-view'),panels=[...band.children].filter(n=>n.classList.contains('band-group')&&n!==fixed);
   // Positional identifiers are assigned before moving the old left rail.
@@ -8,7 +8,7 @@ window.ROSLeftPanels={install(band,{store,text,format,language,onLayout,onCollap
   index.dataset.mode='unified';
   panels.push(stage,index);const ids=panels.map(n=>n.dataset.rosPanel),byId=new Map(panels.map(n=>[n.dataset.rosPanel,n]));
   const read=key=>{try{return localStorage.getItem(key);}catch(_){return null;}},json=key=>{try{return JSON.parse(read(key));}catch(_){return null;}};
-  const legacy=json('gamma:ros:left-panels'),defaults=['band-format','band-cues','band-settings','column-popover','panel-0','panel-3','panel-4','band-output'];
+  const legacy=json('gamma:ros:left-panels'),defaults=['band-cues','band-settings','band-format','column-popover','panel-3','panel-0','panel-4','band-output'];
   const collapsed={};for(const node of panels){const id=node.dataset.rosPanel;collapsed[id]=id==='ros-stage-panel'?!stageOpen:id==='ros-index'?indexCollapsed:id==='column-popover'?read('gamma:ros:columns-open')!=='1':node.tagName==='DETAILS'?read('gamma:ros:left-collapsed:'+id)!=='0':read('gamma:ros:left-collapsed:'+id)==='1';}
   stage.dataset.rosUnavailable=String(stage.querySelector('.ros-side-head').hidden);
   const state=P.migrate(ids,json(KEY),[...(Array.isArray(legacy)?legacy:[]),...defaults],{right:[stage.id,index.id],collapsed,mode:'split'});
@@ -26,7 +26,10 @@ window.ROSLeftPanels={install(band,{store,text,format,language,onLayout,onCollap
   const titleOf=n=>entries.get(n.dataset.rosPanel)?.name.textContent||n.dataset.rosPanel;
   function positions(){const nodes=visible();for(const n of panels){const e=entries.get(n.dataset.rosPanel);if(!e)continue;const at=nodes.indexOf(n);if(at<0)e.button.removeAttribute('aria-description');else e.button.setAttribute('aria-description',format('{name}：{total}個中{position}番目。',{name:titleOf(n),total:nodes.length,position:at+1}));}}
   function changed(){persist();positions();onLayout?.();}
-  const arrangement=()=>P.layout({width:doc.defaultView.parent?.innerWidth??doc.defaultView.innerWidth,mode:state.mode,side:state.side});
+  const arrangement=()=>{
+    const win=doc.defaultView;
+    return P.layout({width:narrowRail?.matches?win.innerWidth:(win.parent?.innerWidth??win.innerWidth),mode:state.mode,side:state.side});
+  };
   const splitActive=()=>arrangement().mode==='split';
   function commit(){if(!splitActive())state.single=[...cols.left.children].map(n=>n.dataset.rosPanel).filter(Boolean);else for(const k of ['left','right'])state.split[k]=[...cols[k].children].map(n=>n.dataset.rosPanel).filter(Boolean);changed();}
   let announceFrame=0;
@@ -44,7 +47,12 @@ window.ROSLeftPanels={install(band,{store,text,format,language,onLayout,onCollap
     commit();
     if(JSON.stringify(splitActive()?state.split:state.single)!==before)announceReorder();
   }
-  const reorder=P.reorder({doc,columns:()=>!splitActive()?[cols.left]:[cols.left,cols.right],items:()=>[...panels,...doc.querySelectorAll('.ros-panel-hole')],key:n=>n.dataset.rosPanel,scrollHost:host=>host.closest('.paper-sticky')||host,holeClass:'ros-panel-hole',dragClass:'is-ros-panel-dragging',motion:()=>parent.document.getElementById('stage-anim-scenes')?.checked!==false,onCommit:commitReorder});
+  function scrollHost(host){
+    const sticky=host.closest('.paper-sticky');
+    if(narrowRail?.matches&&!doc.body.classList.contains('showing-cue-sheet')&&sticky)return $('paper-panel');
+    return sticky||host;
+  }
+  const reorder=P.reorder({doc,columns:()=>!splitActive()?[cols.left]:[cols.left,cols.right],items:()=>[...panels,...doc.querySelectorAll('.ros-panel-hole')],key:n=>n.dataset.rosPanel,scrollHost,holeClass:'ros-panel-hole',dragClass:'is-ros-panel-dragging',motion:()=>parent.document.getElementById('stage-anim-scenes')?.checked!==false,onCommit:commitReorder});
   function height(node,body,handle){let preview=null;
     const max=()=>{const h=body.style.height;body.style.height='';const v=body.scrollHeight;body.style.height=h;return v;};
     const paint=()=>{const wanted=preview??state.heights[node.dataset.rosPanel],full=max();body.style.height=Number.isFinite(wanted)?Math.max(Math.min(80,full),Math.min(full,wanted))+'px':'';};

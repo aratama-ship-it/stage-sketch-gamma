@@ -6,6 +6,8 @@
   background:var(--desk); color:var(--milk); font:var(--fs-5)/1.5 var(--sans);
 }
 #stage-welcome[hidden], #stage-welcome [hidden], #stage-native-update[hidden] { display:none!important; }
+/* The shared modal layer starts at 70 and owns its own order. */
+#stage-welcome[inert] { z-index:69; }
 #stage-welcome *, #stage-native-update * { box-sizing:border-box; }
 #stage-welcome :is(h1,h2,p,figure) { margin:0; }
 #stage-welcome button, #stage-native-update button {
@@ -21,10 +23,11 @@
 #stage-welcome kbd { font:inherit; font-size:var(--fs-3); font-variant-numeric:tabular-nums; background:none; border:0; padding:0; box-shadow:none; }
 .stage-welcome-header { display:flex; align-items:center; gap:24px; padding:0 var(--welcome-edge); border-bottom:1px solid var(--line-dark); }
 .stage-welcome-brand { display:flex; flex:none; align-items:center; }
-.stage-welcome-brand img { display:block; height:24px; width:auto; }
+.stage-welcome-brand img { display:block; height:var(--gamma-hit); width:auto; }
 html[data-stage-skin="paper-light"] .stage-welcome-brand img { filter:brightness(.18); }
-.stage-welcome-actions { display:flex; align-items:center; gap:8px; margin-left:auto; white-space:nowrap; }
-#stage-welcome [data-welcome-action="open"] { border-color:var(--line-dark); }
+.stage-welcome-actions { display:flex; gap:8px; margin-left:auto; }
+#stage-welcome .stage-welcome-actions > .stage-welcome-button,
+#stage-welcome .stage-welcome-empty-tools > :is([data-welcome-action="open"],.stage-welcome-secondary) { border-color:var(--line-dark); }
 .stage-welcome-main { min-height:0; display:grid; grid-template-columns:var(--welcome-index) minmax(0,1fr); gap:var(--welcome-edge); padding:24px var(--welcome-edge); }
 .stage-welcome-index { min-height:0; align-self:start; max-height:100%; display:flex; flex-direction:column; background:var(--desk-2); border:1px solid var(--line-dark); }
 .stage-welcome-index-head { height:44px; min-height:44px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; border-bottom:1px solid var(--line-dark); }
@@ -57,10 +60,16 @@ html[data-stage-skin="paper-light"] .stage-welcome-brand img { filter:brightness
 #stage-welcome .stage-welcome-primary:hover { background:var(--rust); }
 .stage-welcome-empty-index { padding:24px 16px; }
 .stage-welcome-empty { min-height:0; display:grid; grid-template-rows:auto minmax(80px,1fr) auto; gap:24px; }
-.stage-welcome-empty-tools { display:flex; gap:12px; align-items:center; }
+.stage-welcome-empty-tools { display:flex; gap:12px; }
+.stage-welcome-actions, .stage-welcome-empty-tools { min-width:0; align-items:stretch; }
+#stage-welcome :is(.stage-welcome-actions,.stage-welcome-empty-tools) > .stage-welcome-button {
+  min-width:0; min-height:var(--ctrl-lg); padding:4px 12px; gap:var(--gamma-gap);
+  font-size:inherit; white-space:normal; overflow-wrap:anywhere;
+}
 .stage-welcome-sample { margin-top:16px; padding-top:16px; border-top:1px solid var(--line-dark); display:flex; align-items:center; gap:16px; font-size:var(--fs-4); }
 .stage-welcome-sample img { width:120px; height:67.5px; object-fit:contain; }
 #stage-welcome .stage-welcome-sample button { min-height:var(--ctrl-lg); flex-direction:column; align-items:flex-start; gap:0; text-align:left; }
+.stage-welcome-sample-copy { display:inline-flex; align-items:center; gap:8px; white-space:nowrap; }
 .stage-welcome-foot { display:flex; align-items:center; gap:16px; padding:0 var(--welcome-edge); border-top:1px solid var(--line-dark); font-size:var(--fs-4); white-space:nowrap; }
 .stage-welcome-keys { margin-left:auto; }
 .stage-welcome-update { display:flex; min-width:0; align-items:center; gap:8px; margin-left:auto; }
@@ -79,9 +88,7 @@ html[data-stage-skin="paper-light"] .stage-welcome-brand img { filter:brightness
   #stage-welcome { --welcome-edge:24px; --welcome-index:304px; --welcome-row:52px; }
   .stage-welcome-header { gap:12px; }
   .stage-welcome-actions { gap:4px; }
-  #stage-welcome .stage-welcome-actions button { padding-inline:8px; }
-  #stage-welcome .stage-welcome-actions kbd { display:none; }
-  .stage-welcome-brand img { height:22px; }
+  #stage-welcome .stage-welcome-actions > .stage-welcome-button { padding-inline:8px; }
   .stage-welcome-update + .stage-welcome-keys { display:none; }
 }
 @media(max-height:650px) {

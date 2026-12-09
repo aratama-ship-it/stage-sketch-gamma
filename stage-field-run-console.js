@@ -172,7 +172,7 @@
  // R-8 can restore Rehearsal on load while the user selects it again; share one opening
  // so the dialog is not shown, mounted or resumed twice.
  let opening=null;
- function open(){if(!opening)opening=openOnce().finally(()=>{opening=null;});return opening;}
+ function open(){if(window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false)return;if(!opening)opening=openOnce().finally(()=>{opening=null;});return opening;}
  async function openOnce(){
   ensure();workspace=true;dialog.dataset.workspace='true';dialog.hidden=false;
   // Re-appending an attached dialog moves it and reloads its drawing iframes (WebKit then
@@ -277,7 +277,7 @@
   for(const row of await S.list()){if(row.unreadable){container.append(unreadableRow(row));continue;}const b=button(row.run.name,async()=>{if(editable()){durationClock?.pause();transport.pause();await flush();run.status='paused';M.touch(run);await save();}preview=false;if(row.run.status==='closed')await showRecord(row.storageId);else await resume(row.storageId);});b.disabled=!!source().sessionRole();container.append(b);}
  }
 
- async function review(sceneId){ensure();if(dialog.open&&!dialog.hidden)return;if(dialog.open)await exit();workspace=false;preview=false;delete dialog.dataset.workspace;dialog.hidden=false;document.body.append(dialog);mode='review';dialog.dataset.kind='review';target={...source().identity(),sceneId};dialog.show();await hub(true);}
+ async function review(sceneId){if(window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false)return;ensure();if(dialog.open&&!dialog.hidden)return;if(dialog.open)await exit();workspace=false;preview=false;delete dialog.dataset.workspace;dialog.hidden=false;document.body.append(dialog);mode='review';dialog.dataset.kind='review';target={...source().identity(),sceneId};dialog.show();await hub(true);}
  async function hub(filter=false,previous=null){
   if(blockDraft())return;
   checkpointSwitch();stop();run=null;raw='';images=new Map();iframe=null;
@@ -338,7 +338,7 @@
  // Fetch through the parent's PWA controller, then keep the renderer opaque and self-contained.
  async function frameDocument(){
   const responseFor=async url=>{let response;try{response=await fetch(url);if(response.ok)return response;}catch(_){}try{response=await window.caches?.match(url);if(response?.ok)return response;}catch(_){}throw Error('frame-unavailable');};
-  const url=new URL('field-frame.html?v=20261128-int43',location.href),response=await responseFor(url);
+  const url=new URL('field-frame.html?v=20261208-v0422',location.href),response=await responseFor(url);
   // Bind metadata to this freshly constructed srcdoc, never to a later message or frame.
   if(url.origin!==location.origin||(response.url&&new URL(response.url).origin!==location.origin))throw Error('frame-origin');
   const doc=new DOMParser().parseFromString(await response.text(),'text/html');if(!doc.documentElement.hasAttribute('data-study-renderer')||!doc.querySelector('.field-frame-drawings'))throw Error('frame-unavailable');doc.documentElement.dataset.stageSkin=currentSkin();const base=doc.createElement('base');base.href=new URL('.',url).href;doc.head.prepend(base);

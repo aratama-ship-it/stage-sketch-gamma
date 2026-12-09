@@ -16,8 +16,12 @@
   }
   function queue() { if (!scheduled) scheduled = requestAnimationFrame(fit); }
   new ResizeObserver(queue).observe(head);
-  new MutationObserver(queue).observe(head, {childList:true,subtree:true,characterData:true});
-  new MutationObserver(queue).observe(document.documentElement, {attributes:true,attributeFilter:['lang','class']});
+  new MutationObserver(queue).observe(head, {
+    childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','aria-disabled','hidden'],
+  });
+  new MutationObserver(records => {
+    if (records.some(({attributeName}) => attributeName === 'lang' || attributeName === 'class' || attributeName.startsWith('data-contract-'))) queue();
+  }).observe(document.documentElement, {attributes:true});
   addEventListener('resize', queue);
   document.fonts?.ready.then(queue);
   fit();

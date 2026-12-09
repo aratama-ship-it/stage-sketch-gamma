@@ -26,7 +26,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": true,
       "file": "feature-test.stageproj.zip",
-      "sha256": "2a161968f39bf9052788a1afd26e6459c872b8722dfea36e0083b64b66e9c77a"
+      "sha256": "74216a216127779427ec1f19c9efc052fb74664ff4481f5686ce45c65bd64a63"
     },
     {
       "id": "feature-test-2",
@@ -51,7 +51,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "feature-test-2.stageproj.zip",
-      "sha256": "3dbc8ab49752b22674d2644ee64bddfcff28edfc87ddd839c6783e67a8cc3207"
+      "sha256": "97e3168df6fff09d7218a1c8c8cdd78a543adb92ceeb9b007fea4b180eebd683"
     },
     {
       "id": "eight-circus",
@@ -75,7 +75,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "eight-circus.stageproj.zip",
-      "sha256": "0f88a913a3cd83d385e8ebaf1187f0103f015665d9a9d1eb85d9e2cfb62e4e43"
+      "sha256": "97decee09bad0425247b17146b8bd834f31997fc71a48caa71392daf38b3fd8f"
     },
     {
       "id": "seam-garden",
@@ -99,7 +99,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "seam-garden.stageproj.zip",
-      "sha256": "c2c3cf6f234fcd01dbfbb2583925effd20157dc884c9e3e4eb01e46d244f3994"
+      "sha256": "16861a3fae14c183396c01a0002de5feb89f96fd2a5a793926b926dbc80e8a84"
     },
     {
       "id": "romeo-juliet-cued",
@@ -123,7 +123,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "romeo-juliet-cued.stageproj.zip",
-      "sha256": "3aba3a3d6e787523928cf9b31d4a307fbb32586f7ac1c35c90660f74cf268139"
+      "sha256": "0e4586b5ff5ae8e513df499f5ca6e20fb589a90739aa9c0bec4e0ede3ca5e0a1"
     },
     {
       "id": "romeo-juliet-second",
@@ -147,7 +147,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "romeo-juliet-second.stageproj.zip",
-      "sha256": "6991dbb3718ec2fbd76c57094e7e130dfbc49eea25b538911279ab1b25456476"
+      "sha256": "f8f3d0c11d8207d5a75b846aa7c3566d0bfbcf598da239f86734ef5cfe79e20d"
     },
     {
       "id": "midsummer-rehearsal",
@@ -171,7 +171,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "midsummer-rehearsal.stageproj.zip",
-      "sha256": "b2cb8a48fe4c1d073bf696377ba4503d9ab2bd3edc8d72da9a590aa10bb4e36e"
+      "sha256": "c6d35b3dfd36af1bdb5bee613780cdb07355dee836c36f5361108b7bfe57a67b"
     }
   ]
 }

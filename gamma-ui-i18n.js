@@ -747,15 +747,13 @@
   // Keep the main pack's navigation / entrance / facing / clipboard wording;
   // GAMMA_UI_TEXT continues to use the lighting-specific phrases above.
   const mainContextWords = new Set(['前', '出す', '向き', 'カット']);
-  // Main app keeps its existing language packs and rendering path.
-  window.GAMMA_UI_I18N_MERGE = () => {
-    for (const code of codes) {
-      const pack=window.SHOSAI_I18N_PACKS?.[code] || (code==='en' ? window.SHOSAI_I18N : null);
-      if(pack?.text) for(const [key,values] of Object.entries(phrases)) {
-        if (mainContextWords.has(key) && Object.hasOwn(pack.text, key)) continue;
-        pack.text[key]=values[codes.indexOf(code)];
-      }
-    }
+  const registration = {
+    codes, entries: phrases,
+    replaceExisting: key => !mainContextWords.has(key),
   };
-  window.GAMMA_UI_I18N_MERGE();
+  const registry = window.SHOSAI_I18N_WORDING;
+  if (registry) registry.register(registration);
+  else (window.SHOSAI_I18N_WORDING_REGISTRATIONS ||= []).push(registration);
+  // The language loader calls this after startup and after each switch.
+  window.GAMMA_UI_I18N_MERGE = () => window.SHOSAI_I18N_WORDING?.apply();
 })();

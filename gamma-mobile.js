@@ -124,6 +124,20 @@
     const b = el("button", className, { type: "button", "aria-label": label, ...(attrs || {}) });
     return b;
   };
+  function aiDraftPublicLink() {
+    const link = $("#stage-ai-draft-public-link") || $("a#stage-ai-showwright-link");
+    if (!link) return null;
+    link.setAttribute("data-no-i18n", "");
+    const label = link.querySelector("span") || link;
+    function relabel() {
+      const name = tx("ショーの概要を一から作る（公開ページ）");
+      label.textContent = name;
+      if (link.hasAttribute("aria-label")) link.setAttribute("aria-label", name);
+    }
+    relabel();
+    relabelers.push(relabel);
+    return link;
+  }
   const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const portraitMQ = window.matchMedia("(orientation: portrait)");
   const onOrientation = (fn) => {
@@ -341,7 +355,7 @@
     const liteTabs = window.GAMMA_EDITION === "lite"
       ? window.GAMMA_EDITIONS.EDITIONS.lite.tabs.map(mode => [window.GAMMA_EDITIONS.TAB_BUTTON_IDS[mode],
         {normal:"舞台","venue-setup":"劇場設定","run-of-show":"進行表"}[mode],mode]) : null;
-    if (liteTabs || $("#gamma-rehearsal")) {
+    if (liteTabs || (window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal !== false && $("#gamma-rehearsal"))) {
       html.classList.add(liteTabs ? "gm-lite-enabled" : "gm-rehearsal-enabled");
       const tabs=el("div","gm-rehearsal-tabs"+(liteTabs?" gm-lite-tabs":""),{role:"tablist","data-no-i18n":""});
       for(const [id,label,mode] of liteTabs || [["stage-workspace-normal","舞台","normal"],["gamma-rehearsal","リハーサル","rehearsal"]]) {
@@ -421,12 +435,12 @@
     /* 設定グループの中身: 通知・画像印刷・感想・AI・表示の切替・PCで行うもの */
     const settingsPage = el("div", "gm-settings");
     const settingsList = el("div", "gm-settings-list");
-    const settingsItems = [$("#stage-release-open"), $("#stage-export"), $("#stage-feedback-open"), $("#stage-ai-showwright-link")]
+    const settingsItems = [$("#stage-release-open"), $("#stage-export"), $("#stage-feedback-open"), aiDraftPublicLink()]
       .filter(Boolean).map((node) => {
         node.classList.add("gm-settings-item");
         /* 絵だけのボタンには札を添える。文字は aria-label（本体が訳語も同期する）から写す。 */
         let label = null;
-        if (!node.textContent.trim() || node.id === "stage-ai-showwright-link") {
+        if (!node.textContent.trim()) {
           label = el("span", "gm-settings-label");
           node.append(label);
         }
@@ -670,6 +684,12 @@
     // Keep account identity and the existing share entry available in settings.
     [$("#stage-session-guest-badge"), $("#stage-session-whoami"), $("#stage-share-open")]
       .filter(Boolean).forEach(node => settingsPanel.append(node));
+    const aiPublicLink = aiDraftPublicLink();
+    if (aiPublicLink) {
+      aiPublicLink.classList.add("stage-phone-button");
+      aiPublicLink.setAttribute("data-contract-view", "");
+      settingsPanel.append(aiPublicLink);
+    }
     title.replaceChildren(bar);
 
     const nav = el("div", "gm-phone-nav", { "data-no-i18n": "" });

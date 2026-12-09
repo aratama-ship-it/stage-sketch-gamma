@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<script src="../stage-runtime.js?v=20261128-int43"></script>
+<script src="../stage-runtime.js?v=20261208-v0422"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>試作: 照明デザインモード — 舞台スケッチ（判断用・製品ではない）</title>
@@ -181,11 +181,11 @@
    今回は、左の「かんたん／詳細」が小さくなったぶん（44px→他の切替と同じ高さ）に加えて、左が2段に収まらない幅では
    中央だけ2段目へ送る（embed.css の @media。照明デザインのみ）ことで、左の折り返しを増やさない。 */
   .qnow{font:400 20px/1.2 var(--sans);color:var(--brass);letter-spacing:.04em;white-space:nowrap;display:flex;flex-direction:row;align-items:baseline;gap:14px}
-  .qnow .qline{display:flex;align-items:baseline;gap:9px}
+  .qnow .qline{display:flex;align-items:baseline;gap:9px;flex:1 1 auto;min-width:0}
   .qnow em{font-style:normal;font-weight:400;font-size:14px;color:var(--milk);font-family:var(--serif);letter-spacing:.06em;
     /* キュー名が長いと中央の列が広がり、左の「照明の操作」の列が押し縮められて折り返す（2026-10-05）。幅に上限を置いて省略し、全文は title に出す */
     max-width:min(11em,10vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .qnow.draft{color:var(--milk-dim);font-weight:400;font-size:15px}
+  .qnow.draft .qdraft{color:var(--milk-dim);font-weight:400;font-size:15px}
   /* シーン番号（2026-10-05）。キュー番号の上に小さく・薄く置く */
   .qnow .qscene{display:inline-flex;align-items:baseline;gap:5px;font:400 12px/1.2 var(--sans);color:var(--milk-dim);letter-spacing:.06em}
   .qnow .qscene b{font-weight:400;color:var(--milk);letter-spacing:.04em}
@@ -193,15 +193,17 @@
      番号を押してもシーンの一覧が開く（狭い幅で送りの矢印を隠したときの入口）。キュー名だけが縮む（…で切る）。 */
   .scenenav{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto}
   .scenenav[hidden],.qsep[hidden]{display:none}
-  .sno{display:inline-flex;align-items:center;gap:5px;min-height:var(--icon-sm,34px);padding:0 4px;border:0;background:none;
+  .sno{display:inline-flex;align-items:center;gap:5px;width:calc(11em + 12ch);min-height:var(--icon-sm,34px);padding:0 4px;border:0;background:none;
     font:400 12px/1 var(--sans);color:var(--milk-dim);letter-spacing:.06em;white-space:nowrap;cursor:pointer}
   .sno b{font-weight:400;font-size:15px;line-height:1;color:var(--milk);letter-spacing:.04em}
   .sno:hover b,.sno:focus-visible b{color:var(--brass)}
+  .sno-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .qsep{flex:0 0 auto;width:1px;height:22px;background:var(--line-dark)}
   .figbar .fb.scenebox{flex-wrap:nowrap;min-width:0}   /* simple-lighting.css の .simple-light-toolbar .fb（折り返す）より強く */
   .scenebox .qnav{flex:0 0 auto}
   .qnow .qcue{flex:0 0 auto}   /* Q番号は縮めない（縮むのはキュー名だけ） */
-  .qnow em{min-width:0}
+  .qnow{width:calc(min(11em,10vw) + 9ch + 9px);min-width:0}
+  .qnow em{flex:1 1 0;min-width:0}
   /* 前後の LXキュー へ。中央の表示の左右に置く（2026-09-13 本人要望）。 */
   .qnav{display:inline-flex;align-items:center;justify-content:center;width:var(--icon-sm,34px);min-width:var(--icon-sm,34px);height:var(--icon-sm,34px);min-height:var(--icon-sm,34px);padding:0;font-size:15px;line-height:1}
   /* 2026-10-06 本人指示: 送りボタンは正方形。ボタンと表示の間に少し余白を持たせる */
@@ -698,9 +700,10 @@
   /* 配置は最初から見せる。プリセット／仕込み4操作／灯体設置4操作／ホリゾント2操作を
      行ごとに分け、仕込み中でも灯体一覧の高さを残す。 */
   #placebox:not(.folded){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 5px;align-items:center}
-  #placebox .place-head{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  .gamma-stack-body > #placebox{margin-inline:0}
+  #placebox .place-head{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-width:0}
   #placebox .place-head .ptitle{margin:0;min-width:0}
-  #placebox .place-mirror{flex:0 0 auto;min-height:26px;padding:3px 7px;font-size:11px;letter-spacing:.04em;gap:5px;white-space:nowrap}
+  #placebox .place-mirror{flex:0 1 auto;max-width:100%;min-height:26px;padding:3px 7px;font-size:11px;letter-spacing:.04em;gap:5px;white-space:normal}
   #placebox .place-mirror .sw{width:24px;height:13px}
   #placebox .place-mirror .sw::after{width:9px;height:9px}
   #placebox .place-mirror[aria-pressed="true"] .sw::after{left:13px}
@@ -716,6 +719,10 @@
   #placebox #cyc-tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
   #placebox #cyc-tools button{width:100%;min-height:34px;margin:0 !important;padding:3px 4px;text-align:center;font-size:11px;line-height:1.2;white-space:normal}
   #placebox #place-note{grid-column:1/-1;margin:0;font-size:10.5px;line-height:1.35}
+  #placebox > .hint{grid-column:1/-1}
+  #placebox :is(.hint,button){overflow-wrap:anywhere}
+  #placebox #settings-map-link{display:inline-block;max-width:100%;white-space:normal}
+  #placebox #position-names-open{white-space:normal}
   /* 畳んだときは見出しだけ残す（中身は隠して一覧に高さを渡す） */
   .panel .sub.folded>*:not(.ptitle){display:none}
   .panel .sub.subtop .ptitle{margin:0}
@@ -847,9 +854,9 @@
   button[aria-controls="gamma-options-seat"]{min-height:var(--light-target-hit);min-width:var(--light-target-hit)}
 </style>
 <style>.option-b-controls button{min-height:44px}.option-b-controls :focus-visible{outline:2px solid #d3ac59;outline-offset:2px}</style>
-<link rel="stylesheet" href="../gamma-ui-tokens.css?v=20261128-int43">
-<link rel="stylesheet" href="embed.css?v=20261128-int43">
-<link rel="stylesheet" href="simple-lighting.css?v=20261128-int43">
+<link rel="stylesheet" href="../gamma-ui-tokens.css?v=20261208-v0422">
+<link rel="stylesheet" href="embed.css?v=20261208-v0422">
+<link rel="stylesheet" href="simple-lighting.css?v=20261208-v0422">
 </head>
 <body>
 <div class="proto-note">舞台スケッチ γ — 照明の配置・デザイン</div>
@@ -904,6 +911,7 @@
           <!-- 中央は、照明デザインでは編集中のLXキュー、配置では現在のシーン名。
                配置のシーン名を押すとシーン一覧を開く。 -->
           <!-- 修正バッチ 2026-10-07 #6（本人決定 D8＝A）: 図の上の中央に「⊞ ▲ シーン ▼ ｜ ◀ LXキュー ▶」をまとめる。
+               2026-12-07 照明デザインの帯をシーンとLXキューの2段に分け、矢印を題の左に置き、長い題は折り返す。
                ⊞＝舞台タブと同じ一覧のアイコン（シーンの一覧: セクション → シーン → LXキュー）。
                シーンはセクションをまたいで順に送る。キーは舞台タブと同じ ↑↓＝シーン・←→＝LXキュー。
                #13: 狭いときは同じ段のまま、キュー名 → 送りの矢印の順に隠す（app.js fitFigbar）。 -->
@@ -911,13 +919,13 @@
             <span class="scenenav" id="scenenav">
               <button type="button" class="btn small quiet qnav gridnav" id="allscenes" aria-label="シーンの一覧を開く" title="シーンの一覧（セクション → シーン → LXキュー）"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z"/></svg></button>
               <button type="button" class="btn small quiet qnav" id="scene-prev" aria-label="前のシーンへ（↑）" title="前のシーンへ（↑）"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5 10.5 8 4 14.5 10.5"/></svg></button>
-              <button type="button" class="sno" id="scene-name" aria-label="シーンの一覧を開く"></button>
               <button type="button" class="btn small quiet qnav" id="scene-next" aria-label="次のシーンへ（↓）" title="次のシーンへ（↓）"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1.5 5.5 8 12 14.5 5.5"/></svg></button>
+              <button type="button" class="sno" id="scene-name" aria-label="シーンの一覧を開く"></button>
             </span>
             <span class="qsep" id="qsep" aria-hidden="true"></span>
             <button type="button" class="btn small quiet qnav" id="q-prev" aria-label="前のLXキューへ"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="10.5 1.5 4 8 10.5 14.5"/></svg></button>
-            <span class="qnow" id="qnow"></span>
             <button type="button" class="btn small quiet qnav" id="q-next" aria-label="次のLXキューへ"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="5.5 1.5 12 8 5.5 14.5"/></svg></button>
+            <span class="qnow" id="qnow"></span>
             <button type="button" class="btn quiet place-scene" id="place-scene" hidden aria-haspopup="dialog" title="シーンの一覧を開く"></button>
           </span>
           <span class="transport sceneplay" id="transport" hidden>
@@ -1105,43 +1113,43 @@
      結果や注意は「灯体情報」パネル最下部の #insp-log へ常設で出す。
      要素は残さない（.toast のCSSも使われなくなる）。 -->
 
-<script src="../gamma-ui.js?v=20261128-int43"></script>
-<link rel="stylesheet" href="position-names.css?v=20261116-v0421">
-<script src="../gamma-render-resolution.js?v=20261116-v0421"></script>
-<script src="rig-engine.js?v=20261128-int43"></script>
-<script src="../stage-performer-contour.js?v=20261116-v0421"></script>
-<script src="../stage-performer-body.js?v=20261116-v0421"></script>
-<script src="stage-figure.js?v=20261116-v0421"></script>
-<script src="../stage-set-render.js?v=20261116-v0421"></script>
-<script src="volume-light.js?v=20261116-v0421"></script>
-<script src="laser-effects.js?v=20261116-v0421"></script>
-<script src="laser-effects-ui.js?v=20261116-v0421"></script>
-<script src="../stage-data-safety.js?v=20261116-v0421"></script>
-<script src="../stage-light-eval.js?v=20261116-v0421"></script>
-<script src="../stage-light-render.js?v=20261128-int43"></script>
-<script src="../stage-fixture-body.js?v=20261116-v0421"></script>
-<script src="../stage-light-receiver.js?v=20261116-v0421"></script>
-<script src="../gamma-light-cue-overlay.js?v=20261128-int43"></script>
-<script src="../stage-scrim.js?v=20261116-v0421"></script>
-<script src="../stage-machinery.js?v=20261116-v0421"></script>
-<script src="app.js?v=20261128-int43"></script>
-<script src="light-presets.js?v=20261116-v0421"></script>
-<script src="light-presets-ui.js?v=20261116-v0421"></script>
+<script src="../gamma-ui.js?v=20261208-v0422"></script>
+<link rel="stylesheet" href="position-names.css?v=20261208-v0422">
+<script src="../gamma-render-resolution.js?v=20261208-v0422"></script>
+<script src="rig-engine.js?v=20261208-v0422"></script>
+<script src="../stage-performer-contour.js?v=20261208-v0422"></script>
+<script src="../stage-performer-body.js?v=20261208-v0422"></script>
+<script src="stage-figure.js?v=20261208-v0422"></script>
+<script src="../stage-set-render.js?v=20261208-v0422"></script>
+<script src="volume-light.js?v=20261208-v0422"></script>
+<script src="laser-effects.js?v=20261208-v0422"></script>
+<script src="laser-effects-ui.js?v=20261208-v0422"></script>
+<script src="../stage-data-safety.js?v=20261208-v0422"></script>
+<script src="../stage-light-eval.js?v=20261208-v0422"></script>
+<script src="../stage-light-render.js?v=20261208-v0422"></script>
+<script src="../stage-fixture-body.js?v=20261208-v0422"></script>
+<script src="../stage-light-receiver.js?v=20261208-v0422"></script>
+<script src="../gamma-light-cue-overlay.js?v=20261208-v0422"></script>
+<script src="../stage-scrim.js?v=20261208-v0422"></script>
+<script src="../stage-machinery.js?v=20261208-v0422"></script>
+<script src="app.js?v=20261208-v0422"></script>
+<script src="light-presets.js?v=20261208-v0422"></script>
+<script src="light-presets-ui.js?v=20261208-v0422"></script>
 <!-- 選択灯「型」P1: 本体ではなく、この試作だけへ隔離接続する。 -->
-<script src="selected-light-presets-engine.js?v=20261116-v0421"></script>
-<script src="selected-light-presets-ui.js?v=20261116-v0421"></script>
-<script src="../gamma-light-model.js?v=20261128-int43"></script>
-<script src="simple-lighting-model.js?v=20261128-int43"></script>
-<script src="part-lighting-model.js?v=20261128-int43"></script>
-<script src="part-lighting-flow.js"></script>
-<script src="embed.js?v=20261128-int43"></script>
-<script src="simple-lighting-ui.js?v=20261128-int43"></script>
-<script src="assist.js?v=20261128-int43"></script>
-<script src="position-placement-ui.js?v=20261116-v0421"></script>
-<script src="position-names-ui.js?v=20261116-v0421"></script>
-<script src="../gamma-ui-i18n.js?v=20261116-v0421"></script>
-<script src="../gamma-ui-i18n.ko.js?v=20261116-v0421"></script>
-<script src="ui-i18n.js?v=20261116-v0421"></script>
-<script src="../gamma-appearance.js?v=20261128-int43"></script>
+<script src="selected-light-presets-engine.js?v=20261208-v0422"></script>
+<script src="selected-light-presets-ui.js?v=20261208-v0422"></script>
+<script src="../gamma-light-model.js?v=20261208-v0422"></script>
+<script src="simple-lighting-model.js?v=20261208-v0422"></script>
+<script src="part-lighting-model.js?v=20261208-v0422"></script>
+<script src="part-lighting-flow.js?v=20261208-v0422"></script>
+<script src="embed.js?v=20261208-v0422"></script>
+<script src="simple-lighting-ui.js?v=20261208-v0422"></script>
+<script src="assist.js?v=20261208-v0422"></script>
+<script src="position-placement-ui.js?v=20261208-v0422"></script>
+<script src="position-names-ui.js?v=20261208-v0422"></script>
+<script src="../gamma-ui-i18n.js?v=20261208-v0422"></script>
+<script src="../gamma-ui-i18n.ko.js?v=20261208-v0422"></script>
+<script src="ui-i18n.js?v=20261208-v0422"></script>
+<script src="../gamma-appearance.js?v=20261208-v0422"></script>
 </body>
 </html>

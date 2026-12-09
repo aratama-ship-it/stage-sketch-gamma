@@ -7967,8 +7967,7 @@
       /* 左のアイコン群は折り返さないので、狭い枠では中身が枠の外へはみ出す（枠の幅では測れない）＝中身の幅で比べる */
       if (left.scrollWidth > left.clientWidth + 1 || (actions && actions.scrollWidth > actions.clientWidth + 1)) return false;
       const lb = left.getBoundingClientRect(), bb = box.getBoundingClientRect(), ab = actions ? actions.getBoundingClientRect() : null;
-      if (bb.top >= lb.bottom - 1) return false;                       // 2段目へ落ちている
-      if (bb.left < lb.left + left.scrollWidth - 1 || (ab && ab.width && bb.right > ab.left + 1)) return false;   // 隣と重なる
+      if (bb.left < lb.left + left.scrollWidth - 1 || (ab && ab.width && $("qnow").getBoundingClientRect().right > ab.left + 1)) return false;
       if (box.scrollWidth > box.clientWidth + 1) return false;          // 中身がはみ出す
       if ((["center", "sceneclip", "right", "norun"].includes(level)) && em && em.textContent && em.getBoundingClientRect().width < 64) return false;   // キュー名が読めないほど細い
       return true;

@@ -219,6 +219,35 @@
         // 一件の失敗で残りを止めない。取れたものだけでも保存しておく。
       }
     }
+    if (Array.isArray(shell.entries)) {
+      for (const entry of shell.entries) {
+        try {
+          if ((await cache.match(entry))?.ok) continue;
+          const controller = typeof AbortController === "function" ? new AbortController() : null;
+          let timer;
+          const offer = await Promise.race([
+            (async () => {
+              const response = await fetch(entry + "?gamma-entry-offer=1", {
+                credentials: "same-origin", cache: "reload", signal: controller?.signal,
+              });
+              if (!response.ok) return null;
+              return {
+                type: "app-shell-entry", entry, status: response.status,
+                redirected: response.redirected, url: response.url,
+                headers: [...response.headers], body: await response.arrayBuffer(),
+              };
+            })(),
+            new Promise(resolve => {
+              timer = setTimeout(() => { controller?.abort(); resolve(null); }, 20000);
+            }),
+          ]).finally(() => clearTimeout(timer));
+          // Only the worker that listed the entries can validate and store this offer.
+          if (offer) await requestWorker(worker, offer, 10000);
+        } catch (_) {
+          // Try the remaining entries and let the worker retry missing ones on ready.
+        }
+      }
+    }
     // 新しいWorkerは、必要な資材が揃うまで旧キャッシュを残している。
     // ページ側で補充できたことを知らせてから、はじめて旧版を片付ける。
     // Liteの最初の進行表はSW登録前にも開く。登録完了後に表示中の機能だけ補充する。
