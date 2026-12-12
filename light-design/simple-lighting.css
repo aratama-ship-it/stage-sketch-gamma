@@ -67,7 +67,7 @@ html[data-gamma-playback="ready"] #simple-playback-open{display:inline-flex;alig
 .simple-light-active .body{display:flex;flex-direction:column;overflow:hidden}
 .simple-light-active .simple-light-toolbar{flex:0 0 auto}
 .simple-light-active .simple-mode-panel:not([hidden]){display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden}
-.simple-workbench{display:grid;grid-template-columns:minmax(0,var(--simple-preview-width,7fr)) 8px minmax(var(--simple-operations-min,280px),4fr);flex:1;min-height:0;margin-bottom:0}
+.simple-workbench{display:grid;grid-template-columns:minmax(0,var(--simple-preview-width,7fr)) 8px minmax(280px,4fr);flex:1;min-height:0;margin-bottom:0}
 .simple-preview{display:flex;flex-direction:column;min-width:0;min-height:0}
 #simple-front{flex:1;min-height:0;max-height:100%;object-fit:contain}
 .simple-browser{flex:0 0 auto}
@@ -98,6 +98,7 @@ html[data-gamma-playback="ready"] #simple-playback-open{display:inline-flex;alig
 .simple-fixtures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,144px),1fr));gap:var(--simple-gap);align-items:start}
 .simple-fixture-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--simple-gap);min-height:var(--simple-tap);overflow-wrap:anywhere}
 .simple-fixture-row>small{grid-column:1/-1;color:var(--simple-muted);font-size:var(--simple-label)}
+.simple-fixture-detail{grid-column:1/-1;justify-self:start}
 .simple-fixture-power{display:inline-grid}
 .simple-fixture-power>button:disabled{pointer-events:none}
 #simple-layers .simple-fixture-row button.fixture-power{width:var(--fixture-hit,var(--simple-tap));height:var(--fixture-hit,var(--simple-tap));min-width:var(--fixture-hit,var(--simple-tap));max-width:var(--fixture-hit,var(--simple-tap));min-height:var(--fixture-hit,var(--simple-tap))}
@@ -178,6 +179,7 @@ html[data-gamma-embedded] .simple-mode-choice .showtoggles button{min-height:var
 .simple-layer button{padding:6px;min-height:var(--simple-tap);min-width:var(--simple-tap);font-size:var(--simple-body)}
 #simple-layers-empty[hidden]{display:none}
 #simple-warning:empty,#simple-rig-info:empty{display:none}
+.simple-mode-panel #simple-warning{margin:0 0 calc(var(--simple-gap) / 2)}
 @container (max-width:360px){.simple-layer{grid-template-columns:minmax(0,1fr) auto auto}.simple-layer-name{grid-column:1/-1;padding-top:6px}.simple-layer-level{text-align:right}}
 @media(max-width:600px){.simple-operations>.simple-actions{position:sticky}.simple-operations>.simple-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.simple-layer{grid-template-columns:minmax(0,1fr) auto auto}.simple-layer-name{grid-column:1/-1;padding-top:6px}}
 
@@ -259,13 +261,13 @@ html[data-stage-skin="paper-light"] .simple-mode-panel{--simple-danger:#aa2828}
 .simple-layer-adjust label:has(> input[type=checkbox]),.simple-mode-panel label:has(> input[type=checkbox]){display:flex;align-items:center;gap:8px;min-height:var(--simple-tap,34px)}
 
 /* L2: the editor is the second row of its own layer, never a separate panel.
-   Keep the five header cells on the common 34px centre line at every width. */
+   Keep the four header cells on the common 34px centre line at every width. */
 #simple-layers>.simple-layer{display:block;padding:0 4px;min-height:0}
-.simple-layer-header{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;align-items:center;gap:var(--simple-gap);min-height:var(--simple-tap)}
+.simple-layer-header{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:var(--simple-gap);min-height:var(--simple-tap)}
 .simple-layer-header>.simple-layer-name{display:flex;flex-wrap:nowrap;align-items:center;align-self:center;grid-column:auto;gap:0 var(--gamma-simple-layer-name-gap);padding:0;line-height:1.5}
 .simple-layer-header>.simple-layer-name>*{align-self:center;line-height:1.5}
 .simple-layer-header>.simple-layer-name b{flex-shrink:1}
-.simple-layer-header>.simple-layer-name small{flex-shrink:2}
+.simple-layer-header>.simple-layer-name small{flex-shrink:2;max-width:52%}
 .simple-layer-header>.simple-layer-level{display:flex;align-items:center;line-height:1.5}
 .simple-layer-header>button{display:inline-flex;align-items:center;justify-content:center;line-height:1.5}
 .simple-layer-header>.simple-layer-name{justify-content:flex-start}
@@ -284,12 +286,8 @@ html:not(.simple-light-active) #simple-adopt,.simple-light-active .gamma-light-a
 .simple-operations .gamma-stack-body > :is(.part-light-patterns,.part-light-list) { margin:0; }
 .simple-operations #panel-lxq { box-sizing:border-box; width:100%!important; max-width:100%; height:auto; min-height:0; overflow:visible; flex:0 0 auto!important; }
 /* v0.4.1 integration: app.js refreshPanelLayout writes an inline flex-basis (the detail row width, e.g. 320px) on #panel-lxq; in this vertical stack it became a fixed 320px height and left a blank area under the closed LX cue head. The detail column already overrides it with !important. */
-.simple-mode-panel #panel-lxq :is(button,input:not([type=checkbox]),select) { min-height:var(--ctrl-md); height:auto; font-size:var(--fs-4); }
+.simple-mode-panel #panel-lxq :is(button,input:not([type=checkbox]),select) { min-height:var(--ctrl-md); height:auto; font-size:calc(var(--fs-4) + var(--light-ui-text-increase)); }
 /* TM: reuse shared controls, inside the Q whose time they edit. */
-.simple-light-active #panel-lxq .simple-cue-card { grid-template-columns:minmax(0,1fr) auto auto; }
-.simple-light-active #panel-lxq .simple-cue-card .qno { grid-column:1; grid-row:1; }
-.simple-light-active #panel-lxq .simple-cue-card .lx-enabled { grid-column:2; grid-row:1; }
-.simple-light-active #panel-lxq .simple-cue-card .lxdel { grid-column:3; grid-row:1; }
 .simple-light-active #panel-lxq .simple-cue-card .lxtime { display:none; }
 .simple-cue-fade { grid-column:1/-1; grid-row:2; display:flex; align-items:center; flex-wrap:wrap; gap:var(--gamma-gap,8px); margin:0; font-size:var(--fs-3); }
 .simple-cue-fade select { flex:1 1 auto; width:auto; min-width:0; max-width:100%; font:400 var(--fs-4)/1.5 var(--sans); }
@@ -324,12 +322,12 @@ html:not(.simple-light-active) #simple-adopt,.simple-light-active .gamma-light-a
 .simple-mode-panel #simple-pattern-tags button{min-height:var(--simple-tap);padding:4px 8px;font-size:var(--simple-body);line-height:1.5;white-space:nowrap}
 
 /* U1: two rails around the preview, using the same shared stack as Detail. */
-.simple-workbench[data-panel-layout=split] { grid-template-columns:var(--simple-rail-width) minmax(0,1fr) 8px var(--simple-rail-width); }
+.simple-workbench[data-panel-layout=split] { grid-template-columns:var(--simple-left-width,280px) minmax(0,1fr) 8px var(--simple-right-width,280px); }
 .simple-workbench[data-panel-layout=split] > .simple-panel-left { grid-column:1; grid-row:1; }
 .simple-workbench[data-panel-layout=split] > .simple-preview { grid-column:2; grid-row:1; }
 .simple-workbench[data-panel-layout=split] > .simple-column-resize { grid-column:3; grid-row:1; }
 .simple-workbench[data-panel-layout=split] > .simple-operations:not(.simple-panel-left) { grid-column:4; grid-row:1; }
-.simple-workbench[data-panel-layout=single][data-panel-side=left] { grid-template-columns:minmax(var(--simple-operations-min),1fr) 8px minmax(0,var(--simple-preview-width)); }
+.simple-workbench[data-panel-layout=single][data-panel-side=left] { grid-template-columns:minmax(280px,1fr) 8px minmax(0,var(--simple-preview-width)); }
 .simple-workbench[data-panel-layout=single][data-panel-side=left] > .simple-operations:not(.simple-panel-left) { grid-column:1; grid-row:1; }
 .simple-workbench[data-panel-layout=single][data-panel-side=left] > .simple-column-resize { grid-column:2; grid-row:1; }
 .simple-workbench[data-panel-layout=single][data-panel-side=left] > .simple-preview { grid-column:3; grid-row:1; }

@@ -950,6 +950,27 @@
     finally { leaveConfirmationPending = false; }
   }
 
+  function displaySwitchBlocked() {
+    const light = editor()?.status();
+    return leaveConfirmationPending || lightLeavePending || (isLightMode(mode) && (!light || light.busy
+      || light.historyBlocked || light.detailPreview || light.playbackPreview))
+      || (mode === 'venue-setup' && window.SHOSAI_VENUE_EDITOR?.hasUnappliedChanges?.());
+  }
+
+  async function saveDisplaySwitchDrafts() {
+    const light = editor();
+    const status = light?.status();
+    if (!status?.hasUnappliedDrafts) return true;
+    if (status.busy || status.changedElsewhere || status.draftRecoveryUnavailable) return false;
+    const activeDraft = () => {
+      const raw = light.closeRecoveryRecords().find(record => record.source === 'editor')?.raw;
+      return raw ? JSON.stringify(JSON.parse(raw), (key, value) => key === 'savedAt' ? undefined : value) : null;
+    };
+    const before = activeDraft();
+    if (status.dirty && !await light.saveDraftDurably()) return false;
+    return await light.saveAllDraftsDurably() && activeDraft() === before;
+  }
+
   // Native document switches use this guard before any candidate is delivered.
   async function prepareDocumentTransition(request) {
     const current = () => request.isCurrent();
@@ -1168,7 +1189,7 @@
           status.append(goVenue);
         } else if(!editor()) {
           showLightLoading(next);
-          if(!loaded) {frame.src='light-design/index.html?embed=gamma&v=20261208-v0422'; loaded=true;}
+          if(!loaded) {frame.src='light-design/index.html?embed=gamma&v=20261212-v0423'; loaded=true;}
         } else if(editor()) {
           editor().open(context, next);
           if(next==='light-design')frame.contentWindow.GAMMA_SIMPLE_LIGHT_UI?.defaultMode?.();
@@ -1481,7 +1502,10 @@
     // A new show that still needs a venue starts in the venue editor.
     if(venueSetupPending()) { gatedToVenue=true; return select('venue-setup'); }
     const saved=readWorkspaceMemory();
-    const next=saved?.mode==='rehearsal' && window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false
+    // The stage grid owns the return-to-normal button and is hidden by lighting.
+    const skipLighting = isLightMode(saved?.mode) && window.SHOSAI_TABLET_PWA !== true
+      && document.documentElement.classList.contains('stage-pwa-tablet');
+    const next=skipLighting || (saved?.mode==='rehearsal' && window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false)
       ? 'normal' : saved?.mode || 'normal';
     return select(next).then(()=>{
       // The 3D entry leaves Rehearsal for the stage view first; never replay it there.
@@ -1499,7 +1523,7 @@
   /* U-13（2026-09-24）: ショーを開き直したら本体（applyLoadedState）がこれを呼び、ゲートの帯・薄い表示を見直す。
      劇場が決まったショーへ移ったのに、前の新規ショーの「まず劇場を決めると…」が残っていた。 */
   window.GAMMA_WORKSPACE=Object.freeze({normal:()=>select('normal'),select,mode:()=>mode,captureHostHistory,syncHistory,
-    prepareDocumentTransition,captureRuntime,restoreRuntime,commitDocumentTransition,
+    prepareDocumentTransition,captureRuntime,restoreRuntime,commitDocumentTransition,displaySwitchBlocked,saveDisplaySwitchDrafts,
     lightingDraftRecoverySnapshot:()=>editor()?.closeRecoveryRecords?.() || [],
     openLightCue,blockLightNavigation,trimConflicts,editLighting,
     lightCuePlacementChoices:()=>mode==='light-design' && editor()?.status().active ? editor().placementChoices() : host.placementChoices(),
@@ -1513,14 +1537,14 @@
 (() => {
   if (!document.querySelector('[data-panel="assist"]')) return;
   const ops = document.createElement('script');
-  ops.src = 'gamma-assist-ops.js?v=20261208-v0422';
+  ops.src = 'gamma-assist-ops.js?v=20261212-v0423';
   ops.onload = ops.onerror = () => {
     const script = document.createElement('script');
-    script.src = 'gamma-assist.js?v=20261208-v0422';
+    script.src = 'gamma-assist.js?v=20261212-v0423';
     document.body.append(script);
   };
   const extension = document.createElement('script');
-  extension.src = 'gamma-assist-ops2.js?v=20261208-v0422';
+  extension.src = 'gamma-assist-ops2.js?v=20261212-v0423';
   extension.onload = extension.onerror = () => document.body.append(ops);
   document.body.append(extension);
 })();

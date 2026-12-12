@@ -14,7 +14,8 @@
 /* サイズは文書の投影だけを切り替える。内容・編集の正本は共通。 */
 :root{--a4-long:297mm;--a4-short:210mm}
 @media screen{
-.doc-frame[data-paper-format^="a4"]{background:var(--desk,var(--bg));padding:var(--s4)}
+.doc-frame,.cue-sheet-frame{background:var(--desk,var(--bg))}
+.doc-frame[data-paper-format^="a4"]{padding:var(--s4)}
 .doc-frame[data-paper-format^="a4"] .paper{background:var(--surface);border:var(--rule) solid var(--line);padding:var(--paper-margin);margin-inline:auto;min-width:0}
 .doc-frame[data-paper-format="a4-landscape"] .paper{width:var(--a4-long);min-height:var(--a4-short)}
 .doc-frame[data-paper-format="a4-portrait"] .paper{width:var(--a4-short);min-height:var(--a4-long)}
@@ -207,6 +208,8 @@ html[data-stage-skin] .paper .small,html[data-stage-skin] .output-page .small{co
 .paper-band{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);position:sticky;top:0;z-index:3;background:var(--desk);padding:var(--s2) 0;border-bottom:1px solid var(--line-dark)}
 .band-group{display:flex;align-items:center;gap:var(--s1);min-width:0}.band-split{width:1px;height:24px;background:var(--line-dark)}
 .paper-band button,.paper-band select{min-height:var(--control);height:var(--control);white-space:nowrap;padding-inline:var(--s2);font-size:var(--fs-small)}
+#paper-band #paper-fit-width{height:auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media (pointer:coarse){#paper-band #paper-fit-width{min-height:var(--ctrl-lg)}}
 .paper-band .is-icon{width:var(--control);padding:0;flex-shrink:0}.paper-band .is-icon svg{width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:1}
 #paper-item-picker{width:150px;max-width:100%}#column-count{font-size:11px;margin-left:var(--s1)}
 #band-status{margin:var(--s1) 0;max-width:none;min-height:1.7em}.editing-help{margin:0}.editing-help:not([open]){display:none}.editing-help p{max-width:none}
@@ -471,6 +474,7 @@ html[data-paper-ink=white] .ink-swatch[data-ink=white],html[data-paper-ink=black
 #band-selection #paper-scene > span{white-space:nowrap}
 #paper-scene svg{flex:none;width:var(--icon);height:var(--icon);margin-right:var(--s1);vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:1}
 .action-tip-target:has(>[hidden]){display:none}
+.gamma-reorder-warning:modal{position:fixed;inset:0;margin:auto;height:fit-content}
 .paper-sticky:has(.band-popover:not([hidden]),.band-selection:not([hidden])){z-index:4}
 /* 左の欄（sticky・z-index なし）の中の層は、紙面の位置指定つき要素の下に潜る。層が開いている間だけ欄ごと前へ出す */
 .paper-panel:has(.band-popover:not([hidden]),.band-selection:not([hidden])){z-index:4}
@@ -525,7 +529,7 @@ html[data-paper-ink=white] .ink-swatch[data-ink=white],html[data-paper-ink=black
 /* Only the centre switches to Q sheets; the run-of-show DOM and preferences remain. */
 .band-cues{flex-basis:100%;border-top:var(--rule) solid var(--line-dark);padding-top:var(--s2)}
 .band-cues .band-heading{display:block;margin:0;font-size:var(--fs-table)}
-.cue-sheet-frame{display:block;width:100%;height:max(600px,calc(100vh - var(--s4)));min-width:0;border:var(--rule) solid var(--line-dark);background:var(--bg);grid-area:paper}
+.cue-sheet-frame{display:block;width:100%;height:max(600px,calc(100vh - var(--s4)));min-width:0;border:var(--rule) solid var(--line-dark);grid-area:paper}
 body.showing-cue-sheet .doc-frame,body.showing-cue-sheet #ros-index{display:none!important}
 @media screen and (min-width:900px){
   body.showing-cue-sheet #preview{display:grid;grid-template-columns:clamp(var(--panel-min),20%,var(--panel-max)) minmax(0,1fr);grid-template-rows:auto 1fr;grid-template-areas:"panel note" "panel paper";gap:var(--panel-gap)}
@@ -636,6 +640,9 @@ html[data-stage-skin] :is(.paper-panel,.item-editor,:where(#band-selection)) .is
 /* F-02: the centre track owns the vertical scrollbar and its reserved gutter. */
 @media screen {
   #preview .doc-frame { overflow:auto; scrollbar-gutter:stable both-edges; overscroll-behavior:contain; }
+  #preview .doc-frame[data-fit-width] { border-color:transparent; }
+  #preview .doc-frame[data-fit-width] > .ros-page-stack { min-width:0; }
+  #preview .doc-frame[data-fit-width] > .page-building { position:fixed; }
 }
 @media screen and (min-width:900px) {
   body:not(.lite-paper) { height:100dvh; overflow:hidden; }
@@ -872,7 +879,7 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   body.ros-unified-panels #preview > .ros-panel-column { grid-area:index; overflow:auto; height:100%; min-height:0; scrollbar-gutter:stable; }
   body.ros-unified-panels .ros-panel-column[hidden],body.ros-unified-panels .ros-unified-panel[hidden] { display:none!important; }
   body.ros-unified-panels .ros-panel-column > .ros-unified-panel,
-  body.ros-unified-panels #paper-band .ros-panel-column > #band-settings {
+  body.ros-unified-panels #preview .ros-panel-column > :is(#band-settings,#column-popover) {
     box-sizing:border-box; display:block; width:100%; min-width:0; max-width:none; flex:0 0 auto; padding:0;
     margin:0; border:0; border-top:1px solid var(--line-dark); border-radius:var(--radius-sm); position:static;
     height:auto; max-height:none; overflow:visible; background:transparent;
@@ -892,7 +899,30 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   body.ros-unified-panels .ros-panel-height { height:var(--ctrl-lg); min-height:var(--ctrl-lg); display:flex; align-items:center; cursor:ns-resize; touch-action:none; }
   body.ros-unified-panels .ros-panel-height::before { content:""; display:block; margin:auto; height:2px; width:var(--ctrl-md); background:var(--line-dark); }
   body.ros-unified-panels .ros-panel-height:focus-visible { outline:2px solid var(--brass); outline-offset:-2px; }
-  body.ros-unified-panels #ros-index-list { height:auto; max-height:none; margin:0; }
+  /* Stacked and customized rails keep their shared scrolling layout. */
+  body.ros-unified-panels #ros-index-list { min-width:0; height:auto; max-height:none; margin:0; overflow:visible; }
+  #ros-right-panel:not(:has(> .ros-unified-panel:not(#ros-stage-panel,#ros-index,[hidden]))) {
+    overflow:clip;
+  }
+  #ros-right-panel:not(:has(> .ros-unified-panel:not(#ros-stage-panel,#ros-index,[hidden]))) > :is(#ros-stage-panel,#ros-index) {
+    display:flex; flex-direction:column; flex-shrink:1; min-height:0;
+  }
+  #ros-right-panel:not(:has(> .ros-unified-panel:not(#ros-stage-panel,#ros-index,[hidden]))) > #ros-index:not(.is-collapsed) {
+    /* Leave room for the heading, resize handle and rows in short windows. */
+    flex:1; flex-basis:calc(2 * var(--ctrl-lg) + 2 * var(--index-row));
+  }
+  #ros-right-panel:not(:has(> .ros-unified-panel:not(#ros-stage-panel,#ros-index,[hidden]))) > :is(#ros-stage-panel,#ros-index) > :is(.ros-side-head,.ros-panel-height) {
+    flex:none;
+  }
+  #ros-right-panel:not(:has(> .ros-unified-panel:not(#ros-stage-panel,#ros-index,[hidden]))) > :is(#ros-stage-panel,#ros-index) > .ros-left-content {
+    min-height:0;
+  }
+  #ros-right-panel:not(:has(> .ros-unified-panel:not(#ros-stage-panel,#ros-index,[hidden]))) #ros-panel-body-ros-index {
+    flex-direction:column; flex-wrap:nowrap; align-items:stretch; overflow:clip;
+  }
+  #ros-right-panel:not(:has(> .ros-unified-panel:not(#ros-stage-panel,#ros-index,[hidden]))) #ros-index-list {
+    flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  }
   body.ros-unified-panels #stage-figures { width:100%; max-height:none; }
   body.ros-unified-panels #paper-band .ros-display-band { display:flex; align-items:center; flex-wrap:wrap; gap:calc(var(--gamma-gap) / 2); }
   body.ros-unified-panels .ros-display-band > .band-heading { display:block; border:0; padding:0; margin:0; }
@@ -913,6 +943,18 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   /* Query the available body width, before the formatting fields contribute
      their intrinsic size. Inline containment also breaks that dependency. */
   body.ros-unified-panels #preview #band-format > .ros-left-content { container:ros-format / inline-size; width:100%; min-width:0; max-width:100%; }
+  body.ros-unified-panels #preview #band-settings > .ros-left-content {
+    flex-direction:column; flex-wrap:nowrap; align-items:stretch;
+  }
+  body.ros-unified-panels #preview #band-settings .band-field {
+    display:grid; grid-template-columns:minmax(0,6em) minmax(0,1fr);
+    justify-items:start; gap:calc(var(--gamma-gap) / 2); text-align:left;
+  }
+  body.ros-unified-panels #preview #band-settings .band-field > span:first-child { overflow-wrap:anywhere; }
+  body.ros-unified-panels #preview #band-settings .band-field :is(select,.gamma-short-select) { width:100%; max-width:100%; }
+  body.ros-unified-panels #preview #band-settings .band-field > :last-child { min-width:0; max-width:100%; }
+  body.ros-unified-panels #preview #band-settings .toolbar:not(:has(> :not([hidden]))) { display:none; }
+  body.ros-unified-panels #preview #band-settings #display-reset { align-self:flex-start; width:auto; }
   body.ros-unified-panels #ros-index { container:ros-index / inline-size; }
   /* The old grid header reserved the count inside the title with 3em padding.
      The shared panel head gives the count its own element instead. */
@@ -939,10 +981,16 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
     #paper-item-picker, #paper-item-picker + .gamma-short-select-trigger,
     #paper-add, #paper-duplicate, #paper-up, #paper-down, .band-output .band-layer-button
   ) { height:var(--gamma-icon-box); min-height:var(--gamma-icon-box); }
-  @media (width < 701px) {
-    body.ros-unified-panels #paper-band .band-items .band-subgroup {
-      grid-template-columns:repeat(auto-fit,minmax(var(--gamma-icon-box),1fr));
-    }
+  body.ros-unified-panels #preview .band-output > .ros-left-content > :is(#band-output-button,#ros-csv) {
+    flex:1 0 auto; width:auto;
+  }
+  body.ros-unified-panels #preview .band-output #ros-cue-timing-count {
+    flex:0 0 100%; min-width:0; overflow-wrap:anywhere;
+  }
+  body.ros-unified-panels #paper-band .band-items > .ros-left-content > .band-subgroup {
+    /* The shared rail rules set width:100%; size each edit pair for flex wrapping. */
+    flex:0 0 calc(2 * var(--gamma-icon-box) + var(--gamma-gap) / 2);
+    grid-template-columns:repeat(2,var(--gamma-icon-box));
   }
   @media (pointer:coarse) {
     body.ros-unified-panels #preview :is(#band-selection,.band-items,.band-output) { --gamma-icon-box:var(--ctrl-lg); }
@@ -1003,7 +1051,7 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   body.ros-unified-panels:not(.showing-cue-sheet) #paper-band .band-items > .ros-left-content {
     flex-direction:column; flex-wrap:nowrap; align-items:stretch;
   }
-  body.ros-unified-panels:not(.showing-cue-sheet) #paper-band .band-items .band-subgroup {
-    grid-template-columns:repeat(2,var(--gamma-icon-box));
+  body.ros-unified-panels:not(.showing-cue-sheet) #paper-band .band-items > .ros-left-content > .band-subgroup {
+    flex-basis:auto;
   }
 }

@@ -224,8 +224,124 @@
   // Rendering policy only: geometry and saved curtain data are unchanged.
   const isMaskingCurtain = piece => Boolean(piece && (piece.type === 'curtain' || piece.kind === 'curtain')
     && ['leg','border'].includes(piece.curtainKind));
+
+  const venueDimKeys = { seri: ["w", "d"], curtain: ["w", "h", "lift"] };
+  const isVenuePiece = piece => piece?.type === "seri" || (piece?.type === "curtain" && piece.curtainKind === "scrim");
+  const placementOf = ({u, v, facing}) => ({u, v, facing});
+  function venuePlacement(set) {
+    const value = set?.venuePlacement;
+    if (!value || (set.kind !== "seri" && !(set.kind === "curtain" && set.curtainKind === "scrim"))) return null;
+    const {u, v, facing} = value;
+    return Number.isFinite(u) && u >= -.5 && u <= 1.5 && Number.isFinite(v) && v >= -.5 && v <= 1
+      && Number.isFinite(facing) && facing >= 0 && facing <= 359 ? placementOf(value) : null;
+  }
+
+  // The saved stage bounds are normalized: x=0 m at centre, depth=0 m at the rear edge.
+  function placementInMetres(placement, {width, depth}) {
+    return { x: (placement.u - .5) * width, y: placement.v * depth, facing: placement.facing };
+  }
+
+  function placementFromMetres({x, y, facing}, {width, depth}) {
+    if (![x, y, facing, width, depth].every(Number.isFinite) || width <= 0 || depth <= 0) return null;
+    if (x < -width || x > width || y < -depth / 2 || y > depth || facing < 0 || facing > 359) return null;
+    return {u: x / width + .5, v: y / depth, facing};
+  }
+
+  function venueOccurrences(project, currentPlan) {
+    return project.scenes.flatMap(scene => {
+      const current = currentPlan(scene);
+      const rows = [{content: scene, plan: current}, ...(scene.sceneAlternatives?.items || [])
+        .filter(plan => plan.id !== current?.id).map(plan => ({content: plan.content, plan}))];
+      return rows.flatMap(({content, plan}) => {
+        const occurrences = [
+          ...(content.pieces || []).filter(Boolean).map(piece => ({piece, ownerId: piece.setId})),
+          ...Object.entries(content.stashed || {}).map(([ownerId, piece]) => ({piece, ownerId, stashed: true})),
+        ];
+        return occurrences.map((target, index) => ({
+          ...target, content, scene, plan, token: JSON.stringify([scene.id, plan?.id, index]),
+        }));
+      });
+    });
+  }
+
+  function venueGroups(project, currentPlan) {
+    const byId = new Map(project.sets.map(set => [set.id, {key: JSON.stringify(["set", set.id]), set, targets: [], references: []}]));
+    const unregistered = [];
+    for (const entry of venueOccurrences(project, currentPlan)) {
+      const group = byId.get(entry.ownerId);
+      if (group) group.references.push(entry);
+      if (!isVenuePiece(entry.piece)) continue;
+      if (group?.set.kind === entry.piece.type) group.targets.push(entry);
+      else unregistered.push({key: entry.token, set: null, targets: [entry], references: []});
+    }
+    const registered = [...byId.values()].filter(({set, targets}) => set.kind === "seri"
+      || (set.kind === "curtain" && (set.curtainKind === "scrim" || targets.length > 0)));
+    return [...registered, ...unregistered].map(group => {
+      const kind = group.set?.kind || group.targets[0].piece.type;
+      const seen = new Set();
+      const repeated = group.targets.some(({content, stashed}) => {
+        if (stashed) return false;
+        if (seen.has(content)) return true;
+        seen.add(content);
+        return false;
+      });
+      const explicit = !group.set || repeated || group.references.length !== group.targets.length
+        || (kind === "curtain" && !group.set.venueFrontScrim && !venuePlacement(group.set));
+      return {...group, kind, explicit};
+    });
+  }
+
+  function planVenueEdit(group, tokens, form, size, dimMeta) {
+    const placement = placementFromMetres(form, size);
+    if (!placement) return null;
+    const dims = {};
+    for (const key of venueDimKeys[group.kind]) {
+      const {min, max} = dimMeta(group.kind, key);
+      const value = form[key];
+      if (!Number.isFinite(value) || value < min || value > max) return null;
+      dims[key] = value;
+    }
+    const selected = new Set(tokens);
+    const targets = group.explicit ? group.targets.filter(target => selected.has(target.token)) : group.targets;
+    if (group.explicit && (!targets.length || targets.length !== selected.size)) return null;
+    const split = !group.set || group.references.length !== targets.length;
+    const sameDims = !split && Object.entries(dims).every(([key, value]) => group.set.dims?.[key] === value);
+    const samePlacement = value => value && Object.entries(placement).every(([key, n]) => value[key] === n);
+    if (sameDims && samePlacement(venuePlacement(group.set)) && targets.every(({piece}) => samePlacement(piece))) return null;
+    return {group, dims, placement, targets, split, count: new Set(targets.map(({scene}) => scene.id)).size};
+  }
+
+  // Only edit the disposable project candidate. In a split, the old registration
+  // remains the dimension source for every occurrence the user left unchecked.
+  function applyVenueEdit(project, {group, dims, placement, targets, split}, makeRegistration) {
+    const set = split ? makeRegistration(group) : group.set;
+    if (split) project.sets.push(set);
+    set.dims = {...set.dims, ...dims};
+    set.venuePlacement = placement;
+    if (group.kind === "curtain") {
+      set.curtainKind = "scrim";
+      // Only the original registration keeps the front-scrim designation on a split.
+      if (split) delete set.venueFrontScrim;
+    }
+    for (const {piece, content, stashed, ownerId} of targets) {
+      piece.venuePlacementBefore ??= placementOf(piece);
+      Object.assign(piece, placementOf(placement));
+      if (stashed) {
+        if (ownerId !== set.id) {
+          Object.defineProperty(content.stashed, set.id, {value: piece, enumerable: true, writable: true, configurable: true});
+          delete content.stashed[ownerId];
+        }
+      } else {
+        if (ownerId !== set.id) piece.setId = set.id;
+        piece.dims = {...piece.dims, ...dims};
+      }
+    }
+    return set;
+  }
+
   window.SHOSAI_STAGE_MACHINERY = Object.freeze({
     isMaskingCurtain,
+    venueDimKeys, venuePlacement, placementInMetres, placementFromMetres, venueGroups, planVenueEdit, applyVenueEdit,
     STORAGE_KEY, SOURCE_NOTE, mechVal, machineryParts, effectivePlacement,
     builtInPresets, loadPresetLibrary, expandPreset,
   });

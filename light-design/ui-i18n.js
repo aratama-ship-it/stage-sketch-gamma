@@ -207,6 +207,8 @@
     if(key.includes(' ／ '))return key.split(' ／ ').map(x=>lightingText(x,language)).join(' / ');
     if(key.includes(' · '))return key.split(' · ').map(x=>lightingText(x,language)).join(' · ');
     const templates = [
+      [/^入力([\d.]+)°／反映([\d.]+)°（この灯体の上限）$/, m => format('入力{input}°／反映{applied}°（この灯体の上限）', {input:m[1],applied:m[2]})],
+      [/^上限に達した灯体 (\d+)台$/, m => format('上限に達した灯体 {count}台', {count:m[1]})],
       [/^(前|次)の (\S+)(「.*」)? へ GO$/, m => format(m[1] === '前' ? '前の {cue}{name} へ GO' : '次の {cue}{name} へ GO', {cue:m[2],name:m[3] || ''})],
       [/^シーン ([\d-]+)／([\s\S]*)$/, m => format('シーン {number}／{detail}', {number:m[1],detail:lightingText(m[2],language)})],
       [/^(.+) と同じ中身です（編集中ではありません）。LXキュー パネルで (.+) を選ぶと、変えたところがそのキューへ入ります$/, m => format('{cue} と同じ中身です（編集中ではありません）。LXキュー パネルで {cue} を選ぶと、変えたところがそのキューへ入ります', {cue:m[1]})],

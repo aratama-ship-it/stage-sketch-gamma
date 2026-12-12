@@ -8,6 +8,10 @@ body[data-gamma-workspace="run-of-show"] .stage-boundary-note{display:none!impor
 body[data-gamma-workspace="run-of-show"].stage-timeline-expanded:not(.stage-fullscreen) #view-stage{padding-bottom:0}
 
 body[data-gamma-workspace="run-of-show"]::before{display:none}
+/* Keep the window midpoint even when the root reserves a right scrollbar gutter. */
+body[data-gamma-workspace="run-of-show"] .gamma-reorder-warning:modal{
+  position:fixed;inset:0 auto 0 50vw;margin:auto 0;height:fit-content;transform:translateX(-50%);
+}
 body[data-gamma-workspace="run-of-show"] #stage-timeline-grip,body[data-gamma-workspace="run-of-show"] .stage-timeline-resize-handle{display:none!important}
 
 /* N-12: Lite starts on paper; never reveal the unrelated stage while scripts load. */

@@ -267,6 +267,8 @@
   let pointerHistoryStart = null;
   let navigationPointer = null;
   let lastCanvasPointer = null;
+  let dimensionPoint = null;
+  let touchDimensionPoint = null;
   let longPressTimer = null;
   let statusTimer = null;
   let returnFocus = null;
@@ -2022,6 +2024,54 @@
 
     });
 
+    drawPointedStageDimension(mergedPolygons);
+
+    state.points.forEach((point, index) => {
+      if (mergedPolygons.slice(1).some((polygon) => pointStrictlyInPolygon(point, polygon))) return;
+      const at = toCanvas(point);
+      const active = index === state.hoverCorner ||
+        (activePointer && activePointer.kind === "corner" && activePointer.index === index);
+      ctx.beginPath();
+      ctx.arc(at[0], at[1], active ? 7 : (state.points.length > 12 ? 3.5 : 5), 0, Math.PI * 2);
+      ctx.fillStyle = active ? cssColor("--brass", "#d3ac59") : cssColor("--milk", "#f0e7d6");
+      ctx.fill();
+      ctx.strokeStyle = cssColor("--desk", "#191512");
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function canShowStageDimensions() {
+    return !draftMode() && !state.areaMode && !state.stageExtensionMode &&
+      (state.mode === "select" || state.mode === "door");
+  }
+
+  function stageEdgeProbe({ index, originalPoints, start }) {
+    const next = (index + 1) % state.points.length;
+    const { amount } = segmentProjection(start, originalPoints[index], originalPoints[next]);
+    const [ax, ay] = state.points[index], [bx, by] = state.points[next];
+    return [ax + (bx - ax) * amount, ay + (by - ay) * amount];
+  }
+
+  function drawPointedStageDimension(mergedPolygons) {
+    if (!canShowStageDimensions()) return;
+    if (activePointer?.moved && ["corner", "stage-extension-corner"].includes(activePointer.kind)) {
+      const { index, id, kind } = activePointer;
+      const polygon = kind === "corner" ? state.points : state.stageExtensions.find(item => item.id === id)?.polygon;
+      if (!polygon) return;
+      const count = polygon.length;
+      // The dragged vertex defines both measured sides, even when they line up.
+      drawStageDimensionLabels([(index + count - 1) % count, index].map(edgeIndex => ({
+        a: polygon[edgeIndex], b: polygon[(edgeIndex + 1) % count],
+        outward: outwardNormal(edgeIndex, polygon),
+      })));
+      return;
+    }
+    if (activePointer && activePointer.kind !== "edge") return;
+    const probe = activePointer ? stageEdgeProbe(activePointer) : dimensionPoint || touchDimensionPoint;
+    if (!probe) return;
+
     /* 2026-09-18 本人要望「各辺に何メートルなのかという数値を出してほしい」:
      * ★寸法は「見えている縁に寸法」を出す。これまでは主の形の辺だけに出しており、
      *   ①切り取ってできた帯（追加ステージ）には出ない ②舞台どうしが接している内側の継ぎ目にも
@@ -2084,12 +2134,23 @@
         a: point, b: state.points[(index + 1) % state.points.length],
         outward: outwardNormal(index),
       }));
-    /* 数字で図が埋まらないように、縁が多い形では出さない。
-       ただし、いま触っている辺の上にある縁だけは出す（従来の「選んだ辺は出る」を保つ）。 */
-    const hoverEdgeIndex = state.hoverEdge >= 0 ? state.hoverEdge
-      : (activePointer && activePointer.kind === "edge" ? activePointer.index : -1);
-    const hoverA = hoverEdgeIndex >= 0 ? state.points[hoverEdgeIndex] : null;
-    const hoverB = hoverEdgeIndex >= 0 ? state.points[(hoverEdgeIndex + 1) % state.points.length] : null;
+    // Pick one exposed edge, even when several raw edges meet near the pointer.
+    let edge = null;
+    let nearest = EDGE_HIT_PX / view().scale;
+    for (const candidate of edgeSegments) {
+      const distance = distanceToSegment(probe, candidate.a, candidate.b);
+      if (distance > nearest) continue;
+      nearest = distance;
+      edge = candidate;
+    }
+    if (!edge) {
+      if (!activePointer) touchDimensionPoint = null;
+      return;
+    }
+    drawStageDimensionLabels([edge]);
+  }
+
+  function drawStageDimensionLabels(edges) {
     ctx.fillStyle = cssColor("--milk", "#f0e7d6");
     ctx.font = "12px sans-serif";
     ctx.textAlign = "center";
@@ -2098,16 +2159,14 @@
       const point = toCanvas(area.polygon.reduce((a, p) => [a[0] + p[0] / area.polygon.length, a[1] + p[1] / area.polygon.length], [0, 0]));
       return {x: point[0], y: point[1], half: ctx.measureText(tx(area.label || "")).width / 2 + 5};
     });
-    edgeSegments.forEach((edge) => {
+    for (const edge of edges) {
       const middle = midpoint(edge.a, edge.b);
-      const onHovered = hoverA && hoverB && distanceToSegment(middle, hoverA, hoverB) < 0.02;
-      if (edgeSegments.length > 12 && !onHovered) return;
       const text = `約${approxM(distance(edge.a, edge.b))}m`;
       const half = ctx.measureText(text).width / 2 + 5;
       // Keep dimensions outside the shape, leaving the inside for wing/valance labels.
       const center = toCanvas(middle);
       const outward = edge.outward;
-      let point = [center[0] + outward[0] * (Math.abs(outward[0]) > .5 ? half + 12 : 22),
+      const point = [center[0] + outward[0] * (Math.abs(outward[0]) > .5 ? half + 12 : 22),
         center[1] + outward[1] * 22];
       const clampPoint = () => { point[0] = Math.max(half + 2, Math.min(canvasCssWidth() - half - 2, point[0]));
         point[1] = Math.max(11, Math.min(canvasCssHeight() - 11, point[1])); };
@@ -2115,27 +2174,11 @@
       for (let lane = 0; lane < 6 && dimensionLabels.some(box => Math.abs(point[0] - box.x) < half + box.half + 3 && Math.abs(point[1] - box.y) < 21); lane++) {
         point[1] += outward[1] > 0.1 ? 22 : -22; clampPoint();
       }
-      dimensionLabels.push({ x: point[0], y: point[1], half });
       ctx.fillStyle = cssColor("--desk", "#191512");
       ctx.fillRect(point[0] - half, point[1] - 9, half * 2, 18);
       ctx.fillStyle = cssColor("--milk", "#f0e7d6");
       ctx.fillText(text, point[0], point[1]);
-    });
-
-    state.points.forEach((point, index) => {
-      if (mergedPolygons.slice(1).some((polygon) => pointStrictlyInPolygon(point, polygon))) return;
-      const at = toCanvas(point);
-      const active = index === state.hoverCorner ||
-        (activePointer && activePointer.kind === "corner" && activePointer.index === index);
-      ctx.beginPath();
-      ctx.arc(at[0], at[1], active ? 7 : (state.points.length > 12 ? 3.5 : 5), 0, Math.PI * 2);
-      ctx.fillStyle = active ? cssColor("--brass", "#d3ac59") : cssColor("--milk", "#f0e7d6");
-      ctx.fill();
-      ctx.strokeStyle = cssColor("--desk", "#191512");
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    });
-    ctx.restore();
+    }
   }
 
   /* V-1（2026-09-17）: いまショーに置いてある舞台機構を、間口プレビューへ読み取り専用で重ねる。
@@ -2145,7 +2188,184 @@
   function showMachineryOverlay() {
     const api = typeof window !== "undefined" && window.SHOSAI_STAGE_MACHINERY_OVERLAY;
     if (!api || typeof api.list !== "function") return [];
-    try { return api.list() || []; } catch (_) { return []; }
+    try {
+      const patches = new Map((machineryPreview?.patches || []).map(patch => [patch.id, patch]));
+      return (api.list() || []).map(item => patches.has(item.id) ? {...item, ...patches.get(item.id)} : item);
+    } catch (_) { return []; }
+  }
+
+  const machineryEdit = $("stage-venue-machinery-edit");
+  const machineryQuick = $("stage-venue-editor-front-scrim");
+  const machineryOpen = $("stage-venue-machinery-open");
+  const machineryForm = $("stage-venue-machinery-form");
+  const machinerySet = $("stage-venue-machinery-set");
+  const machineryFields = $("stage-venue-machinery-fields");
+  const machineryTargets = $("stage-venue-machinery-targets");
+  const machineryConfirm = $("stage-venue-machinery-confirmation");
+  const machineryError = $("stage-venue-machinery-error");
+  const machineryCancel = $("stage-venue-machinery-cancel");
+  const machineryApply = $("stage-venue-machinery-apply");
+  const machineryUndo = $("stage-venue-machinery-undo");
+  const machineryWarnings = [
+    "この劇場を使う全部のシーンに反映します",
+    "錠が掛かった機構も動きます",
+    "シーンごとの前の位置は控えに残り、元に戻せます",
+  ];
+  let machineryDraft = null, machineryPreview = null, machineryBusy = false;
+  let machineryValues = {};
+  const machineryApi = () => window.SHOSAI_STAGE_MACHINERY_OVERLAY;
+  const machinerySelection = () => [...machineryTargets.querySelectorAll("input:checked")].map(input => input.value);
+
+  function closeMachineryDraft(focus = false) {
+    if (!machineryDraft || machineryBusy) return;
+    machineryDraft = null;
+    machineryPreview = null;
+    machineryForm.hidden = true;
+    machineryOpen.setAttribute("aria-expanded", "false");
+    machineryError.hidden = true;
+    if (focus) machineryOpen.focus();
+  }
+
+  function syncMachineryEdit() {
+    if (!machineryEdit) return;
+    const api = machineryApi();
+    const editing = api?.canEdit();
+    machineryQuick.disabled = !editing;
+    if (machineryBusy) return;
+    if (machineryDraft && !machineryDraft.valid()) closeMachineryDraft();
+    const entering = document.body.dataset.gammaWorkspace === "venue-setup";
+    const available = entering && editing && api.canInspect();
+    machineryUndo.hidden = !api?.canUndo();
+    machineryEdit.hidden = !available && machineryUndo.hidden;
+    machineryOpen.hidden = !available;
+  }
+
+  function syncMachineryPreview() {
+    machineryPreview = machineryDraft?.preview(machinerySet.value, machinerySelection(), machineryValues);
+    if (machineryPreview) {
+      const sceneCount = tx("{count} シーン").replace("{count}", String(machineryPreview.count));
+      const messages = [...machineryWarnings.map(tx), sceneCount];
+      [...machineryConfirm.children].forEach((line, index) => { line.textContent = messages[index]; });
+    }
+    machineryConfirm.hidden = !machineryPreview;
+    machineryApply.disabled = !machineryPreview || machineryBusy;
+    if (!els.modal.hidden) render();
+  }
+
+  function populateMachineryFields() {
+    const binding = machineryDraft.fields(machinerySet.value);
+    machineryValues = Object.fromEntries(binding.fields.map(({field, value}) => [field, value]));
+    machineryFields.replaceChildren();
+    machineryTargets.replaceChildren();
+    for (const {field, label, min, max, value, unit} of binding.fields) {
+      const row = document.createElement("div");
+      row.className = "stage-venue-editor-setting";
+      const caption = document.createElement("label");
+      caption.htmlFor = `stage-venue-machinery-${field}`;
+      caption.id = `${caption.htmlFor}-label`;
+      caption.dataset.venueMachineryLabel = label;
+      caption.dataset.unit = unit;
+      caption.textContent = `${tx(label)} (${unit})`;
+      const number = document.createElement("input");
+      number.id = caption.htmlFor;
+      number.type = "number";
+      number.step = "0.01";
+      number.min = String(min);
+      number.max = String(max);
+      number.value = String(Number(value.toFixed(2)));
+      const range = document.createElement("input");
+      range.type = "range";
+      range.min = number.min;
+      range.max = number.max;
+      range.step = "any";
+      range.value = String(value);
+      range.setAttribute("aria-labelledby", caption.id);
+      for (const [input, other] of [[number, range], [range, number]]) {
+        input.addEventListener("input", () => {
+          const next = input.valueAsNumber;
+          machineryValues[field] = next;
+          if (Number.isFinite(next)) other.value = String(input === range ? Number(next.toFixed(2)) : next);
+          if (input === range) machineryValues[field] = number.valueAsNumber;
+          machineryError.hidden = true;
+          syncMachineryPreview();
+        });
+      }
+      row.append(caption, range, number);
+      machineryFields.append(row);
+    }
+    for (const {token, label} of binding.targets) {
+      const row = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = token;
+      input.addEventListener("change", syncMachineryPreview);
+      row.append(input, document.createTextNode(label));
+      machineryTargets.append(row);
+    }
+    machineryTargets.hidden = !binding.targets.length;
+    machineryError.hidden = true;
+    syncMachineryPreview();
+  }
+
+  function syncMachineryLabels() {
+    if (!machineryEdit) return;
+    machineryOpen.textContent = tx("編集");
+    $("stage-venue-machinery-label").textContent = tx("舞台機構");
+    machineryCancel.textContent = tx("キャンセル");
+    machineryApply.textContent = tx("適用");
+    machineryUndo.textContent = tx("元に戻す");
+    machineryFields.querySelectorAll("[data-venue-machinery-label]").forEach(label => {
+      label.textContent = `${tx(label.dataset.venueMachineryLabel)} (${label.dataset.unit})`;
+    });
+    if (machineryDraft && !machineryBusy) syncMachineryPreview();
+  }
+
+  if (machineryEdit) {
+    machineryForm.noValidate = true;
+    machineryOpen.addEventListener("click", () => {
+      if (machineryDraft) {
+        closeMachineryDraft(true);
+        render();
+        return;
+      }
+      machineryDraft = machineryApi()?.inspect();
+      if (!machineryDraft?.options.length) return;
+      machinerySet.replaceChildren(...machineryDraft.options.map(({key, name}) => new Option(name, key)));
+      machineryForm.hidden = false;
+      machineryOpen.setAttribute("aria-expanded", "true");
+      populateMachineryFields();
+      machinerySet.focus();
+    });
+    machinerySet.addEventListener("change", populateMachineryFields);
+    machineryCancel.addEventListener("click", () => { closeMachineryDraft(true); render(); });
+    machineryUndo.addEventListener("click", () => { closeMachineryDraft(); machineryApi().undo(); });
+    machineryForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!machineryPreview || machineryBusy || !machineryDraft.valid()) return;
+      machineryBusy = true;
+      machineryOpen.disabled = machinerySet.disabled = machineryFields.disabled = machineryTargets.disabled
+        = machineryCancel.disabled = machineryApply.disabled = true;
+      let ok;
+      try { ok = await machineryDraft.commit(machinerySet.value, machinerySelection(), machineryValues); }
+      finally {
+        machineryBusy = false;
+        machineryOpen.disabled = machinerySet.disabled = machineryFields.disabled = machineryTargets.disabled
+          = machineryCancel.disabled = false;
+      }
+      if (ok) {
+        closeMachineryDraft();
+        syncMachineryEdit();
+        (machineryUndo.hidden ? machineryOpen : machineryUndo).focus();
+      } else {
+        machineryError.textContent = tx("この端末へ保存できませんでした。ファイルへ書き出して残してください。");
+        machineryError.hidden = false;
+      }
+      syncMachineryPreview();
+    });
+    for (const name of ["gamma-workspace-change", "gamma-contract-change", "stage-session-view-change"]) {
+      window.addEventListener(name, syncMachineryEdit);
+    }
+    syncMachineryLabels();
   }
 
   function drawShowMachinery() {
@@ -3297,6 +3517,10 @@
   /* ================= ★図面・直線の壁 ここまで ================= */
 
   function render() {
+    if (touchDimensionPoint && (!state.stagePresent || !canShowStageDimensions() ||
+        underlay.mode || underlay.panelOpen || viewpointMode)) {
+      touchDimensionPoint = null;
+    }
     syncCanvasResolution();
     /* 自動フィット中だけ図形の変化に追従する。手動ズームやドラッグ後の
      * 表示位置は再描画で奪わない。図形を掴んでいる間も中心を固定する。 */
@@ -3459,6 +3683,8 @@
     state.selectedBackScreenIndex = -1;
     state.hoverCorner = -1;
     state.hoverEdge = -1;
+    dimensionPoint = null;
+    touchDimensionPoint = null;
     state.hoverAudienceId = null;
     activePointer = null;
     pointerHistoryStart = null;
@@ -3642,6 +3868,7 @@
   function syncVenueEditorLanguage() {
     syncResetButtonLanguage();
     syncContextLabels();
+    syncMachineryLabels();
     if (pendingConflict) renderConflictText(pendingConflict);
     if (!els.modal.hidden) render(); // 小窓・案内文・ヒントなど、JS が組み立てている文を新しい言語で描き直す
   }
@@ -3948,6 +4175,8 @@
     state.selectedBackScreenIndex = -1;
     state.hoverCorner = -1;
     state.hoverEdge = -1;
+    dimensionPoint = null;
+    touchDimensionPoint = null;
     state.hoverAudienceId = null;
     state.bandSerial = nextTemplateSerial(state.audience, "audience-band-");
     state.regionSerial = Math.max(
@@ -4011,6 +4240,7 @@
     state.floorColor = defaultFloorColor;
     state.stageFormat = "theatre";
     state.templateKey = "__blank__";
+    touchDimensionPoint = null;
     state.mode = "select";
     state.areaMode = null;
     state.stageExtensionMode = null;
@@ -4226,6 +4456,8 @@
     state.selectedStageExtensionId = null;
     state.hoverCorner = -1;
     state.hoverEdge = -1;
+    dimensionPoint = null;
+    touchDimensionPoint = null;
     state.hoverAudienceId = null;
     state.bandSerial = 1;
     state.regionSerial = nextSerialAfterMax(state.walls, "wall-area-"); // 壁は残るので、番号を 1 へ戻すと同じ id ができる
@@ -4588,6 +4820,8 @@
   function setMode(mode) {
     if (!["select", "column", "furniture", "door", "stage-move"].includes(mode)) return;
     state.mode = mode;
+    dimensionPoint = null;
+    touchDimensionPoint = null;
     lineDraft = null; underlay.mode = null; underlay.panelOpen = false; // ★図面・直線の壁（描く道具を選んだら小窓を閉じる。平面図を覆うため）
     state.areaMode = null;
     state.stageExtensionMode = null;
@@ -5503,6 +5737,8 @@
     }
     const point = fromEvent(event);
     if (!activePointer) {
+      dimensionPoint = event.pointerType === "touch" ? null : point;
+      if (dimensionPoint) touchDimensionPoint = null;
       if (draftMode()) { // ★直線の壁・線で囲う: 次の点までの線を見せる
         const snap = lineSnapPoint(point, event.altKey);
         if (lineDraft) { lineDraft.cursor = snap.point; lineDraft.snapped = snap.snapped; }
@@ -5777,6 +6013,10 @@
     }
     state.hoverCorner = -1;
     state.hoverEdge = -1;
+    dimensionPoint = null;
+    if (event.pointerType === "touch" && !cancelled && finished.kind === "edge" && canShowStageDimensions()) {
+      touchDimensionPoint = stageEdgeProbe(finished);
+    }
     state.hoverAudienceId = null;
     els.canvas.style.cursor = state.stageExtensionMode || state.areaMode || state.mode !== "select" ? "crosshair" : "default";
     render();
@@ -5803,6 +6043,10 @@
       }
     }
     if (pendingConflict) return;
+    if (event.pointerType === "touch") {
+      dimensionPoint = null;
+      clearTouchDimension();
+    }
     lastCanvasPointer = [event.clientX, event.clientY];
     const before = documentSnapshot();
     navigationPointer = event.button === 0 && !event.shiftKey ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
@@ -5818,8 +6062,15 @@
     const before = pointerHistoryStart;
     const navigationClick = !cancelled && navigationPointer?.id === event.pointerId && Math.hypot(event.clientX - navigationPointer.x, event.clientY - navigationPointer.y) < 4;
     navigationPointer = null;
+    if (event.pointerType === "touch" && navigationClick && !activePointer?.moved && canShowStageDimensions()) {
+      touchDimensionPoint = fromEvent(event);
+    }
     finishPointer(event, cancelled);
-    if (!tracked) { if (navigationClick) openPlanRegion(fromEvent(event), event.pointerType === "touch"); return; }
+    if (!tracked) {
+      if (navigationClick) openPlanRegion(fromEvent(event), event.pointerType === "touch");
+      if (touchDimensionPoint) render();
+      return;
+    }
     pointerHistoryStart = null;
     if (clicked || navigationClick) openPlanRegion(fromEvent(event), event.pointerType === "touch");
     if (pointerKind === "pan") return; // 表示位置は劇場データの履歴へ入れない。
@@ -6569,6 +6820,7 @@
 
   function finishCloseEditor() {
     hideDiscardDialog(false);
+    touchDimensionPoint = null;
     els.backdrop.hidden = true;
     els.modal.hidden = true;
     if (returnFocus && typeof returnFocus.focus === "function") returnFocus.focus();
@@ -6868,6 +7120,7 @@
     if (machineryOverlayFrame) return;
     machineryOverlayFrame = requestAnimationFrame(() => {
       machineryOverlayFrame = 0;
+      syncMachineryEdit();
       if (els.modal && !els.modal.hidden) render();
     });
   });
@@ -6960,20 +7213,31 @@
     }
   };
   els.canvas.addEventListener("lostpointercapture", cancelCanvasDrag);
-  window.addEventListener("blur", cancelCanvasDrag);
-  els.canvas.addEventListener("pointerleave", () => {
+  function clearTouchDimension() {
+    if (!touchDimensionPoint) return;
+    touchDimensionPoint = null;
+    render();
+  }
+  window.addEventListener("blur", () => {
+    cancelCanvasDrag();
+    clearTouchDimension();
+  });
+  function leaveCanvas() {
     if (!contextMenu.hidden) return;
     if (activePointer) return;
     state.hoverCorner = -1;
     state.hoverEdge = -1;
+    dimensionPoint = null;
     state.hoverAudienceId = null;
     render();
-  });
+  }
+  els.canvas.addEventListener("pointerleave", leaveCanvas);
   const openContextMenu = (event) => {
     event.preventDefault();
     const point = fromEvent(event);
     contextTarget = removalTargetAt(point, event.pointerType === "touch");
     if (!contextTarget) { closeContextMenu(); return; }
+    touchDimensionPoint = null;
     selectRemovalTarget(contextTarget);
     render();
     contextDelete.textContent = tx("削除");   // ★#5: 開くたびにいまの言語で（作るのは起動時の1回だけなので）
@@ -6994,8 +7258,12 @@
     withHistory(() => removeEditorTarget(target));
   });
   document.addEventListener("pointerdown", (event) => {
+    if (!els.modal.contains(event.target)) clearTouchDimension();
     if (event.button === 2) return;
     if (!contextMenu.contains(event.target)) closeContextMenu();
+  });
+  document.addEventListener("focusin", (event) => {
+    if (!els.modal.contains(event.target)) clearTouchDimension();
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && activePointer && activePointer.pointerId >= 0) {

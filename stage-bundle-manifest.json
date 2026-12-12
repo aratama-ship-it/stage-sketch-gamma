@@ -30,8 +30,8 @@
   "generators": [
     {
       "path": "tools/bundle-stage.mjs",
-      "bytes": 22404,
-      "sha256": "0c8a4b356b2b2f348d1358d39384c87c664fd48ecc50c14feae5ec28d8e56be2"
+      "bytes": 27127,
+      "sha256": "547a97adee6961989dff50e962d36da76d27138197266a31b33624d096b76c46"
     },
     {
       "path": "tools/bundle-sourcemap.mjs",
@@ -52,54 +52,54 @@
   "inputs": [
     {
       "path": "stage-runtime.js",
-      "bytes": 21056,
-      "sha256": "a77780fbc5aa570e47f9e76ac814f349d28ef29e681882c7d0da94e26f25098a",
-      "url": "stage-runtime.js?v=20261208-v0422",
+      "bytes": 21099,
+      "sha256": "568b5109cad60249ee97be3e07bba4ab73f4000b1db58089869d77bd6e43bb58",
+      "url": "stage-runtime.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-runtime.js?v=20261208-v0422"
+        "src": "stage-runtime.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "gamma-editions.js",
-      "bytes": 73678,
-      "sha256": "00995244003cd83bafb42f50307b38be607b61023288d67e98a36adbf3ba44a6",
-      "url": "gamma-editions.js?v=20261208-v0422",
+      "bytes": 82886,
+      "sha256": "0b2d27187bec63f71b167443b83c1090a7030beb5af6c715714e0a4773776df2",
+      "url": "gamma-editions.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-editions.js?v=20261208-v0422"
+        "src": "gamma-editions.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "style.css",
-      "bytes": 563226,
-      "sha256": "504d3c6c9b62218301ed91499ed8092760a9c7f11d1d0b1afd25c3dacab1fbf7",
-      "url": "style.css?v=20261208-v0422",
+      "bytes": 570027,
+      "sha256": "5bc3bb6e022f791445fe34a03afbe35eaba7360e908ecfc0e75ec9ac628ab43e",
+      "url": "style.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "style.css?v=20261208-v0422"
+        "href": "style.css?v=20261212-v0423"
       },
       "kind": "css"
     },
     {
       "path": "gamma-ui-tokens.css",
       "bytes": 92922,
-      "sha256": "97e42fae19222faea14841c6a83723409b9166203fae850dca35303726713ebd",
-      "url": "gamma-ui-tokens.css?v=20261208-v0422",
+      "sha256": "c243f3f141d1a75a69af4884ce3d5fe1e5721fb64aa50bc092649c4ead082426",
+      "url": "gamma-ui-tokens.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "gamma-ui-tokens.css?v=20261208-v0422"
+        "href": "gamma-ui-tokens.css?v=20261212-v0423"
       },
       "kind": "css"
     },
     {
       "path": "gamma.css",
-      "bytes": 145206,
-      "sha256": "0ed7d35cac39fb38011bc0ad8b85398a1cfe1efb165388348d816289c4d972f4",
-      "url": "gamma.css?v=20261208-v0422",
+      "bytes": 145331,
+      "sha256": "e7d9bcb7b95b836b103437163a170a661ca7583e03f0f68bc24f245c0eb30277",
+      "url": "gamma.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "gamma.css?v=20261208-v0422"
+        "href": "gamma.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -107,21 +107,21 @@
       "path": "stage-welcome.css",
       "bytes": 8433,
       "sha256": "4884f6162dce05f6035b12db795c5e4ba911717926e32edb6abc891fb31c75a4",
-      "url": "stage-welcome.css?v=20261208-v0422",
+      "url": "stage-welcome.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-welcome.css?v=20261208-v0422"
+        "href": "stage-welcome.css?v=20261212-v0423"
       },
       "kind": "css"
     },
     {
       "path": "gamma-mobile.css",
-      "bytes": 41095,
-      "sha256": "13725c2f688c5914aee955d1a2f5c117a39d36d15c14ac1e0059492b251b13d3",
-      "url": "gamma-mobile.css?v=20261208-v0422",
+      "bytes": 46904,
+      "sha256": "e1561b81f4fe7c5f8585f50c25f5e2b71ac4d919c6d40ab274eb5588db237287",
+      "url": "gamma-mobile.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "gamma-mobile.css?v=20261208-v0422"
+        "href": "gamma-mobile.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -129,9 +129,9 @@
       "path": "gamma-light-model.js",
       "bytes": 44152,
       "sha256": "24e9258c831fc51f488ab6c3ff978c5b2acb59daf07a7a10a005aa0b5f587c6d",
-      "url": "gamma-light-model.js?v=20261208-v0422",
+      "url": "gamma-light-model.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-light-model.js?v=20261208-v0422"
+        "src": "gamma-light-model.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -139,10 +139,10 @@
       "path": "gamma-formation.css",
       "bytes": 1846,
       "sha256": "a937d8c0583d797e777aa9b3422cca46b4b69a6636d53e2974f025008f5a1e94",
-      "url": "gamma-formation.css?v=20261208-v0422",
+      "url": "gamma-formation.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "gamma-formation.css?v=20261208-v0422"
+        "href": "gamma-formation.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -150,10 +150,10 @@
       "path": "stage-scene-alternatives.css",
       "bytes": 5731,
       "sha256": "17dd26ba8dc9b8285e6772d2b6b5dc6a78891957a850dd22bbe58a7da8d0499a",
-      "url": "stage-scene-alternatives.css?v=20261208-v0422",
+      "url": "stage-scene-alternatives.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-scene-alternatives.css?v=20261208-v0422"
+        "href": "stage-scene-alternatives.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -161,10 +161,10 @@
       "path": "stage-vox-panel.css",
       "bytes": 18946,
       "sha256": "1963ebb7b3ea7640269c300839b88bfd7f664214958b7d5d5a2376e95a5faa14",
-      "url": "stage-vox-panel.css?v=20261208-v0422",
+      "url": "stage-vox-panel.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-vox-panel.css?v=20261208-v0422"
+        "href": "stage-vox-panel.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -172,10 +172,10 @@
       "path": "stage-panel-columns.css",
       "bytes": 1694,
       "sha256": "9856142ace79e9837dad58831c13f2b6c02e5c86ebeac05c93d4ee3d1e1a1710",
-      "url": "stage-panel-columns.css?v=20261208-v0422",
+      "url": "stage-panel-columns.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-panel-columns.css?v=20261208-v0422"
+        "href": "stage-panel-columns.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -183,10 +183,10 @@
       "path": "stage-panel-bottom.css",
       "bytes": 12048,
       "sha256": "8db9e1d10901ae85dccefd6f71aa1c950781d41d75319542a87b5b359c470829",
-      "url": "stage-panel-bottom.css?v=20261208-v0422",
+      "url": "stage-panel-bottom.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-panel-bottom.css?v=20261208-v0422"
+        "href": "stage-panel-bottom.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -194,21 +194,21 @@
       "path": "stage-script-editor.css",
       "bytes": 12153,
       "sha256": "d8e1109cd1e1dcc8a61728cbc97c232e2d782778bde7dee4553699ef596f2719",
-      "url": "stage-script-editor.css?v=20261208-v0422",
+      "url": "stage-script-editor.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-script-editor.css?v=20261208-v0422"
+        "href": "stage-script-editor.css?v=20261212-v0423"
       },
       "kind": "css"
     },
     {
       "path": "stage-venue-preview.css",
-      "bytes": 13986,
-      "sha256": "394a618f13bc4a0cb186350a534afae6b8812c73c2711036c0d456523422a487",
-      "url": "stage-venue-preview.css?v=20261208-v0422",
+      "bytes": 14475,
+      "sha256": "9de7f7e37ea52905ad9bd73e8c636c818e25129b197a572899991c39ccf06d2f",
+      "url": "stage-venue-preview.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-venue-preview.css?v=20261208-v0422"
+        "href": "stage-venue-preview.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -216,21 +216,21 @@
       "path": "stage-venue-viewpoints.css",
       "bytes": 4792,
       "sha256": "59c8ef809b1107e28312bcd9ca86413950bbbca923c2c7772ff6d0995758ff7e",
-      "url": "stage-venue-viewpoints.css?v=20261208-v0422",
+      "url": "stage-venue-viewpoints.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-venue-viewpoints.css?v=20261208-v0422"
+        "href": "stage-venue-viewpoints.css?v=20261212-v0423"
       },
       "kind": "css"
     },
     {
       "path": "stage-run-of-show.css",
-      "bytes": 1624,
-      "sha256": "207049b2bc004669d5d924efeef7bc683a65829a02b435c65a306811d044f1fb",
-      "url": "stage-run-of-show.css?v=20261208-v0422",
+      "bytes": 1880,
+      "sha256": "763313d332d78ca8d875f2732ae7c079aeab4b4caf6c12b21388b35e84cbe793",
+      "url": "stage-run-of-show.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-run-of-show.css?v=20261208-v0422"
+        "href": "stage-run-of-show.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -238,10 +238,10 @@
       "path": "stage-timecode.css",
       "bytes": 5252,
       "sha256": "839eb919d6851f26c41cdb565f05272cb28218c781bf04776abeaab0cd6ec0cc",
-      "url": "stage-timecode.css?v=20261208-v0422",
+      "url": "stage-timecode.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-timecode.css?v=20261208-v0422"
+        "href": "stage-timecode.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -249,10 +249,10 @@
       "path": "stage-q-link.css",
       "bytes": 2742,
       "sha256": "530051cc3cb4d3f74d8363c282062088ae0740b41298b3a4e7c3444f4f083478",
-      "url": "stage-q-link.css?v=20261208-v0422",
+      "url": "stage-q-link.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-q-link.css?v=20261208-v0422"
+        "href": "stage-q-link.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -260,20 +260,20 @@
       "path": "stage-show-overview.css",
       "bytes": 1527,
       "sha256": "e1bf5440ff7cc01fd0e9a520c759ae21d109faea946a7bd0a5d0c4eca9bc2023",
-      "url": "stage-show-overview.css?v=20261208-v0422",
+      "url": "stage-show-overview.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-show-overview.css?v=20261208-v0422"
+        "href": "stage-show-overview.css?v=20261212-v0423"
       },
       "kind": "css"
     },
     {
       "path": "stage-venues.js",
-      "bytes": 138904,
-      "sha256": "308574f28c8719dbb2a0260c5453b8f7b696f34b916c485fe6b321e310bc33ea",
-      "url": "stage-venues.js?v=20261208-v0422",
+      "bytes": 139150,
+      "sha256": "a6c75707583b613f3893a8d5b344033fa39d5e73013512ac3a15bb80f1b81b15",
+      "url": "stage-venues.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-venues.js?v=20261208-v0422"
+        "src": "stage-venues.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -281,9 +281,9 @@
       "path": "stage-venue-lines.js",
       "bytes": 34273,
       "sha256": "cf56b94644d25f0cd9d90ff54558e4239ca119aacf78cf453504b2a3a3ae04c7",
-      "url": "stage-venue-lines.js?v=20261208-v0422",
+      "url": "stage-venue-lines.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-venue-lines.js?v=20261208-v0422"
+        "src": "stage-venue-lines.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -291,9 +291,9 @@
       "path": "stage-front-shape.js",
       "bytes": 14260,
       "sha256": "aa1e8b132daa6e21abb8de694d33126940dbcc4a1c17bdd0f2b5654a570f771d",
-      "url": "stage-front-shape.js?v=20261208-v0422",
+      "url": "stage-front-shape.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-front-shape.js?v=20261208-v0422"
+        "src": "stage-front-shape.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -301,9 +301,9 @@
       "path": "stage-venue-report.js",
       "bytes": 8165,
       "sha256": "96bdf23d97249dc10ae9ab74ec4c3b783f58607e2138909e29c05b44dd8dcaf6",
-      "url": "stage-venue-report.js?v=20261208-v0422",
+      "url": "stage-venue-report.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-venue-report.js?v=20261208-v0422"
+        "src": "stage-venue-report.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -311,19 +311,19 @@
       "path": "stage-samples/index.js",
       "bytes": 44686,
       "sha256": "466811dc14282d2378d8a8ae6470ae79cd354e90f3e7dd9bd1e4569c3f4dc158",
-      "url": "stage-samples/index.js?v=20261208-v0422",
+      "url": "stage-samples/index.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-samples/index.js?v=20261208-v0422"
+        "src": "stage-samples/index.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-samples/catalog.js",
-      "bytes": 8436,
-      "sha256": "212a753655f774dcdca3999aa1456d9be9b1d8bd7f220e3d125ebb96777c80e2",
-      "url": "stage-samples/catalog.js?v=20261208-v0422",
+      "bytes": 8430,
+      "sha256": "af73c861e53dc7648a55ed9b25ba040c585d66be26a585c00817b083face3298",
+      "url": "stage-samples/catalog.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-samples/catalog.js?v=20261208-v0422"
+        "src": "stage-samples/catalog.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -331,9 +331,9 @@
       "path": "stage-set-model.js",
       "bytes": 6244,
       "sha256": "8a8c1966643451c7555124c67feaed931fb95c35ca771b3e4411df27f6dc2bd7",
-      "url": "stage-set-model.js?v=20261208-v0422",
+      "url": "stage-set-model.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-set-model.js?v=20261208-v0422"
+        "src": "stage-set-model.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -341,19 +341,19 @@
       "path": "stage-set-builder.js",
       "bytes": 21863,
       "sha256": "492e0a4c0bd9e7be0b1776968b5e51a4637016c9e3153b01210fb9d5c06b6341",
-      "url": "stage-set-builder.js?v=20261208-v0422",
+      "url": "stage-set-builder.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-set-builder.js?v=20261208-v0422"
+        "src": "stage-set-builder.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-machinery.js",
-      "bytes": 11682,
-      "sha256": "3be3e93b50a988e9095943f9dbe1bf1cac60164afc46b19bba38b513e689e0ef",
-      "url": "stage-machinery.js?v=20261208-v0422",
+      "bytes": 17645,
+      "sha256": "f1b3f7b668837feaa7aa5655b3340c579a6d93d946f0b70a0434e0eb7de37959",
+      "url": "stage-machinery.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-machinery.js?v=20261208-v0422"
+        "src": "stage-machinery.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -361,9 +361,9 @@
       "path": "stage-virtual-room.js",
       "bytes": 5000,
       "sha256": "0eb5dcfb591846004ff08bfe3a9275011d97950a7414ad3f68bafdcde1c19575",
-      "url": "stage-virtual-room.js?v=20261208-v0422",
+      "url": "stage-virtual-room.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-virtual-room.js?v=20261208-v0422"
+        "src": "stage-virtual-room.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -371,9 +371,9 @@
       "path": "stage-scrim.js",
       "bytes": 13336,
       "sha256": "cc0e413ff6f39855e3c3ae90270fdf82cbced0cf4d939759d1ef63844fba502e",
-      "url": "stage-scrim.js?v=20261208-v0422",
+      "url": "stage-scrim.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-scrim.js?v=20261208-v0422"
+        "src": "stage-scrim.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -381,19 +381,19 @@
       "path": "gamma-render-resolution.js",
       "bytes": 1787,
       "sha256": "15d201952d04b6affbc48df669ddbf3d01f146f7ee3a7dc7d6799eb27cac4c17",
-      "url": "gamma-render-resolution.js?v=20261208-v0422",
+      "url": "gamma-render-resolution.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-render-resolution.js?v=20261208-v0422"
+        "src": "gamma-render-resolution.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-first-person-loader.js",
       "bytes": 3617,
-      "sha256": "72806cd8357d8c3dde605e3d6f2abfc302e779fe245622b439f6f159a422216f",
-      "url": "stage-first-person-loader.js?v=20261208-v0422",
+      "sha256": "b577cf8b1a4768a010071ab4896dcbdf820f05cd2108b869421c1a753e9c8c28",
+      "url": "stage-first-person-loader.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-first-person-loader.js?v=20261208-v0422"
+        "src": "stage-first-person-loader.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -401,9 +401,9 @@
       "path": "stage-fixture-body.js",
       "bytes": 13356,
       "sha256": "bb707894671b4174fffa2dd251142af570c14b38632e246adc7245d70a23c870",
-      "url": "stage-fixture-body.js?v=20261208-v0422",
+      "url": "stage-fixture-body.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-fixture-body.js?v=20261208-v0422"
+        "src": "stage-fixture-body.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -411,9 +411,9 @@
       "path": "stage-audio-store.js",
       "bytes": 13689,
       "sha256": "2aed976663209295f777a4f522fe041987f4a1b2283e4dd5b1f7399cac510d2a",
-      "url": "stage-audio-store.js?v=20261208-v0422",
+      "url": "stage-audio-store.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-audio-store.js?v=20261208-v0422"
+        "src": "stage-audio-store.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -421,9 +421,9 @@
       "path": "stage-large-project-store.js",
       "bytes": 15766,
       "sha256": "62c23bbc54ddd58df6ef2b9331ed296bdcec2502895cd2f1c910a067c0230a57",
-      "url": "stage-large-project-store.js?v=20261208-v0422",
+      "url": "stage-large-project-store.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-large-project-store.js?v=20261208-v0422"
+        "src": "stage-large-project-store.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -431,9 +431,9 @@
       "path": "stage-project-backup-store.js",
       "bytes": 12336,
       "sha256": "4105fdba1be9e938027b5fd25380ec0075d8bfac26d9b0f4422d5e3e09943ae7",
-      "url": "stage-project-backup-store.js?v=20261208-v0422",
+      "url": "stage-project-backup-store.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-project-backup-store.js?v=20261208-v0422"
+        "src": "stage-project-backup-store.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -441,9 +441,9 @@
       "path": "stage-storage-codec.js",
       "bytes": 3017,
       "sha256": "077dd1f6fe2f2b2127971b9083e4aa6c3968390c8a9b3047d59fa554472b1ac3",
-      "url": "stage-storage-codec.js?v=20261208-v0422",
+      "url": "stage-storage-codec.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-storage-codec.js?v=20261208-v0422"
+        "src": "stage-storage-codec.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -451,9 +451,9 @@
       "path": "stage-storage-recovery.js",
       "bytes": 32917,
       "sha256": "e9654fa9a19e2559787f994a08818a15b8133a135040d8f2cafb78f325402f08",
-      "url": "stage-storage-recovery.js?v=20261208-v0422",
+      "url": "stage-storage-recovery.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-storage-recovery.js?v=20261208-v0422"
+        "src": "stage-storage-recovery.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -461,9 +461,9 @@
       "path": "stage-storage-hygiene.js",
       "bytes": 3656,
       "sha256": "4ea309a5880f6e2bbf47d5fe47f37e2b81f65acc0404683c6164f3b8e8c35ee6",
-      "url": "stage-storage-hygiene.js?v=20261208-v0422",
+      "url": "stage-storage-hygiene.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-storage-hygiene.js?v=20261208-v0422"
+        "src": "stage-storage-hygiene.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -471,9 +471,9 @@
       "path": "stage-storage-pressure.js",
       "bytes": 11522,
       "sha256": "973627ffbb2f34a99ccbda95729df1f15f1fb119927837f458193cdb2a638000",
-      "url": "stage-storage-pressure.js?v=20261208-v0422",
+      "url": "stage-storage-pressure.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-storage-pressure.js?v=20261208-v0422"
+        "src": "stage-storage-pressure.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -481,30 +481,30 @@
       "path": "manual-gamma/edition-scope.js",
       "bytes": 1826,
       "sha256": "90f26abcb3536d84837bea98aa2618168a439461ed8d0e34fbe428bd041afaae",
-      "url": "manual-gamma/edition-scope.js?v=20261208-v0422",
+      "url": "manual-gamma/edition-scope.js?v=20261212-v0423",
       "attrs": {
-        "src": "manual-gamma/edition-scope.js?v=20261208-v0422"
+        "src": "manual-gamma/edition-scope.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "manual-gamma/manual-meta.js",
       "bytes": 513,
-      "sha256": "34a9863401bf8901adf15f928f2f5633989d37ad2f1336121ffe852ce30ea5ec",
-      "url": "manual-gamma/manual-meta.js?v=20261208-v0422",
+      "sha256": "97983951b2b987197fb61cf9832a123d5294949c0d9afaaf124077ec822ae8b7",
+      "url": "manual-gamma/manual-meta.js?v=20261212-v0423",
       "attrs": {
-        "src": "manual-gamma/manual-meta.js?v=20261208-v0422",
-        "data-manual-content": "manual-gamma/manual-content.js?v=20261208-v0422"
+        "src": "manual-gamma/manual-meta.js?v=20261212-v0423",
+        "data-manual-content": "manual-gamma/manual-content.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-pwa.js",
-      "bytes": 15315,
-      "sha256": "d2377e843c143a81b5faa44ca6ea0a1c2994416147446599edc659d083a80a61",
-      "url": "stage-pwa.js?v=20261208-v0422",
+      "bytes": 15655,
+      "sha256": "97943f1f764e1983f44f98d56ddff59a25411cbc946b229b26f37b7fe0790977",
+      "url": "stage-pwa.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-pwa.js?v=20261208-v0422"
+        "src": "stage-pwa.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -512,9 +512,9 @@
       "path": "stage-lighting-plans.js",
       "bytes": 28179,
       "sha256": "1f007edb394c6dc8aa5a942d80e601c48badfe757630d88c85915a457b25b39a",
-      "url": "stage-lighting-plans.js?v=20261208-v0422",
+      "url": "stage-lighting-plans.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-lighting-plans.js?v=20261208-v0422"
+        "src": "stage-lighting-plans.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -522,19 +522,19 @@
       "path": "stage-lighting-plan-overlay.js",
       "bytes": 7070,
       "sha256": "ea8c9830a6fceedb562766b5af4e8b66b1658117222a757580729805080d9791",
-      "url": "stage-lighting-plan-overlay.js?v=20261208-v0422",
+      "url": "stage-lighting-plan-overlay.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-lighting-plan-overlay.js?v=20261208-v0422"
+        "src": "stage-lighting-plan-overlay.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "light-design/rig-engine.js",
-      "bytes": 117563,
-      "sha256": "4a5f1019d01da0607276ad73db18ae3e6857670cd05f1bdffc6c2c42a5ece0f7",
-      "url": "light-design/rig-engine.js?v=20261208-v0422",
+      "bytes": 117655,
+      "sha256": "7c95c9a126b266ef7db561c18a7f4ce9f510edcfaebd77f2edebcac2b4c7849c",
+      "url": "light-design/rig-engine.js?v=20261212-v0423",
       "attrs": {
-        "src": "light-design/rig-engine.js?v=20261208-v0422"
+        "src": "light-design/rig-engine.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -542,9 +542,9 @@
       "path": "light-design/laser-effects.js",
       "bytes": 9951,
       "sha256": "a80a471662f46c477ef440c148ad59f1f483bf1437942bf9e5de1ce1c2a35cfe",
-      "url": "light-design/laser-effects.js?v=20261208-v0422",
+      "url": "light-design/laser-effects.js?v=20261212-v0423",
       "attrs": {
-        "src": "light-design/laser-effects.js?v=20261208-v0422"
+        "src": "light-design/laser-effects.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -552,9 +552,9 @@
       "path": "stage-light-eval.js",
       "bytes": 937,
       "sha256": "80b8edabe0a0b9e3838c076c871b6ae20f5d3fe907e506b814bc82aff99d8400",
-      "url": "stage-light-eval.js?v=20261208-v0422",
+      "url": "stage-light-eval.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-light-eval.js?v=20261208-v0422"
+        "src": "stage-light-eval.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -562,9 +562,9 @@
       "path": "stage-light-receiver.js",
       "bytes": 19040,
       "sha256": "a0ee31f95b514ba1a87adf768874ffeba6ed5c7738f014dcb0cc120fd298a8c1",
-      "url": "stage-light-receiver.js?v=20261208-v0422",
+      "url": "stage-light-receiver.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-light-receiver.js?v=20261208-v0422"
+        "src": "stage-light-receiver.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -572,9 +572,9 @@
       "path": "stage-light-render.js",
       "bytes": 85338,
       "sha256": "95dbf95d7e80d1f407846f5d9cf36da42459f51715541e869a294e8456221b5f",
-      "url": "stage-light-render.js?v=20261208-v0422",
+      "url": "stage-light-render.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-light-render.js?v=20261208-v0422"
+        "src": "stage-light-render.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -582,9 +582,9 @@
       "path": "gamma-light-cue-overlay.js",
       "bytes": 22384,
       "sha256": "22ead37440f9e3a63e33d548ad1b8ccbe714296fd5a676a507d965b9e1103396",
-      "url": "gamma-light-cue-overlay.js?v=20261208-v0422",
+      "url": "gamma-light-cue-overlay.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-light-cue-overlay.js?v=20261208-v0422"
+        "src": "gamma-light-cue-overlay.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -592,9 +592,9 @@
       "path": "gamma-range-fields.js",
       "bytes": 8064,
       "sha256": "279742a511a38852c664ad3858a06e2ddf2616d50ef67c6b2441bd4babf90c69",
-      "url": "gamma-range-fields.js?v=20261208-v0422",
+      "url": "gamma-range-fields.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-range-fields.js?v=20261208-v0422"
+        "src": "gamma-range-fields.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -602,9 +602,9 @@
       "path": "gamma-number-scrub.js",
       "bytes": 5229,
       "sha256": "4c16beccb29def73d433383fff361925e3bd5d9bdf96c900dad62b70e2e44b61",
-      "url": "gamma-number-scrub.js?v=20261208-v0422",
+      "url": "gamma-number-scrub.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-number-scrub.js?v=20261208-v0422"
+        "src": "gamma-number-scrub.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -612,9 +612,9 @@
       "path": "gamma-formation-presets.js",
       "bytes": 126814,
       "sha256": "5493752019bf04233fe7dc855fdfed0906462f813197092a5c0de4eda14d3249",
-      "url": "gamma-formation-presets.js?v=20261208-v0422",
+      "url": "gamma-formation-presets.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-formation-presets.js?v=20261208-v0422"
+        "src": "gamma-formation-presets.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -622,9 +622,9 @@
       "path": "gamma-formation-model.js",
       "bytes": 3916,
       "sha256": "271e0d5893a12662eab4e0b6dfa491a5874b93fd526645af0f1b196a36e39b19",
-      "url": "gamma-formation-model.js?v=20261208-v0422",
+      "url": "gamma-formation-model.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-formation-model.js?v=20261208-v0422"
+        "src": "gamma-formation-model.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -632,9 +632,9 @@
       "path": "stage-data-safety.js",
       "bytes": 2213,
       "sha256": "6578e9d51976ddb2ef6a2e1c806b659b91af1b4b9ba464ded3f1119571427354",
-      "url": "stage-data-safety.js?v=20261208-v0422",
+      "url": "stage-data-safety.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-data-safety.js?v=20261208-v0422"
+        "src": "stage-data-safety.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -642,9 +642,9 @@
       "path": "stage-time-domain.js",
       "bytes": 34105,
       "sha256": "dd79d28cd9150ecd1233278566bd8b660114a024be7b8cb0625878c15987a757",
-      "url": "stage-time-domain.js?v=20261208-v0422",
+      "url": "stage-time-domain.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-time-domain.js?v=20261208-v0422"
+        "src": "stage-time-domain.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -652,9 +652,9 @@
       "path": "stage-timecode.js",
       "bytes": 24506,
       "sha256": "7e94575752046f881ead5b60c0eb1a6845a4d5f31d7385046e68e5d91b0a73fd",
-      "url": "stage-timecode.js?v=20261208-v0422",
+      "url": "stage-timecode.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-timecode.js?v=20261208-v0422"
+        "src": "stage-timecode.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -662,9 +662,9 @@
       "path": "stage-q-link-model.js",
       "bytes": 3487,
       "sha256": "8a090f4f7b08a13337cb6c3fb7ad8e62a79cb68179a9098413def40ee63229b3",
-      "url": "stage-q-link-model.js?v=20261208-v0422",
+      "url": "stage-q-link-model.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-q-link-model.js?v=20261208-v0422"
+        "src": "stage-q-link-model.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -672,9 +672,9 @@
       "path": "gamma-link-issuer.js",
       "bytes": 1037,
       "sha256": "78eca0a079eb1994bd7a5e2d92b692d915b171854c163c17b930eee9edacf561",
-      "url": "gamma-link-issuer.js?v=20261208-v0422",
+      "url": "gamma-link-issuer.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-link-issuer.js?v=20261208-v0422"
+        "src": "gamma-link-issuer.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -682,9 +682,9 @@
       "path": "stage-q-link-owner.js",
       "bytes": 15729,
       "sha256": "26f908e5c711a76dad6b11161b5fc302d6bec2438e4ceffcb7e668add587d303",
-      "url": "stage-q-link-owner.js?v=20261208-v0422",
+      "url": "stage-q-link-owner.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-q-link-owner.js?v=20261208-v0422"
+        "src": "stage-q-link-owner.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -692,9 +692,9 @@
       "path": "stage-cue-sheet.js",
       "bytes": 67775,
       "sha256": "adb26d33d9d235f2ca28bbc0b8f2ce14dad8fad5374c58dbd68db7c6f1cb6b34",
-      "url": "stage-cue-sheet.js?v=20261208-v0422",
+      "url": "stage-cue-sheet.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-cue-sheet.js?v=20261208-v0422"
+        "src": "stage-cue-sheet.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -702,9 +702,9 @@
       "path": "docs/light-panel-migration-2026-09-13/light-panel-migration.js",
       "bytes": 16930,
       "sha256": "8963b0f59cb10c003f5c1a3efd83d1f7833e234a9f92659f13a9d4cb2b9f3f2f",
-      "url": "docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261208-v0422",
+      "url": "docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261212-v0423",
       "attrs": {
-        "src": "docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261208-v0422"
+        "src": "docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -712,9 +712,9 @@
       "path": "stage-light-panel-import.js",
       "bytes": 5822,
       "sha256": "87b65176933f7a75373c16d6ec394bf9a108fd1cbe75aa2299663cf8e8057f54",
-      "url": "stage-light-panel-import.js?v=20261208-v0422",
+      "url": "stage-light-panel-import.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-light-panel-import.js?v=20261208-v0422"
+        "src": "stage-light-panel-import.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -722,9 +722,9 @@
       "path": "stage-scene-alternatives.js",
       "bytes": 28525,
       "sha256": "7e902cc40ded183b3a27d69a5d95dd7500914f29cc79eb66dafa050335409022",
-      "url": "stage-scene-alternatives.js?v=20261208-v0422",
+      "url": "stage-scene-alternatives.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-scene-alternatives.js?v=20261208-v0422"
+        "src": "stage-scene-alternatives.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -732,9 +732,9 @@
       "path": "gamma-assist-pair-contract.js",
       "bytes": 4600,
       "sha256": "6da9fb3e80365e2729ed6a4ba4722d321f55448899aa767d73328a849861e33c",
-      "url": "gamma-assist-pair-contract.js?v=20261208-v0422",
+      "url": "gamma-assist-pair-contract.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-assist-pair-contract.js?v=20261208-v0422"
+        "src": "gamma-assist-pair-contract.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -742,9 +742,9 @@
       "path": "gamma-assist-pair.js",
       "bytes": 30147,
       "sha256": "aaeda1d99275ce8bd76ab4b54f08580d7f42d3fb7ee393702643c55deec6fee3",
-      "url": "gamma-assist-pair.js?v=20261208-v0422",
+      "url": "gamma-assist-pair.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-assist-pair.js?v=20261208-v0422"
+        "src": "gamma-assist-pair.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -752,9 +752,9 @@
       "path": "stage-music-cues.js",
       "bytes": 13914,
       "sha256": "1569f5da540efaff17d751598f715f51d21665a49e7b97cc414e1de7a050b919",
-      "url": "stage-music-cues.js?v=20261208-v0422",
+      "url": "stage-music-cues.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-music-cues.js?v=20261208-v0422"
+        "src": "stage-music-cues.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -762,9 +762,9 @@
       "path": "stage-shortcuts.js",
       "bytes": 13060,
       "sha256": "7d66bb0a4435d8fd9936460d7f4a82036f6abd0a3afcd2924228de70958fa4b0",
-      "url": "stage-shortcuts.js?v=20261208-v0422",
+      "url": "stage-shortcuts.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-shortcuts.js?v=20261208-v0422"
+        "src": "stage-shortcuts.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -772,9 +772,9 @@
       "path": "stage-reorder-motion.js",
       "bytes": 4361,
       "sha256": "1d0583d1231c48226ac371cf89dd7a446f4143bc5e512cdaff66d6c4aefa626f",
-      "url": "stage-reorder-motion.js?v=20261208-v0422",
+      "url": "stage-reorder-motion.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-reorder-motion.js?v=20261208-v0422"
+        "src": "stage-reorder-motion.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -782,9 +782,9 @@
       "path": "stage-jog-reference.js",
       "bytes": 17630,
       "sha256": "c2d5952e0571a8b995bc07e0358126478941db199b95078fc3efb7da5f5ef786",
-      "url": "stage-jog-reference.js?v=20261208-v0422",
+      "url": "stage-jog-reference.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-jog-reference.js?v=20261208-v0422"
+        "src": "stage-jog-reference.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -792,9 +792,9 @@
       "path": "stage-performer-motion.js",
       "bytes": 25004,
       "sha256": "54ae6087eaf4e21139718fa024ed43853b65506e020172ecb2006a454afa83b6",
-      "url": "stage-performer-motion.js?v=20261208-v0422",
+      "url": "stage-performer-motion.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-performer-motion.js?v=20261208-v0422"
+        "src": "stage-performer-motion.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -802,9 +802,9 @@
       "path": "stage-idle-motion.js",
       "bytes": 19390,
       "sha256": "f6da3707312d40a8e6441b722d9203742753bcf0f5dcd072479bf174ad9d47b2",
-      "url": "stage-idle-motion.js?v=20261208-v0422",
+      "url": "stage-idle-motion.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-idle-motion.js?v=20261208-v0422"
+        "src": "stage-idle-motion.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -812,9 +812,9 @@
       "path": "stage-performer-contour.js",
       "bytes": 13811,
       "sha256": "9b0dddc1feb7f940655ba11d2b01ba28c0f23118b80054347a61118585617d97",
-      "url": "stage-performer-contour.js?v=20261208-v0422",
+      "url": "stage-performer-contour.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-performer-contour.js?v=20261208-v0422"
+        "src": "stage-performer-contour.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -822,19 +822,19 @@
       "path": "stage-performer-body.js",
       "bytes": 109729,
       "sha256": "d39b0fb0f90d2ea82287cb7bfd7b6ce31915ac2cdcb8c5aa1120f92ef1a8d365",
-      "url": "stage-performer-body.js?v=20261208-v0422",
+      "url": "stage-performer-body.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-performer-body.js?v=20261208-v0422"
+        "src": "stage-performer-body.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "gamma-ui.js",
-      "bytes": 83133,
-      "sha256": "b732616b70be8e5d5a6ab79aa40bb39de623876f65feac59d4ff81f2b52f29a9",
-      "url": "gamma-ui.js?v=20261208-v0422",
+      "bytes": 83320,
+      "sha256": "7c6b0089141f67b6efbf5b072c7fbb580532f05c789c0830e76ee01940fb031a",
+      "url": "gamma-ui.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-ui.js?v=20261208-v0422"
+        "src": "gamma-ui.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -842,9 +842,9 @@
       "path": "stage-point-source.js",
       "bytes": 3363,
       "sha256": "301d0cec5d0377f2f5dcd20855a7e713b3866d704a961f2e1e484407fb1b3ff7",
-      "url": "stage-point-source.js?v=20261208-v0422",
+      "url": "stage-point-source.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-point-source.js?v=20261208-v0422"
+        "src": "stage-point-source.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -852,9 +852,9 @@
       "path": "stage-save-lifecycle.js",
       "bytes": 1353,
       "sha256": "0f524d972696fe0c05a92819222619d4bef855e7db3297808b0fa752f20feb0a",
-      "url": "stage-save-lifecycle.js?v=20261208-v0422",
+      "url": "stage-save-lifecycle.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-save-lifecycle.js?v=20261208-v0422"
+        "src": "stage-save-lifecycle.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -862,9 +862,9 @@
       "path": "light-design/simple-lighting-model.js",
       "bytes": 14155,
       "sha256": "0f0cc0e4dea29901179c21a19647a3efda6655f721406f88295c0b03422e9cb4",
-      "url": "light-design/simple-lighting-model.js?v=20261208-v0422",
+      "url": "light-design/simple-lighting-model.js?v=20261212-v0423",
       "attrs": {
-        "src": "light-design/simple-lighting-model.js?v=20261208-v0422"
+        "src": "light-design/simple-lighting-model.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -872,9 +872,9 @@
       "path": "stage-run-of-show-distribution.js",
       "bytes": 14009,
       "sha256": "150a0c9a752899e0408f0aaf0b3a878210d461b068783bf81c91689778715a8a",
-      "url": "stage-run-of-show-distribution.js?v=20261208-v0422",
+      "url": "stage-run-of-show-distribution.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-run-of-show-distribution.js?v=20261208-v0422"
+        "src": "stage-run-of-show-distribution.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -882,9 +882,9 @@
       "path": "stage-run-of-show-files.js",
       "bytes": 17047,
       "sha256": "7cdf9fbb25124beb47a9ca8d51e0031bb6c8f6ced438fe281a2d8b583a8f3be0",
-      "url": "stage-run-of-show-files.js?v=20261208-v0422",
+      "url": "stage-run-of-show-files.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-run-of-show-files.js?v=20261208-v0422"
+        "src": "stage-run-of-show-files.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -892,9 +892,9 @@
       "path": "stage-run-of-show-model.js",
       "bytes": 8058,
       "sha256": "c819ed7931b6c2a4f2f8669bc501b1e8d3ddbefc6e8c80c93b92ef3b622de660",
-      "url": "stage-run-of-show-model.js?v=20261208-v0422",
+      "url": "stage-run-of-show-model.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-run-of-show-model.js?v=20261208-v0422"
+        "src": "stage-run-of-show-model.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -902,9 +902,9 @@
       "path": "stage-pose-data.js",
       "bytes": 151841,
       "sha256": "7d81f1586bc9c05b816c197bf126ffef76600d733592fffdeca8119129f7f0ae",
-      "url": "stage-pose-data.js?v=20261208-v0422",
+      "url": "stage-pose-data.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-pose-data.js?v=20261208-v0422"
+        "src": "stage-pose-data.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -912,19 +912,19 @@
       "path": "stage-prop-shapes.js",
       "bytes": 169751,
       "sha256": "1baa137404fb91fe46894c696b91bd7a25deb7f2e20cd3fa552278b277295fe2",
-      "url": "stage-prop-shapes.js?v=20261208-v0422",
+      "url": "stage-prop-shapes.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-prop-shapes.js?v=20261208-v0422"
+        "src": "stage-prop-shapes.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-language-loader.js",
       "bytes": 5011,
-      "sha256": "31705905bf64e5cc9abbf34aded2e057c1b6aa04c0eb9145c14ce57969fb75b6",
-      "url": "stage-language-loader.js?v=20261208-v0422",
+      "sha256": "fe79a2981e72edf243039e476513cf334b43fedd0ff8a62e637932450a12d5a1",
+      "url": "stage-language-loader.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-language-loader.js?v=20261208-v0422"
+        "src": "stage-language-loader.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -932,9 +932,9 @@
       "path": "stage-reorder-warning.js",
       "bytes": 4165,
       "sha256": "a0f999a4d64c00ddd54db637223c7584b8cd10c23d54c0ccbeaea9b38812d61c",
-      "url": "stage-reorder-warning.js?v=20261208-v0422",
+      "url": "stage-reorder-warning.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-reorder-warning.js?v=20261208-v0422"
+        "src": "stage-reorder-warning.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -942,9 +942,9 @@
       "path": "stage-venue-curtains.js",
       "bytes": 5157,
       "sha256": "72a70f62b1099e9ec395cd90bf90d00baf7650ffc48a8034c2d4ec52e36b3114",
-      "url": "stage-venue-curtains.js?v=20261208-v0422",
+      "url": "stage-venue-curtains.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-venue-curtains.js?v=20261208-v0422"
+        "src": "stage-venue-curtains.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -952,9 +952,9 @@
       "path": "stage-metrics.js",
       "bytes": 10875,
       "sha256": "de54bb1d790e0594d3d6702ba78f7617b5f6bdd0bfe6320d1e4ca28e0ff4f2c2",
-      "url": "stage-metrics.js?v=20261208-v0422",
+      "url": "stage-metrics.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-metrics.js?v=20261208-v0422"
+        "src": "stage-metrics.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -962,19 +962,19 @@
       "path": "stage-project-file.js",
       "bytes": 24825,
       "sha256": "68e0f75055bc113b2812b07cf8aba7bd8402cea76455d922b3ea6cce5c63f5c9",
-      "url": "stage-project-file.js?v=20261208-v0422",
+      "url": "stage-project-file.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-project-file.js?v=20261208-v0422"
+        "src": "stage-project-file.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-welcome.js",
-      "bytes": 22108,
-      "sha256": "05eb419fc3f91cd58722e003e4cb39bdb605e31ad51f018a9c75b8dfd7cf62ce",
-      "url": "stage-welcome.js?v=20261208-v0422",
+      "bytes": 22368,
+      "sha256": "5971eb2f77bbfac3de574e4c87eed266c4f6397ca1b251b377f3c619a27ecb0a",
+      "url": "stage-welcome.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-welcome.js?v=20261208-v0422"
+        "src": "stage-welcome.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -982,19 +982,19 @@
       "path": "gamma-undo-owner.js",
       "bytes": 13155,
       "sha256": "3f0dee4b69d9ad467bfd736a65b4b1a2686a52e3e89e7f8a4a45a39d75c7484d",
-      "url": "gamma-undo-owner.js?v=20261208-v0422",
+      "url": "gamma-undo-owner.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-undo-owner.js?v=20261208-v0422"
+        "src": "gamma-undo-owner.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-project-bridge.js",
-      "bytes": 66084,
-      "sha256": "5028e1e1749f1ab666a2bf461424fa20abde3cc92e850c74c6f4805db45e4bcd",
-      "url": "stage-project-bridge.js?v=20261208-v0422",
+      "bytes": 68039,
+      "sha256": "9e8ab20c7c929d15d0129d427e2787205edbb1889da7d497e3db433bab4dd410",
+      "url": "stage-project-bridge.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-project-bridge.js?v=20261208-v0422"
+        "src": "stage-project-bridge.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1002,9 +1002,9 @@
       "path": "stage-project-library.js",
       "bytes": 23212,
       "sha256": "f9123f497f1e0efc1389e1b17ecf7d49361bdc02c950ae63290e69e894a5256b",
-      "url": "stage-project-library.js?v=20261208-v0422",
+      "url": "stage-project-library.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-project-library.js?v=20261208-v0422"
+        "src": "stage-project-library.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1012,9 +1012,9 @@
       "path": "stage-element-refs.js",
       "bytes": 50181,
       "sha256": "4b85dd28d64679da66f1276ce6415ccd4d3c1ac40713889aac88054a6a51d7cb",
-      "url": "stage-element-refs.js?v=20261208-v0422",
+      "url": "stage-element-refs.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-element-refs.js?v=20261208-v0422"
+        "src": "stage-element-refs.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1022,9 +1022,9 @@
       "path": "stage-call-grid.js",
       "bytes": 7386,
       "sha256": "c48e3d5162834a829520280995def807d265468ee59e7f796d514e8a5c0e355d",
-      "url": "stage-call-grid.js?v=20261208-v0422",
+      "url": "stage-call-grid.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-call-grid.js?v=20261208-v0422"
+        "src": "stage-call-grid.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1032,9 +1032,9 @@
       "path": "stage-plan-fit.js",
       "bytes": 6720,
       "sha256": "c7ef1a0fd6974528cc5faeed9f62cd2a7e24dc6016a02c45fd0afceb8c0167d4",
-      "url": "stage-plan-fit.js?v=20261208-v0422",
+      "url": "stage-plan-fit.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-plan-fit.js?v=20261208-v0422"
+        "src": "stage-plan-fit.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1042,19 +1042,19 @@
       "path": "stage-backup-notice.js",
       "bytes": 6640,
       "sha256": "ce98a2e797a6406502218cbc8fbbe019c3133727c587b3a7f51e800c472ecd96",
-      "url": "stage-backup-notice.js?v=20261208-v0422",
+      "url": "stage-backup-notice.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-backup-notice.js?v=20261208-v0422"
+        "src": "stage-backup-notice.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-sketch.js",
-      "bytes": 2838578,
-      "sha256": "88bb509a9bb1d613584d70dbfd3537368f8aa4b5db1acc0e3fa3254a107d8602",
-      "url": "stage-sketch.js?v=20261208-v0422",
+      "bytes": 2878355,
+      "sha256": "2581f4f50df347e1b1dbe37c2b8a20e25a1a7ba20f1c9817c402c316558471ee",
+      "url": "stage-sketch.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-sketch.js?v=20261208-v0422"
+        "src": "stage-sketch.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1062,19 +1062,19 @@
       "path": "stage-scene-alternatives-ui.js",
       "bytes": 31887,
       "sha256": "884213e1ce464c88acb3cb4f0922e77bb21a92d84199729bd5280981a16829b5",
-      "url": "stage-scene-alternatives-ui.js?v=20261208-v0422",
+      "url": "stage-scene-alternatives-ui.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-scene-alternatives-ui.js?v=20261208-v0422"
+        "src": "stage-scene-alternatives-ui.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "gamma-formation.js",
       "bytes": 4587,
-      "sha256": "53f7d9584023db13124bdfdb29d4d20f709442c3aaf9631e260eb5613344958d",
-      "url": "gamma-formation.js?v=20261208-v0422",
+      "sha256": "1692a0864b30618adc5c6675f07e043054fcf4b88051393b98a31022a57c2b72",
+      "url": "gamma-formation.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-formation.js?v=20261208-v0422"
+        "src": "gamma-formation.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1082,9 +1082,9 @@
       "path": "stage-vox-panel.js",
       "bytes": 32987,
       "sha256": "4fe30f1118e638c1e355ccb7eef12f4a9698f9664a863cac1756b34f922d3ed2",
-      "url": "stage-vox-panel.js?v=20261208-v0422",
+      "url": "stage-vox-panel.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-vox-panel.js?v=20261208-v0422"
+        "src": "stage-vox-panel.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1092,9 +1092,9 @@
       "path": "stage-script-editor.js",
       "bytes": 59015,
       "sha256": "47c6d2c5c237aa2e97edc510df117e6aa9e5ead474f182ec7190a7307e3adcd9",
-      "url": "stage-script-editor.js?v=20261208-v0422",
+      "url": "stage-script-editor.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-script-editor.js?v=20261208-v0422"
+        "src": "stage-script-editor.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1102,9 +1102,9 @@
       "path": "stage-light-schedule.js",
       "bytes": 4616,
       "sha256": "f74c13c75db31e3ddcc31b4efecb0b897d11e69717e11cd068c856e00a238918",
-      "url": "stage-light-schedule.js?v=20261208-v0422",
+      "url": "stage-light-schedule.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-light-schedule.js?v=20261208-v0422"
+        "src": "stage-light-schedule.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1112,19 +1112,19 @@
       "path": "stage-timeline.js",
       "bytes": 320301,
       "sha256": "9ae45a4de00af00ca15bf44b3dd3f5d874a259b12f698fb57f03fca592a3af64",
-      "url": "stage-timeline.js?v=20261208-v0422",
+      "url": "stage-timeline.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-timeline.js?v=20261208-v0422"
+        "src": "stage-timeline.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-session.js",
-      "bytes": 62322,
-      "sha256": "69a849d29f8aef1ced0ebcfc197ccbdd8741cecfd8b9017b3f5394d466f03336",
-      "url": "stage-session.js?v=20261208-v0422",
+      "bytes": 62481,
+      "sha256": "f1d1383be4a85241f3d5daa0019ccb74c82c097d41ebb96fd4282f946becff05",
+      "url": "stage-session.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-session.js?v=20261208-v0422"
+        "src": "stage-session.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1132,9 +1132,9 @@
       "path": "stage-study-export.js",
       "bytes": 6082,
       "sha256": "e02093b262bd7845a3d444cd9141d2539ba171beb69d29a6fc1a404b5e4b9e9e",
-      "url": "stage-study-export.js?v=20261208-v0422",
+      "url": "stage-study-export.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-study-export.js?v=20261208-v0422"
+        "src": "stage-study-export.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1142,9 +1142,9 @@
       "path": "stage-study-reply.js",
       "bytes": 14234,
       "sha256": "4fb3c09b35ee115ba714e05673257ca801621297b6f0d6281e7d8da2eb52c126",
-      "url": "stage-study-reply.js?v=20261208-v0422",
+      "url": "stage-study-reply.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-study-reply.js?v=20261208-v0422"
+        "src": "stage-study-reply.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1152,9 +1152,9 @@
       "path": "stage-study-reply-store.js",
       "bytes": 7037,
       "sha256": "ca8a5d5747a3263bb11eda2653230fddc55d613ae6ee7665b7d9a726b10f59f5",
-      "url": "stage-study-reply-store.js?v=20261208-v0422",
+      "url": "stage-study-reply-store.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-study-reply-store.js?v=20261208-v0422"
+        "src": "stage-study-reply-store.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1162,9 +1162,9 @@
       "path": "stage-study-pen.js",
       "bytes": 7648,
       "sha256": "449f63be4a76e12b7f1b544b157a1de6dcab20a9449303ef6d62fdb304434b0f",
-      "url": "stage-study-pen.js?v=20261208-v0422",
+      "url": "stage-study-pen.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-study-pen.js?v=20261208-v0422"
+        "src": "stage-study-pen.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1172,9 +1172,9 @@
       "path": "stage-study-sticky.js",
       "bytes": 20977,
       "sha256": "d31a597be702c19d36a5b192c30862bc7f560a3587bf443b802bb5ce096b0bbb",
-      "url": "stage-study-sticky.js?v=20261208-v0422",
+      "url": "stage-study-sticky.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-study-sticky.js?v=20261208-v0422"
+        "src": "stage-study-sticky.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1182,19 +1182,19 @@
       "path": "stage-study-reply-import.js",
       "bytes": 16328,
       "sha256": "afaf2f92d0346a1d397cb9216763e67fcb925759383d6676757c96f3480a4404",
-      "url": "stage-study-reply-import.js?v=20261208-v0422",
+      "url": "stage-study-reply-import.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-study-reply-import.js?v=20261208-v0422"
+        "src": "stage-study-reply-import.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-study-owner.js",
       "bytes": 54101,
-      "sha256": "8750bb55d7705c904f26b71b56c2d813207d18a498a160351a84a2e655a011ef",
-      "url": "stage-study-owner.js?v=20261208-v0422",
+      "sha256": "a05ac588733d39af467ea03bbc0f9d0c51f0642ace19057ec6c46ab48e32fe28",
+      "url": "stage-study-owner.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-study-owner.js?v=20261208-v0422"
+        "src": "stage-study-owner.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1202,9 +1202,9 @@
       "path": "stage-usage.js",
       "bytes": 7565,
       "sha256": "a0aafe021cec0ee6bafa1fbdef764a499dd044ea45a747147a9b621c026f7566",
-      "url": "stage-usage.js?v=20261208-v0422",
+      "url": "stage-usage.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-usage.js?v=20261208-v0422"
+        "src": "stage-usage.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1212,19 +1212,19 @@
       "path": "stage-venue-underlay.js",
       "bytes": 24545,
       "sha256": "102d21a0b717f5fed59239b7affd29f405a1a655cc82c1bcf3afebb0f4e9e43c",
-      "url": "stage-venue-underlay.js?v=20261208-v0422",
+      "url": "stage-venue-underlay.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-venue-underlay.js?v=20261208-v0422"
+        "src": "stage-venue-underlay.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-venue-editor.js",
-      "bytes": 362785,
-      "sha256": "46c946dfcbbab5eef94821637d173307afbb14b261ed5a3801615c815601b3d2",
-      "url": "stage-venue-editor.js?v=20261208-v0422",
+      "bytes": 373802,
+      "sha256": "c62ff6b3aa5ba423ea94de4fbc102b9026d35ad66ce6775ccbc2ad09e2be333b",
+      "url": "stage-venue-editor.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-venue-editor.js?v=20261208-v0422"
+        "src": "stage-venue-editor.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1232,10 +1232,10 @@
       "path": "stage-field-run.css",
       "bytes": 32911,
       "sha256": "85019f1272b383fc49fd79aa11bfb317b5accff152f06dd312920222fc5ec250",
-      "url": "stage-field-run.css?v=20261208-v0422",
+      "url": "stage-field-run.css?v=20261212-v0423",
       "attrs": {
         "rel": "stylesheet",
-        "href": "stage-field-run.css?v=20261208-v0422"
+        "href": "stage-field-run.css?v=20261212-v0423"
       },
       "kind": "css"
     },
@@ -1243,9 +1243,9 @@
       "path": "stage-field-run-model.js",
       "bytes": 12457,
       "sha256": "f60991076cf5c0860a9022a3b116f4aabdf3b1595a51d0574bbb9719fecdd57c",
-      "url": "stage-field-run-model.js?v=20261208-v0422",
+      "url": "stage-field-run-model.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-field-run-model.js?v=20261208-v0422"
+        "src": "stage-field-run-model.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1253,9 +1253,9 @@
       "path": "stage-field-run-store.js",
       "bytes": 9867,
       "sha256": "29835a5bf6361e6f8d511f50069836eb1f601c90d5dcb62b08a9639721d249c9",
-      "url": "stage-field-run-store.js?v=20261208-v0422",
+      "url": "stage-field-run-store.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-field-run-store.js?v=20261208-v0422"
+        "src": "stage-field-run-store.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1263,9 +1263,9 @@
       "path": "stage-field-run-package.js",
       "bytes": 6739,
       "sha256": "0457a8a444e7f50a2c456bf3a3adb910bf776c8d69d0b63853ab858a800e58f2",
-      "url": "stage-field-run-package.js?v=20261208-v0422",
+      "url": "stage-field-run-package.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-field-run-package.js?v=20261208-v0422"
+        "src": "stage-field-run-package.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1273,9 +1273,9 @@
       "path": "stage-field-run-transport.js",
       "bytes": 3964,
       "sha256": "8f7b840b011a179edade09c2cdf88efd37841c2375c80ba75b9c14880b457bfa",
-      "url": "stage-field-run-transport.js?v=20261208-v0422",
+      "url": "stage-field-run-transport.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-field-run-transport.js?v=20261208-v0422"
+        "src": "stage-field-run-transport.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1283,39 +1283,39 @@
       "path": "stage-field-run-checkpoint.js",
       "bytes": 10456,
       "sha256": "cad919e5c481d57bfcff682ae12f84cb6382ad3695ec9963c7e33587d1a01b0e",
-      "url": "stage-field-run-checkpoint.js?v=20261208-v0422",
+      "url": "stage-field-run-checkpoint.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-field-run-checkpoint.js?v=20261208-v0422"
+        "src": "stage-field-run-checkpoint.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-field-run-console.js",
       "bytes": 78442,
-      "sha256": "aec3b0a35e724be99305cae2a15387181bae4c1dd6b27c8509fb4defbf9e2606",
-      "url": "stage-field-run-console.js?v=20261208-v0422",
+      "sha256": "d9f65cf5566da32c824fabd7bc5e9e3579c44f5037f1ca93833c04f98b683e10",
+      "url": "stage-field-run-console.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-field-run-console.js?v=20261208-v0422"
+        "src": "stage-field-run-console.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "stage-run-of-show-pane.js",
       "bytes": 5229,
-      "sha256": "f42380d635a2cfec5c57db99fa49145c4909dfd976b798730ff9261f5f14133a",
-      "url": "stage-run-of-show-pane.js?v=20261208-v0422",
+      "sha256": "4032c5c95bbadd6e4b5623df9af11a81e22eb23f41bc066b19fae8b78c7ad653",
+      "url": "stage-run-of-show-pane.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-run-of-show-pane.js?v=20261208-v0422"
+        "src": "stage-run-of-show-pane.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "gamma-workspace.js",
-      "bytes": 99589,
-      "sha256": "96084a00c8eb7e4da5d897443c25efab0885283833250e9ee5d8af5322e88b02",
-      "url": "gamma-workspace.js?v=20261208-v0422",
+      "bytes": 100938,
+      "sha256": "b576f0aa7b9caf3b5e2262fdf0156d3fb4eeccb56812367369c8cf48efe2def9",
+      "url": "gamma-workspace.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-workspace.js?v=20261208-v0422"
+        "src": "gamma-workspace.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1323,19 +1323,19 @@
       "path": "gamma-feature-search.js",
       "bytes": 40971,
       "sha256": "01cb3020cb57bd484f70bb6327f8271ac4372756047fb7f7f4e684f6d5f898c9",
-      "url": "gamma-feature-search.js?v=20261208-v0422",
+      "url": "gamma-feature-search.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-feature-search.js?v=20261208-v0422"
+        "src": "gamma-feature-search.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "gamma-mobile.js",
-      "bytes": 51900,
-      "sha256": "0bae681c15173ea2ce203f0b2ede9a989c4092ab177d84bcb505656230fba264",
-      "url": "gamma-mobile.js?v=20261208-v0422",
+      "bytes": 56391,
+      "sha256": "951d22664264c523d851dc65f75ec12e77e1e75dbdd4ce06f10a0a4dea46d6cc",
+      "url": "gamma-mobile.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-mobile.js?v=20261208-v0422"
+        "src": "gamma-mobile.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1343,9 +1343,9 @@
       "path": "stage-venue-preview.js",
       "bytes": 27071,
       "sha256": "04bbe91addb395c0576437487c2d41de6f08302fae63b662eea108d9c71eda47",
-      "url": "stage-venue-preview.js?v=20261208-v0422",
+      "url": "stage-venue-preview.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-venue-preview.js?v=20261208-v0422"
+        "src": "stage-venue-preview.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1353,9 +1353,9 @@
       "path": "stage-venue-viewpoints.js",
       "bytes": 18458,
       "sha256": "7dde650fc75b1c5798e9786bb0917d66343a31854e7c606170b285aa7e657b8b",
-      "url": "stage-venue-viewpoints.js?v=20261208-v0422",
+      "url": "stage-venue-viewpoints.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-venue-viewpoints.js?v=20261208-v0422"
+        "src": "stage-venue-viewpoints.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1363,9 +1363,9 @@
       "path": "run-of-show/timing.js",
       "bytes": 4192,
       "sha256": "8907a81d946ce116fc0fcc74d9b3a9155b975d4d0fcf5773e5f5622a214ad059",
-      "url": "run-of-show/timing.js?v=20261208-v0422",
+      "url": "run-of-show/timing.js?v=20261212-v0423",
       "attrs": {
-        "src": "run-of-show/timing.js?v=20261208-v0422"
+        "src": "run-of-show/timing.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1373,9 +1373,9 @@
       "path": "stage-show-overview.js",
       "bytes": 10724,
       "sha256": "4161bf82d0b1dea5146bba402e2a6f2b44a7cdce7ef88d64d9c688bcada39d90",
-      "url": "stage-show-overview.js?v=20261208-v0422",
+      "url": "stage-show-overview.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-show-overview.js?v=20261208-v0422"
+        "src": "stage-show-overview.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1383,19 +1383,19 @@
       "path": "stage-web-analytics.js",
       "bytes": 3904,
       "sha256": "d5f98f2e51b0be8e633eb22f56a1600087c57014c615dcf074163ca7065c811e",
-      "url": "stage-web-analytics.js?v=20261208-v0422",
+      "url": "stage-web-analytics.js?v=20261212-v0423",
       "attrs": {
-        "src": "stage-web-analytics.js?v=20261208-v0422"
+        "src": "stage-web-analytics.js?v=20261212-v0423"
       },
       "kind": "js"
     },
     {
       "path": "gamma-header-fit.js",
-      "bytes": 1237,
-      "sha256": "5ce0a7f05acbd9f4b2dc95d56662549024e220c33d82c7d0da72f94b011e65c3",
-      "url": "gamma-header-fit.js?v=20261208-v0422",
+      "bytes": 1988,
+      "sha256": "5febc1b1bd46d309cfa699054b98426b16fd65a52aeb2dbe2449a98d91a10cc5",
+      "url": "gamma-header-fit.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-header-fit.js?v=20261208-v0422"
+        "src": "gamma-header-fit.js?v=20261212-v0423"
       },
       "kind": "js"
     },
@@ -1403,9 +1403,9 @@
       "path": "gamma-appearance.js",
       "bytes": 10309,
       "sha256": "5334d93bcbce08678219c1c6402d43776d22d11a84488c723526fed0dad191ad",
-      "url": "gamma-appearance.js?v=20261208-v0422",
+      "url": "gamma-appearance.js?v=20261212-v0423",
       "attrs": {
-        "src": "gamma-appearance.js?v=20261208-v0422"
+        "src": "gamma-appearance.js?v=20261212-v0423"
       },
       "kind": "js"
     }
@@ -1413,47 +1413,47 @@
   "preservedEntries": [
     {
       "path": "field-frame.html",
-      "bytes": 345260,
-      "sha256": "5d7903970341ef47d15f58e065588d8be124ad933a3292a565e947916a4139f7"
+      "bytes": 346773,
+      "sha256": "bad11736423430eeef6f1e80160209e74062a4f670066c6ff112d586d4aa1144"
     },
     {
       "path": "study-frame.html",
-      "bytes": 342237,
-      "sha256": "6c1299510c0c7d4699fbb957890de469ba5365b4a0a3660bb43fcf5cd2d99bf4"
+      "bytes": 343750,
+      "sha256": "8826979109089995ed5dbaf7cc8dc6232cea1b48d654f4ffeb9bcfa6e8eed655"
     }
   ],
   "source": [
     {
       "path": "stage.html",
-      "bytes": 354826,
-      "sha256": "2898ed8071dd1314f79cfe2122c4a249d4a8c9ff90de858a0315dca970302390"
+      "bytes": 356554,
+      "sha256": "1a6dce5df3d75c0c42c9c3e30bb89fbdb26598caaddafd46bf84738cc1613536"
     },
     {
       "path": "company.html",
-      "bytes": 354981,
-      "sha256": "013c05c5ea6e4303ff9294a53d23fd3025bc79713a84440a7f3b50f6a17912c7"
+      "bytes": 356709,
+      "sha256": "40e8a2e8eb76acbb9bd418b73e246c47e8b4e9a4f27e7f5dc5c09da6a9c5d512"
     },
     {
       "path": "run.html",
-      "bytes": 348982,
-      "sha256": "02676ae9fbbe03705e05e7ab5937439606c6618e8ee75ee086db641f7bf72d7d"
+      "bytes": 350710,
+      "sha256": "7d982a828965bfeb90eb57aabd1ee3a1bb27bbc351ab1f420cc08fe4d83f67ee"
     },
     {
       "path": "storage-recovery.html",
       "bytes": 9115,
-      "sha256": "19f53797d946bd3b50119fd728fe55cd3191024e7dd11566a185b24ae89f9330"
+      "sha256": "8a3f0c240e4ed8a24a3d83cced9513aa08bb2f71b76982cc98ca40aed98b578e"
     },
     {
       "path": "stage-sw.js",
-      "bytes": 40249,
-      "sha256": "09ff908fbc2575157460b172bb5d0377be7f762fe4296915bd26c74e04c783be"
+      "bytes": 47101,
+      "sha256": "bf8a8ce6c48c26c97430c2998ec2a355a19f2337bca48fd2dcc2657ca7d4ccdc"
     }
   ],
   "outputs": [
     {
-      "path": "stage-bundle-head-runtime.43d1ccbbb3f0be5c9c2e86dd2186067da360efe832c53d56e771770dcb3236ce.js",
-      "bytes": 14023,
-      "sha256": "43d1ccbbb3f0be5c9c2e86dd2186067da360efe832c53d56e771770dcb3236ce",
+      "path": "stage-bundle-head-runtime.a31054b601fff759023fb8920f8c1446fc860b944de63fc041bc09f1c9ce218a.js",
+      "bytes": 14065,
+      "sha256": "a31054b601fff759023fb8920f8c1446fc860b944de63fc041bc09f1c9ce218a",
       "kind": "js",
       "group": "head-runtime",
       "strict": false,
@@ -1461,17 +1461,17 @@
         "stage-runtime.js"
       ],
       "map": {
-        "path": "stage-bundle-head-runtime.f7a8b3f95db2c69460b27df4038cea11b588cbf194165ed586819df640f27b02.js.map",
-        "bytes": 31385,
-        "sha256": "f7a8b3f95db2c69460b27df4038cea11b588cbf194165ed586819df640f27b02",
+        "path": "stage-bundle-head-runtime.6758be78ab0f619bee84e4e6728a8ee03a6d848786b70f2430fe15a3b3896c0a.js.map",
+        "bytes": 31437,
+        "sha256": "6758be78ab0f619bee84e4e6728a8ee03a6d848786b70f2430fe15a3b3896c0a",
         "included": true
       },
       "topNames": []
     },
     {
-      "path": "stage-bundle-head-edition.fd2fff7f6d947833b97f8365b8d2aca4ce8cb35ce39b7e75fc79d740cc233105.js",
-      "bytes": 43473,
-      "sha256": "fd2fff7f6d947833b97f8365b8d2aca4ce8cb35ce39b7e75fc79d740cc233105",
+      "path": "stage-bundle-head-edition.c4a58c3460424f1de474f6eb16ee673ef637f25f267c647a04a870348484b875.js",
+      "bytes": 47272,
+      "sha256": "c4a58c3460424f1de474f6eb16ee673ef637f25f267c647a04a870348484b875",
       "kind": "js",
       "group": "head-edition",
       "strict": false,
@@ -1479,9 +1479,9 @@
         "gamma-editions.js"
       ],
       "map": {
-        "path": "stage-bundle-head-edition.0db5f8b3e993fef4ca205344e45511bdd88ecad9de404997701d9cc682429857.js.map",
-        "bytes": 125293,
-        "sha256": "0db5f8b3e993fef4ca205344e45511bdd88ecad9de404997701d9cc682429857",
+        "path": "stage-bundle-head-edition.fd67ca1fce81cfd7f8e92bc0fe901c6b44fdc07a9904d4e4c37b831f4d3256f2.js.map",
+        "bytes": 141035,
+        "sha256": "fd67ca1fce81cfd7f8e92bc0fe901c6b44fdc07a9904d4e4c37b831f4d3256f2",
         "included": true
       },
       "topNames": []
@@ -1505,9 +1505,9 @@
       "topNames": []
     },
     {
-      "path": "stage-bundle-body-before-manual.b8d1f824dc401d59d46a30d4c9176b2b16b18daa6935afe9934011fcd50676a5.js",
-      "bytes": 210210,
-      "sha256": "b8d1f824dc401d59d46a30d4c9176b2b16b18daa6935afe9934011fcd50676a5",
+      "path": "stage-bundle-body-before-manual.974380e2008b6417d9edf6b4a94ab73716166966805d9977f88a19dd7be86712.js",
+      "bytes": 213386,
+      "sha256": "974380e2008b6417d9edf6b4a94ab73716166966805d9977f88a19dd7be86712",
       "kind": "js",
       "group": "body-before-manual",
       "strict": false,
@@ -1535,9 +1535,9 @@
         "stage-storage-pressure.js"
       ],
       "map": {
-        "path": "stage-bundle-body-before-manual.370c4badd46aea6306270272ee326950f3066acbf866416d36cdf675c6313985.js.map",
-        "bytes": 703064,
-        "sha256": "370c4badd46aea6306270272ee326950f3066acbf866416d36cdf675c6313985",
+        "path": "stage-bundle-body-before-manual.4573109f94b4c6dffda70e1b16a3d6d6b7e50420b24cc3b8df1594051c05daa9.js.map",
+        "bytes": 715019,
+        "sha256": "4573109f94b4c6dffda70e1b16a3d6d6b7e50420b24cc3b8df1594051c05daa9",
         "included": true
       },
       "topNames": []
@@ -1561,9 +1561,9 @@
       "topNames": []
     },
     {
-      "path": "stage-bundle-manual-meta.d69e297cc5a1b298265dbfb097b1395b70e59fe068845d141463b31b5d7e2b34.js",
+      "path": "stage-bundle-manual-meta.0483120bcaae80a2b983ed8cdecd2b81a85e0a3c35dacc1bc5ccecc75d910178.js",
       "bytes": 234,
-      "sha256": "d69e297cc5a1b298265dbfb097b1395b70e59fe068845d141463b31b5d7e2b34",
+      "sha256": "0483120bcaae80a2b983ed8cdecd2b81a85e0a3c35dacc1bc5ccecc75d910178",
       "kind": "js",
       "group": "manual-meta",
       "strict": false,
@@ -1571,17 +1571,17 @@
         "manual-gamma/manual-meta.js"
       ],
       "map": {
-        "path": "stage-bundle-manual-meta.102cbd14908ad8b574a5fec0b3c5f24173777430967192565df7d61b773762ed.js.map",
+        "path": "stage-bundle-manual-meta.02712eb364b872d2ab2b952957281c9d725fcacbe9baca487998f1f638f26063.js.map",
         "bytes": 735,
-        "sha256": "102cbd14908ad8b574a5fec0b3c5f24173777430967192565df7d61b773762ed",
+        "sha256": "02712eb364b872d2ab2b952957281c9d725fcacbe9baca487998f1f638f26063",
         "included": true
       },
       "topNames": []
     },
     {
-      "path": "stage-bundle-body-before-language-1.a1b0b6f7b21d56b0986b49afe4bee8263d13757d4182c4c290ed06228db73d9e.js",
-      "bytes": 562721,
-      "sha256": "a1b0b6f7b21d56b0986b49afe4bee8263d13757d4182c4c290ed06228db73d9e",
+      "path": "stage-bundle-body-before-language-1.45cbbe90a6d9a68a352adacf31020aa83d1adfc06a5898bf64caaf346fbc7b70.js",
+      "bytes": 562941,
+      "sha256": "45cbbe90a6d9a68a352adacf31020aa83d1adfc06a5898bf64caaf346fbc7b70",
       "kind": "js",
       "group": "body-before-language-1",
       "strict": false,
@@ -1625,9 +1625,9 @@
         "light-design/simple-lighting-model.js"
       ],
       "map": {
-        "path": "stage-bundle-body-before-language-1.2a13ff4f7f635589c7b6e9f7f02f17186fe40b31e21a88a8be9d121cce185e25.js.map",
-        "bytes": 1831381,
-        "sha256": "2a13ff4f7f635589c7b6e9f7f02f17186fe40b31e21a88a8be9d121cce185e25",
+        "path": "stage-bundle-body-before-language-1.99f4691bc3cdfe62dd3c52df4972aae23c45408a656cb38b43b82b3f3fcd4d97.js.map",
+        "bytes": 1832373,
+        "sha256": "99f4691bc3cdfe62dd3c52df4972aae23c45408a656cb38b43b82b3f3fcd4d97",
         "included": true
       },
       "topNames": [
@@ -1675,9 +1675,9 @@
       "topNames": []
     },
     {
-      "path": "stage-bundle-language-loader.62413032d765bdc33d5b7d9b38a50aeeb12c05228e6a5fbdfb1bd52d1e555283.js",
+      "path": "stage-bundle-language-loader.b62552bd0e4435ffecf1ee4d6ad032ed515ec8e644350ab80b12fd7e4fa69fae.js",
       "bytes": 2869,
-      "sha256": "62413032d765bdc33d5b7d9b38a50aeeb12c05228e6a5fbdfb1bd52d1e555283",
+      "sha256": "b62552bd0e4435ffecf1ee4d6ad032ed515ec8e644350ab80b12fd7e4fa69fae",
       "kind": "js",
       "group": "language-loader",
       "strict": false,
@@ -1685,17 +1685,17 @@
         "stage-language-loader.js"
       ],
       "map": {
-        "path": "stage-bundle-language-loader.7e6a1e132f22627dd2b422c86e3dba715fb06a7af10eeea685ceeb3b9d6d4508.js.map",
+        "path": "stage-bundle-language-loader.43937f38b5645a6d83121f4d8cddae8592e7ee00681af5d824830184dd8a3412.js.map",
         "bytes": 8808,
-        "sha256": "7e6a1e132f22627dd2b422c86e3dba715fb06a7af10eeea685ceeb3b9d6d4508",
+        "sha256": "43937f38b5645a6d83121f4d8cddae8592e7ee00681af5d824830184dd8a3412",
         "included": true
       },
       "topNames": []
     },
     {
-      "path": "stage-bundle-body-after-language.db522bb6efae1c4507cec60b8b03f9f21e0779b0558e089a6ee60f6c956bfb40.js",
-      "bytes": 2032881,
-      "sha256": "db522bb6efae1c4507cec60b8b03f9f21e0779b0558e089a6ee60f6c956bfb40",
+      "path": "stage-bundle-body-after-language.aa12d87b0a4504c408ceaa0cecd733dc35a9fa5b9745b112456111223b7052a8.js",
+      "bytes": 2057272,
+      "sha256": "aa12d87b0a4504c408ceaa0cecd733dc35a9fa5b9745b112456111223b7052a8",
       "kind": "js",
       "group": "body-after-language",
       "strict": false,
@@ -1732,9 +1732,9 @@
         "stage-venue-editor.js"
       ],
       "map": {
-        "path": "stage-bundle-body-after-language.075b90819d60648f3693e967773b1214e7a112cad4ad5698b02ed46c9bd11a59.js.map",
-        "bytes": 6971403,
-        "sha256": "075b90819d60648f3693e967773b1214e7a112cad4ad5698b02ed46c9bd11a59",
+        "path": "stage-bundle-body-after-language.1efcad4a8bfb068498cd21e06e94e6dea2fa850d43b638ea9eb5321a66ff61f3.js.map",
+        "bytes": 7063634,
+        "sha256": "1efcad4a8bfb068498cd21e06e94e6dea2fa850d43b638ea9eb5321a66ff61f3",
         "included": true
       },
       "topNames": [
@@ -1742,9 +1742,9 @@
       ]
     },
     {
-      "path": "stage-bundle-body-after-field-css-1.5be5900672f4d8380b512804d5bf61debf84c6247bb0a409c82d1e1a8a9f62a4.js",
-      "bytes": 219991,
-      "sha256": "5be5900672f4d8380b512804d5bf61debf84c6247bb0a409c82d1e1a8a9f62a4",
+      "path": "stage-bundle-body-after-field-css-1.5d7fd1c42f35a2e05ee8ec7f8a9de82de6273cf46b264f02fa055fe0983c065d.js",
+      "bytes": 222594,
+      "sha256": "5d7fd1c42f35a2e05ee8ec7f8a9de82de6273cf46b264f02fa055fe0983c065d",
       "kind": "js",
       "group": "body-after-field-css-1",
       "strict": false,
@@ -1763,9 +1763,9 @@
         "stage-venue-viewpoints.js"
       ],
       "map": {
-        "path": "stage-bundle-body-after-field-css-1.80b06ee54d449746d5c53489a48e4a055d531977ed6c8d64437c5cf0d275f9fc.js.map",
-        "bytes": 642611,
-        "sha256": "80b06ee54d449746d5c53489a48e4a055d531977ed6c8d64437c5cf0d275f9fc",
+        "path": "stage-bundle-body-after-field-css-1.b78bb24283c1e35e416cce71df801efe3b3bba031315100c0c545585641e6bcd.js.map",
+        "bytes": 652247,
+        "sha256": "b78bb24283c1e35e416cce71df801efe3b3bba031315100c0c545585641e6bcd",
         "included": true
       },
       "topNames": []
@@ -1789,9 +1789,9 @@
       "topNames": []
     },
     {
-      "path": "stage-bundle-body-after-field-css-3.202781a3608f0e9dd408b429db27fff7a8c559ccf79372aafdf9caf96ffab548.js",
-      "bytes": 17394,
-      "sha256": "202781a3608f0e9dd408b429db27fff7a8c559ccf79372aafdf9caf96ffab548",
+      "path": "stage-bundle-body-after-field-css-3.80fb1161611b5e9a2dfbb855101ff8198e9bfc48c57f13ddc03e148e58dec66c.js",
+      "bytes": 17833,
+      "sha256": "80fb1161611b5e9a2dfbb855101ff8198e9bfc48c57f13ddc03e148e58dec66c",
       "kind": "js",
       "group": "body-after-field-css-3",
       "strict": false,
@@ -1802,17 +1802,17 @@
         "gamma-appearance.js"
       ],
       "map": {
-        "path": "stage-bundle-body-after-field-css-3.f637a657f95bf6f43d940193ab20931b1f6329cba08a79eb734c55673d6af4af.js.map",
-        "bytes": 47074,
-        "sha256": "f637a657f95bf6f43d940193ab20931b1f6329cba08a79eb734c55673d6af4af",
+        "path": "stage-bundle-body-after-field-css-3.0a8a4f3b17486b9484d6393c4d7e25739051f06aefc544e2f0694bb3af83e334.js.map",
+        "bytes": 48294,
+        "sha256": "0a8a4f3b17486b9484d6393c4d7e25739051f06aefc544e2f0694bb3af83e334",
         "included": true
       },
       "topNames": []
     },
     {
-      "path": "stage-bundle-base.b685f39ca63f831be29b447248bf6799f82a9824364be7cef4b3f8c0c74acfbb.css",
-      "bytes": 394481,
-      "sha256": "b685f39ca63f831be29b447248bf6799f82a9824364be7cef4b3f8c0c74acfbb",
+      "path": "stage-bundle-base.fb592fb0e0eced99f439e9b16c843f760529df98449af80cc29901818d5c2295.css",
+      "bytes": 400919,
+      "sha256": "fb592fb0e0eced99f439e9b16c843f760529df98449af80cc29901818d5c2295",
       "kind": "css",
       "group": "base",
       "strict": false,
@@ -1820,17 +1820,17 @@
         "style.css"
       ],
       "map": {
-        "path": "stage-bundle-base.c2a42310bff8bd2d34a9162ed44482d208d411716581f346937b944b4f8bb0e1.css.map",
-        "bytes": 886430,
-        "sha256": "c2a42310bff8bd2d34a9162ed44482d208d411716581f346937b944b4f8bb0e1",
+        "path": "stage-bundle-base.74c6aa41755581beeafd9deb013e1b11689c5b1fc60dc11fdcffed56ef156fdf.css.map",
+        "bytes": 898369,
+        "sha256": "74c6aa41755581beeafd9deb013e1b11689c5b1fc60dc11fdcffed56ef156fdf",
         "included": true
       },
       "topNames": []
     },
     {
-      "path": "stage-bundle-head-before-light.b11649cad002ddf64bf1ca2c813e0ce9ff93f4972f980f263b7e1f4bec02eb6b.css",
-      "bytes": 212097,
-      "sha256": "b11649cad002ddf64bf1ca2c813e0ce9ff93f4972f980f263b7e1f4bec02eb6b",
+      "path": "stage-bundle-head-before-light.255fd21e9e2c0483cf789886c14220f0675bbe64e676aca94b145b1bb9f45dc0.css",
+      "bytes": 217559,
+      "sha256": "255fd21e9e2c0483cf789886c14220f0675bbe64e676aca94b145b1bb9f45dc0",
       "kind": "css",
       "group": "head-before-light",
       "strict": false,
@@ -1841,17 +1841,17 @@
         "gamma-mobile.css"
       ],
       "map": {
-        "path": "stage-bundle-head-before-light.4345bfb0599f2142c83f0327413ce7dfb79352c9eaefa81b30ba2ee010f3f1c7.css.map",
-        "bytes": 451343,
-        "sha256": "4345bfb0599f2142c83f0327413ce7dfb79352c9eaefa81b30ba2ee010f3f1c7",
+        "path": "stage-bundle-head-before-light.7d71ecf4c077596b9ef61c4689a3f309f8180473ea9ced87151632965eb8028f.css.map",
+        "bytes": 462348,
+        "sha256": "7d71ecf4c077596b9ef61c4689a3f309f8180473ea9ced87151632965eb8028f",
         "included": true
       },
       "topNames": []
     },
     {
-      "path": "stage-bundle-head-after-light.a18cfeb0403a6983ad02b69c1aba2492614a0194d96844df2fe15dbc1de366bf.css",
-      "bytes": 63663,
-      "sha256": "a18cfeb0403a6983ad02b69c1aba2492614a0194d96844df2fe15dbc1de366bf",
+      "path": "stage-bundle-head-after-light.368fbb075ef1cfc1f7ec8ad56bf8d136e59437570b86b8e0fa373e9e489cfaae.css",
+      "bytes": 64137,
+      "sha256": "368fbb075ef1cfc1f7ec8ad56bf8d136e59437570b86b8e0fa373e9e489cfaae",
       "kind": "css",
       "group": "head-after-light",
       "strict": false,
@@ -1870,9 +1870,9 @@
         "stage-show-overview.css"
       ],
       "map": {
-        "path": "stage-bundle-head-after-light.8ac53d557f3a0e898518c101ab5578a67717ae5b782dd84acdc12c2081506861.css.map",
-        "bytes": 130368,
-        "sha256": "8ac53d557f3a0e898518c101ab5578a67717ae5b782dd84acdc12c2081506861",
+        "path": "stage-bundle-head-after-light.0f5f4aa7898cd28fad3c30f4e0fb233837d38a82f47aa696e6b4f6eda2fd1f21.css.map",
+        "bytes": 131454,
+        "sha256": "0f5f4aa7898cd28fad3c30f4e0fb233837d38a82f47aa696e6b4f6eda2fd1f21",
         "included": true
       },
       "topNames": []
@@ -1898,285 +1898,285 @@
   ],
   "replacements": [
     {
-      "before": "<script src=\"stage-runtime.js?v=20261208-v0422\"></script>",
-      "after": "<script src=\"stage-bundle-head-runtime.43d1ccbbb3f0be5c9c2e86dd2186067da360efe832c53d56e771770dcb3236ce.js\"></script>"
+      "before": "<script src=\"stage-runtime.js?v=20261212-v0423\"></script>",
+      "after": "<script src=\"stage-bundle-head-runtime.a31054b601fff759023fb8920f8c1446fc860b944de63fc041bc09f1c9ce218a.js\"></script>"
     },
     {
-      "before": "<script src=\"gamma-editions.js?v=20261208-v0422\"></script>",
-      "after": "<script src=\"stage-bundle-head-edition.fd2fff7f6d947833b97f8365b8d2aca4ce8cb35ce39b7e75fc79d740cc233105.js\"></script>"
+      "before": "<script src=\"gamma-editions.js?v=20261212-v0423\"></script>",
+      "after": "<script src=\"stage-bundle-head-edition.c4a58c3460424f1de474f6eb16ee673ef637f25f267c647a04a870348484b875.js\"></script>"
     },
     {
-      "before": "<script src=\"gamma-light-model.js?v=20261208-v0422\"></script>",
+      "before": "<script src=\"gamma-light-model.js?v=20261212-v0423\"></script>",
       "after": "<script src=\"stage-bundle-head-light.97a059967d9e4417626aa854852f1e1f328f0bce9533e66c1a0c8f95f2685162.js\"></script>"
     },
     {
-      "before": "<script src=\"stage-venues.js?v=20261208-v0422\"></script>\n<script src=\"stage-venue-lines.js?v=20261208-v0422\"></script>\n<script src=\"stage-front-shape.js?v=20261208-v0422\"></script>\n<script src=\"stage-venue-report.js?v=20261208-v0422\"></script>\n<script src=\"stage-samples/index.js?v=20261208-v0422\"></script>\n<script src=\"stage-samples/catalog.js?v=20261208-v0422\"></script>\n<script src=\"stage-set-model.js?v=20261208-v0422\"></script>\n<script src=\"stage-set-builder.js?v=20261208-v0422\"></script>\n<script src=\"stage-machinery.js?v=20261208-v0422\"></script>\n<script src=\"stage-virtual-room.js?v=20261208-v0422\"></script>\n<script src=\"stage-scrim.js?v=20261208-v0422\"></script>\n<script src=\"gamma-render-resolution.js?v=20261208-v0422\"></script>\n<script src=\"stage-first-person-loader.js?v=20261208-v0422\"></script>\n<script src=\"stage-fixture-body.js?v=20261208-v0422\"></script>\n<script src=\"stage-audio-store.js?v=20261208-v0422\"></script>\n<script src=\"stage-large-project-store.js?v=20261208-v0422\"></script>\n<script src=\"stage-project-backup-store.js?v=20261208-v0422\"></script>\n<script src=\"stage-storage-codec.js?v=20261208-v0422\"></script>\n<script src=\"stage-storage-recovery.js?v=20261208-v0422\"></script>\n<script src=\"stage-storage-hygiene.js?v=20261208-v0422\"></script>\n<script src=\"stage-storage-pressure.js?v=20261208-v0422\"></script>",
-      "after": "<script src=\"stage-bundle-body-before-manual.b8d1f824dc401d59d46a30d4c9176b2b16b18daa6935afe9934011fcd50676a5.js\"></script>"
+      "before": "<script src=\"stage-venues.js?v=20261212-v0423\"></script>\n<script src=\"stage-venue-lines.js?v=20261212-v0423\"></script>\n<script src=\"stage-front-shape.js?v=20261212-v0423\"></script>\n<script src=\"stage-venue-report.js?v=20261212-v0423\"></script>\n<script src=\"stage-samples/index.js?v=20261212-v0423\"></script>\n<script src=\"stage-samples/catalog.js?v=20261212-v0423\"></script>\n<script src=\"stage-set-model.js?v=20261212-v0423\"></script>\n<script src=\"stage-set-builder.js?v=20261212-v0423\"></script>\n<script src=\"stage-machinery.js?v=20261212-v0423\"></script>\n<script src=\"stage-virtual-room.js?v=20261212-v0423\"></script>\n<script src=\"stage-scrim.js?v=20261212-v0423\"></script>\n<script src=\"gamma-render-resolution.js?v=20261212-v0423\"></script>\n<script src=\"stage-first-person-loader.js?v=20261212-v0423\"></script>\n<script src=\"stage-fixture-body.js?v=20261212-v0423\"></script>\n<script src=\"stage-audio-store.js?v=20261212-v0423\"></script>\n<script src=\"stage-large-project-store.js?v=20261212-v0423\"></script>\n<script src=\"stage-project-backup-store.js?v=20261212-v0423\"></script>\n<script src=\"stage-storage-codec.js?v=20261212-v0423\"></script>\n<script src=\"stage-storage-recovery.js?v=20261212-v0423\"></script>\n<script src=\"stage-storage-hygiene.js?v=20261212-v0423\"></script>\n<script src=\"stage-storage-pressure.js?v=20261212-v0423\"></script>",
+      "after": "<script src=\"stage-bundle-body-before-manual.974380e2008b6417d9edf6b4a94ab73716166966805d9977f88a19dd7be86712.js\"></script>"
     },
     {
-      "before": "<script src=\"manual-gamma/edition-scope.js?v=20261208-v0422\"></script>",
+      "before": "<script src=\"manual-gamma/edition-scope.js?v=20261212-v0423\"></script>",
       "after": "<script src=\"stage-bundle-manual-scope.0537abee0b7acb692a76a4ed031825da3d1dc47c68cd17fe0346015a0099b5c3.js\"></script>"
     },
     {
-      "before": "<script src=\"manual-gamma/manual-meta.js?v=20261208-v0422\" data-manual-content=\"manual-gamma/manual-content.js?v=20261208-v0422\"></script>",
-      "after": "<script src=\"stage-bundle-manual-meta.d69e297cc5a1b298265dbfb097b1395b70e59fe068845d141463b31b5d7e2b34.js\" data-manual-content=\"manual-gamma/manual-content.js?v=20261208-v0422\"></script>"
+      "before": "<script src=\"manual-gamma/manual-meta.js?v=20261212-v0423\" data-manual-content=\"manual-gamma/manual-content.js?v=20261212-v0423\"></script>",
+      "after": "<script src=\"stage-bundle-manual-meta.0483120bcaae80a2b983ed8cdecd2b81a85e0a3c35dacc1bc5ccecc75d910178.js\" data-manual-content=\"manual-gamma/manual-content.js?v=20261212-v0423\"></script>"
     },
     {
-      "before": "<script src=\"stage-pwa.js?v=20261208-v0422\"></script>\n<script src=\"stage-lighting-plans.js?v=20261208-v0422\"></script>\n<script src=\"stage-lighting-plan-overlay.js?v=20261208-v0422\"></script>\n<script src=\"light-design/rig-engine.js?v=20261208-v0422\"></script>\n<script src=\"light-design/laser-effects.js?v=20261208-v0422\"></script>\n<script src=\"stage-light-eval.js?v=20261208-v0422\"></script>\n<script src=\"stage-light-receiver.js?v=20261208-v0422\"></script>\n<script src=\"stage-light-render.js?v=20261208-v0422\"></script>\n<script src=\"gamma-light-cue-overlay.js?v=20261208-v0422\"></script>\n<script src=\"gamma-range-fields.js?v=20261208-v0422\"></script>\n<script src=\"gamma-number-scrub.js?v=20261208-v0422\"></script>\n<script src=\"gamma-formation-presets.js?v=20261208-v0422\"></script>\n<script src=\"gamma-formation-model.js?v=20261208-v0422\"></script>\n<script src=\"stage-data-safety.js?v=20261208-v0422\"></script>\n<script src=\"stage-time-domain.js?v=20261208-v0422\"></script>\n<script src=\"stage-timecode.js?v=20261208-v0422\"></script>\n<script src=\"stage-q-link-model.js?v=20261208-v0422\"></script>\n<script src=\"gamma-link-issuer.js?v=20261208-v0422\"></script>\n<script src=\"stage-q-link-owner.js?v=20261208-v0422\"></script>\n<script src=\"stage-cue-sheet.js?v=20261208-v0422\"></script>\n<script src=\"docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261208-v0422\"></script>\n<script src=\"stage-light-panel-import.js?v=20261208-v0422\"></script>\n<script src=\"stage-scene-alternatives.js?v=20261208-v0422\"></script>\n<script src=\"gamma-assist-pair-contract.js?v=20261208-v0422\"></script>\n<script src=\"gamma-assist-pair.js?v=20261208-v0422\"></script>\n<script src=\"stage-music-cues.js?v=20261208-v0422\"></script>\n<script src=\"stage-shortcuts.js?v=20261208-v0422\"></script>\n<!-- U-12（2026-09-24）: 並べ替えの動き（一覧・タイムラインの段・セリフ画面の行で共有） -->\n<script src=\"stage-reorder-motion.js?v=20261208-v0422\"></script>\n<script src=\"stage-jog-reference.js?v=20261208-v0422\"></script>\n<script src=\"stage-performer-motion.js?v=20261208-v0422\"></script>\n<script src=\"stage-idle-motion.js?v=20261208-v0422\"></script>\n<script src=\"stage-performer-contour.js?v=20261208-v0422\"></script>\n<script src=\"stage-performer-body.js?v=20261208-v0422\"></script>\n<script src=\"gamma-ui.js?v=20261208-v0422\"></script>\n<script src=\"stage-point-source.js?v=20261208-v0422\"></script>\n<script src=\"stage-save-lifecycle.js?v=20261208-v0422\"></script>\n<script src=\"light-design/simple-lighting-model.js?v=20261208-v0422\"></script>",
-      "after": "<script src=\"stage-bundle-body-before-language-1.a1b0b6f7b21d56b0986b49afe4bee8263d13757d4182c4c290ed06228db73d9e.js\"></script>"
+      "before": "<script src=\"stage-pwa.js?v=20261212-v0423\"></script>\n<script src=\"stage-lighting-plans.js?v=20261212-v0423\"></script>\n<script src=\"stage-lighting-plan-overlay.js?v=20261212-v0423\"></script>\n<script src=\"light-design/rig-engine.js?v=20261212-v0423\"></script>\n<script src=\"light-design/laser-effects.js?v=20261212-v0423\"></script>\n<script src=\"stage-light-eval.js?v=20261212-v0423\"></script>\n<script src=\"stage-light-receiver.js?v=20261212-v0423\"></script>\n<script src=\"stage-light-render.js?v=20261212-v0423\"></script>\n<script src=\"gamma-light-cue-overlay.js?v=20261212-v0423\"></script>\n<script src=\"gamma-range-fields.js?v=20261212-v0423\"></script>\n<script src=\"gamma-number-scrub.js?v=20261212-v0423\"></script>\n<script src=\"gamma-formation-presets.js?v=20261212-v0423\"></script>\n<script src=\"gamma-formation-model.js?v=20261212-v0423\"></script>\n<script src=\"stage-data-safety.js?v=20261212-v0423\"></script>\n<script src=\"stage-time-domain.js?v=20261212-v0423\"></script>\n<script src=\"stage-timecode.js?v=20261212-v0423\"></script>\n<script src=\"stage-q-link-model.js?v=20261212-v0423\"></script>\n<script src=\"gamma-link-issuer.js?v=20261212-v0423\"></script>\n<script src=\"stage-q-link-owner.js?v=20261212-v0423\"></script>\n<script src=\"stage-cue-sheet.js?v=20261212-v0423\"></script>\n<script src=\"docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261212-v0423\"></script>\n<script src=\"stage-light-panel-import.js?v=20261212-v0423\"></script>\n<script src=\"stage-scene-alternatives.js?v=20261212-v0423\"></script>\n<script src=\"gamma-assist-pair-contract.js?v=20261212-v0423\"></script>\n<script src=\"gamma-assist-pair.js?v=20261212-v0423\"></script>\n<script src=\"stage-music-cues.js?v=20261212-v0423\"></script>\n<script src=\"stage-shortcuts.js?v=20261212-v0423\"></script>\n<!-- U-12（2026-09-24）: 並べ替えの動き（一覧・タイムラインの段・セリフ画面の行で共有） -->\n<script src=\"stage-reorder-motion.js?v=20261212-v0423\"></script>\n<script src=\"stage-jog-reference.js?v=20261212-v0423\"></script>\n<script src=\"stage-performer-motion.js?v=20261212-v0423\"></script>\n<script src=\"stage-idle-motion.js?v=20261212-v0423\"></script>\n<script src=\"stage-performer-contour.js?v=20261212-v0423\"></script>\n<script src=\"stage-performer-body.js?v=20261212-v0423\"></script>\n<script src=\"gamma-ui.js?v=20261212-v0423\"></script>\n<script src=\"stage-point-source.js?v=20261212-v0423\"></script>\n<script src=\"stage-save-lifecycle.js?v=20261212-v0423\"></script>\n<script src=\"light-design/simple-lighting-model.js?v=20261212-v0423\"></script>",
+      "after": "<script src=\"stage-bundle-body-before-language-1.45cbbe90a6d9a68a352adacf31020aa83d1adfc06a5898bf64caaf346fbc7b70.js\"></script>"
     },
     {
-      "before": "<script src=\"stage-run-of-show-distribution.js?v=20261208-v0422\"></script>\n<script src=\"stage-run-of-show-files.js?v=20261208-v0422\"></script>",
+      "before": "<script src=\"stage-run-of-show-distribution.js?v=20261212-v0423\"></script>\n<script src=\"stage-run-of-show-files.js?v=20261212-v0423\"></script>",
       "after": "<script src=\"stage-bundle-body-before-language-2.3492c318153e08fbb3e30146a1fd7baeebbe38f5aed4a0f33210252f8145c602.js\"></script>"
     },
     {
-      "before": "<script src=\"stage-run-of-show-model.js?v=20261208-v0422\"></script>\n<script src=\"stage-pose-data.js?v=20261208-v0422\"></script>\n<script src=\"stage-prop-shapes.js?v=20261208-v0422\"></script>",
+      "before": "<script src=\"stage-run-of-show-model.js?v=20261212-v0423\"></script>\n<script src=\"stage-pose-data.js?v=20261212-v0423\"></script>\n<script src=\"stage-prop-shapes.js?v=20261212-v0423\"></script>",
       "after": "<script src=\"stage-bundle-body-before-language-3.25af597d569b415fb35de55c85e40ac3d7a5c5f46a7542ae227e2753fcf9b2f5.js\"></script>"
     },
     {
-      "before": "<script src=\"stage-language-loader.js?v=20261208-v0422\"></script>",
-      "after": "<script src=\"stage-bundle-language-loader.62413032d765bdc33d5b7d9b38a50aeeb12c05228e6a5fbdfb1bd52d1e555283.js\"></script>"
+      "before": "<script src=\"stage-language-loader.js?v=20261212-v0423\"></script>",
+      "after": "<script src=\"stage-bundle-language-loader.b62552bd0e4435ffecf1ee4d6ad032ed515ec8e644350ab80b12fd7e4fa69fae.js\"></script>"
     },
     {
-      "before": "<script src=\"stage-reorder-warning.js?v=20261208-v0422\"></script>\n<script src=\"stage-venue-curtains.js?v=20261208-v0422\"></script>\n<script src=\"stage-metrics.js?v=20261208-v0422\"></script>\n<script src=\"stage-project-file.js?v=20261208-v0422\"></script>\n<script src=\"stage-welcome.js?v=20261208-v0422\"></script>\n<script src=\"gamma-undo-owner.js?v=20261208-v0422\"></script>\n<script src=\"stage-project-bridge.js?v=20261208-v0422\"></script>\n<script src=\"stage-project-library.js?v=20261208-v0422\"></script>\n<script src=\"stage-element-refs.js?v=20261208-v0422\"></script>\n<script src=\"stage-call-grid.js?v=20261208-v0422\"></script>\n<script src=\"stage-plan-fit.js?v=20261208-v0422\"></script>\n<script src=\"stage-backup-notice.js?v=20261208-v0422\"></script>\n<script src=\"stage-sketch.js?v=20261208-v0422\"></script>\n<script src=\"stage-scene-alternatives-ui.js?v=20261208-v0422\"></script>\n<script src=\"gamma-formation.js?v=20261208-v0422\"></script>\n<script src=\"stage-vox-panel.js?v=20261208-v0422\"></script>\n<script src=\"stage-script-editor.js?v=20261208-v0422\"></script>\n    <script src=\"stage-light-schedule.js?v=20261208-v0422\"></script>\n    <script src=\"stage-timeline.js?v=20261208-v0422\"></script>\n<script src=\"stage-session.js?v=20261208-v0422\"></script>\n<script src=\"stage-study-export.js?v=20261208-v0422\"></script>\n<script src=\"stage-study-reply.js?v=20261208-v0422\"></script>\n<script src=\"stage-study-reply-store.js?v=20261208-v0422\"></script>\n<script src=\"stage-study-pen.js?v=20261208-v0422\"></script>\n<script src=\"stage-study-sticky.js?v=20261208-v0422\"></script>\n<script src=\"stage-study-reply-import.js?v=20261208-v0422\"></script>\n<script src=\"stage-study-owner.js?v=20261208-v0422\"></script>\n<script src=\"stage-usage.js?v=20261208-v0422\"></script>\n<script src=\"stage-venue-underlay.js?v=20261208-v0422\"></script>\n<script src=\"stage-venue-editor.js?v=20261208-v0422\"></script>",
-      "after": "<script src=\"stage-bundle-body-after-language.db522bb6efae1c4507cec60b8b03f9f21e0779b0558e089a6ee60f6c956bfb40.js\"></script>"
+      "before": "<script src=\"stage-reorder-warning.js?v=20261212-v0423\"></script>\n<script src=\"stage-venue-curtains.js?v=20261212-v0423\"></script>\n<script src=\"stage-metrics.js?v=20261212-v0423\"></script>\n<script src=\"stage-project-file.js?v=20261212-v0423\"></script>\n<script src=\"stage-welcome.js?v=20261212-v0423\"></script>\n<script src=\"gamma-undo-owner.js?v=20261212-v0423\"></script>\n<script src=\"stage-project-bridge.js?v=20261212-v0423\"></script>\n<script src=\"stage-project-library.js?v=20261212-v0423\"></script>\n<script src=\"stage-element-refs.js?v=20261212-v0423\"></script>\n<script src=\"stage-call-grid.js?v=20261212-v0423\"></script>\n<script src=\"stage-plan-fit.js?v=20261212-v0423\"></script>\n<script src=\"stage-backup-notice.js?v=20261212-v0423\"></script>\n<script src=\"stage-sketch.js?v=20261212-v0423\"></script>\n<script src=\"stage-scene-alternatives-ui.js?v=20261212-v0423\"></script>\n<script src=\"gamma-formation.js?v=20261212-v0423\"></script>\n<script src=\"stage-vox-panel.js?v=20261212-v0423\"></script>\n<script src=\"stage-script-editor.js?v=20261212-v0423\"></script>\n    <script src=\"stage-light-schedule.js?v=20261212-v0423\"></script>\n    <script src=\"stage-timeline.js?v=20261212-v0423\"></script>\n<script src=\"stage-session.js?v=20261212-v0423\"></script>\n<script src=\"stage-study-export.js?v=20261212-v0423\"></script>\n<script src=\"stage-study-reply.js?v=20261212-v0423\"></script>\n<script src=\"stage-study-reply-store.js?v=20261212-v0423\"></script>\n<script src=\"stage-study-pen.js?v=20261212-v0423\"></script>\n<script src=\"stage-study-sticky.js?v=20261212-v0423\"></script>\n<script src=\"stage-study-reply-import.js?v=20261212-v0423\"></script>\n<script src=\"stage-study-owner.js?v=20261212-v0423\"></script>\n<script src=\"stage-usage.js?v=20261212-v0423\"></script>\n<script src=\"stage-venue-underlay.js?v=20261212-v0423\"></script>\n<script src=\"stage-venue-editor.js?v=20261212-v0423\"></script>",
+      "after": "<script src=\"stage-bundle-body-after-language.aa12d87b0a4504c408ceaa0cecd733dc35a9fa5b9745b112456111223b7052a8.js\"></script>"
     },
     {
-      "before": "<script src=\"stage-field-run-model.js?v=20261208-v0422\"></script>\n<script src=\"stage-field-run-store.js?v=20261208-v0422\"></script>\n<script src=\"stage-field-run-package.js?v=20261208-v0422\"></script>\n<script src=\"stage-field-run-transport.js?v=20261208-v0422\"></script>\n<script src=\"stage-field-run-checkpoint.js?v=20261208-v0422\"></script>\n<script src=\"stage-field-run-console.js?v=20261208-v0422\"></script>\n<script src=\"stage-run-of-show-pane.js?v=20261208-v0422\"></script>\n<script src=\"gamma-workspace.js?v=20261208-v0422\"></script>\n<script src=\"gamma-feature-search.js?v=20261208-v0422\"></script>\n<script src=\"gamma-mobile.js?v=20261208-v0422\"></script>\n<script src=\"stage-venue-preview.js?v=20261208-v0422\"></script>\n<script src=\"stage-venue-viewpoints.js?v=20261208-v0422\"></script>",
-      "after": "<script src=\"stage-bundle-body-after-field-css-1.5be5900672f4d8380b512804d5bf61debf84c6247bb0a409c82d1e1a8a9f62a4.js\"></script>"
+      "before": "<script src=\"stage-field-run-model.js?v=20261212-v0423\"></script>\n<script src=\"stage-field-run-store.js?v=20261212-v0423\"></script>\n<script src=\"stage-field-run-package.js?v=20261212-v0423\"></script>\n<script src=\"stage-field-run-transport.js?v=20261212-v0423\"></script>\n<script src=\"stage-field-run-checkpoint.js?v=20261212-v0423\"></script>\n<script src=\"stage-field-run-console.js?v=20261212-v0423\"></script>\n<script src=\"stage-run-of-show-pane.js?v=20261212-v0423\"></script>\n<script src=\"gamma-workspace.js?v=20261212-v0423\"></script>\n<script src=\"gamma-feature-search.js?v=20261212-v0423\"></script>\n<script src=\"gamma-mobile.js?v=20261212-v0423\"></script>\n<script src=\"stage-venue-preview.js?v=20261212-v0423\"></script>\n<script src=\"stage-venue-viewpoints.js?v=20261212-v0423\"></script>",
+      "after": "<script src=\"stage-bundle-body-after-field-css-1.5d7fd1c42f35a2e05ee8ec7f8a9de82de6273cf46b264f02fa055fe0983c065d.js\"></script>"
     },
     {
-      "before": "<script src=\"run-of-show/timing.js?v=20261208-v0422\"></script>",
+      "before": "<script src=\"run-of-show/timing.js?v=20261212-v0423\"></script>",
       "after": "<script src=\"stage-bundle-body-after-field-css-2.bec39f12e3df29b217a67942679c238c6c9224b1e0a770049eaef90e5df79eb0.js\"></script>"
     },
     {
-      "before": "<script src=\"stage-show-overview.js?v=20261208-v0422\"></script>\n<!-- Cloudflare Web Analytics: Pages only; runtime gate excludes Mac and shared Worker. -->\n<script src=\"stage-web-analytics.js?v=20261208-v0422\"></script>\n<script src=\"gamma-header-fit.js?v=20261208-v0422\"></script>\n<script src=\"gamma-appearance.js?v=20261208-v0422\"></script>",
-      "after": "<script src=\"stage-bundle-body-after-field-css-3.202781a3608f0e9dd408b429db27fff7a8c559ccf79372aafdf9caf96ffab548.js\"></script>"
+      "before": "<script src=\"stage-show-overview.js?v=20261212-v0423\"></script>\n<!-- Cloudflare Web Analytics: Pages only; runtime gate excludes Mac and shared Worker. -->\n<script src=\"stage-web-analytics.js?v=20261212-v0423\"></script>\n<script src=\"gamma-header-fit.js?v=20261212-v0423\"></script>\n<script src=\"gamma-appearance.js?v=20261212-v0423\"></script>",
+      "after": "<script src=\"stage-bundle-body-after-field-css-3.80fb1161611b5e9a2dfbb855101ff8198e9bfc48c57f13ddc03e148e58dec66c.js\"></script>"
     },
     {
-      "before": "<link rel=\"stylesheet\" href=\"style.css?v=20261208-v0422\">",
-      "after": "<link rel=\"stylesheet\" href=\"stage-bundle-base.b685f39ca63f831be29b447248bf6799f82a9824364be7cef4b3f8c0c74acfbb.css\" data-stage-css-sources=\"style.css?v=20261208-v0422\">"
+      "before": "<link rel=\"stylesheet\" href=\"style.css?v=20261212-v0423\">",
+      "after": "<link rel=\"stylesheet\" href=\"stage-bundle-base.fb592fb0e0eced99f439e9b16c843f760529df98449af80cc29901818d5c2295.css\" data-stage-css-sources=\"style.css?v=20261212-v0423\">"
     },
     {
-      "before": "<link rel=\"stylesheet\" href=\"gamma-ui-tokens.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"gamma.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-welcome.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"gamma-mobile.css?v=20261208-v0422\">",
-      "after": "<link rel=\"stylesheet\" href=\"stage-bundle-head-before-light.b11649cad002ddf64bf1ca2c813e0ce9ff93f4972f980f263b7e1f4bec02eb6b.css\" data-stage-css-sources=\"gamma-ui-tokens.css?v=20261208-v0422 gamma.css?v=20261208-v0422 stage-welcome.css?v=20261208-v0422 gamma-mobile.css?v=20261208-v0422\">"
+      "before": "<link rel=\"stylesheet\" href=\"gamma-ui-tokens.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"gamma.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-welcome.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"gamma-mobile.css?v=20261212-v0423\">",
+      "after": "<link rel=\"stylesheet\" href=\"stage-bundle-head-before-light.255fd21e9e2c0483cf789886c14220f0675bbe64e676aca94b145b1bb9f45dc0.css\" data-stage-css-sources=\"gamma-ui-tokens.css?v=20261212-v0423 gamma.css?v=20261212-v0423 stage-welcome.css?v=20261212-v0423 gamma-mobile.css?v=20261212-v0423\">"
     },
     {
-      "before": "<link rel=\"stylesheet\" href=\"gamma-formation.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-scene-alternatives.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-vox-panel.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-panel-columns.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-panel-bottom.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-script-editor.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-venue-preview.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-venue-viewpoints.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-run-of-show.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-timecode.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-q-link.css?v=20261208-v0422\">\n<link rel=\"stylesheet\" href=\"stage-show-overview.css?v=20261208-v0422\">",
-      "after": "<link rel=\"stylesheet\" href=\"stage-bundle-head-after-light.a18cfeb0403a6983ad02b69c1aba2492614a0194d96844df2fe15dbc1de366bf.css\" data-stage-css-sources=\"gamma-formation.css?v=20261208-v0422 stage-scene-alternatives.css?v=20261208-v0422 stage-vox-panel.css?v=20261208-v0422 stage-panel-columns.css?v=20261208-v0422 stage-panel-bottom.css?v=20261208-v0422 stage-script-editor.css?v=20261208-v0422 stage-venue-preview.css?v=20261208-v0422 stage-venue-viewpoints.css?v=20261208-v0422 stage-run-of-show.css?v=20261208-v0422 stage-timecode.css?v=20261208-v0422 stage-q-link.css?v=20261208-v0422 stage-show-overview.css?v=20261208-v0422\">"
+      "before": "<link rel=\"stylesheet\" href=\"gamma-formation.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-scene-alternatives.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-vox-panel.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-panel-columns.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-panel-bottom.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-script-editor.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-venue-preview.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-venue-viewpoints.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-run-of-show.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-timecode.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-q-link.css?v=20261212-v0423\">\n<link rel=\"stylesheet\" href=\"stage-show-overview.css?v=20261212-v0423\">",
+      "after": "<link rel=\"stylesheet\" href=\"stage-bundle-head-after-light.368fbb075ef1cfc1f7ec8ad56bf8d136e59437570b86b8e0fa373e9e489cfaae.css\" data-stage-css-sources=\"gamma-formation.css?v=20261212-v0423 stage-scene-alternatives.css?v=20261212-v0423 stage-vox-panel.css?v=20261212-v0423 stage-panel-columns.css?v=20261212-v0423 stage-panel-bottom.css?v=20261212-v0423 stage-script-editor.css?v=20261212-v0423 stage-venue-preview.css?v=20261212-v0423 stage-venue-viewpoints.css?v=20261212-v0423 stage-run-of-show.css?v=20261212-v0423 stage-timecode.css?v=20261212-v0423 stage-q-link.css?v=20261212-v0423 stage-show-overview.css?v=20261212-v0423\">"
     },
     {
-      "before": "<link rel=\"stylesheet\" href=\"stage-field-run.css?v=20261208-v0422\">",
-      "after": "<link rel=\"stylesheet\" href=\"stage-bundle-field.abe3a0c820e9d04bafcee1655ae8bd324132d053e220de16db302d2f0b019d2d.css\" data-stage-css-sources=\"stage-field-run.css?v=20261208-v0422\">"
+      "before": "<link rel=\"stylesheet\" href=\"stage-field-run.css?v=20261212-v0423\">",
+      "after": "<link rel=\"stylesheet\" href=\"stage-bundle-field.abe3a0c820e9d04bafcee1655ae8bd324132d053e220de16db302d2f0b019d2d.css\" data-stage-css-sources=\"stage-field-run.css?v=20261212-v0423\">"
     }
   ],
   "swCoreBefore": [
     "./assets/brand/logo-jp-gamma-inline-white.svg",
     "./company.html",
-    "./docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261208-v0422",
+    "./docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261212-v0423",
     "./download/subscriber-guidance.js",
-    "./field-frame.html?v=20261208-v0422",
-    "./gamma-appearance.js?v=20261208-v0422",
+    "./field-frame.html?v=20261212-v0423",
+    "./gamma-appearance.js?v=20261212-v0423",
     "./gamma-assist-check-core.js",
-    "./gamma-assist-check-core.js?v=20261208-v0422",
+    "./gamma-assist-check-core.js?v=20261212-v0423",
     "./gamma-assist-check.css",
-    "./gamma-assist-check.css?v=20261208-v0422",
+    "./gamma-assist-check.css?v=20261212-v0423",
     "./gamma-assist-check.js",
-    "./gamma-assist-check.js?v=20261208-v0422",
-    "./gamma-assist-ops.js?v=20261208-v0422",
-    "./gamma-assist-ops2.js?v=20261208-v0422",
-    "./gamma-assist-pair-contract.js?v=20261208-v0422",
+    "./gamma-assist-check.js?v=20261212-v0423",
+    "./gamma-assist-ops.js?v=20261212-v0423",
+    "./gamma-assist-ops2.js?v=20261212-v0423",
+    "./gamma-assist-pair-contract.js?v=20261212-v0423",
     "./gamma-assist-pair-ui.js",
-    "./gamma-assist-pair-ui.js?v=20261208-v0422",
+    "./gamma-assist-pair-ui.js?v=20261212-v0423",
     "./gamma-assist-pair.js",
-    "./gamma-assist-pair.js?v=20261208-v0422",
-    "./gamma-assist.css?v=20261208-v0422",
-    "./gamma-assist.js?v=20261208-v0422",
-    "./gamma-editions.js?v=20261208-v0422",
-    "./gamma-feature-search.js?v=20261208-v0422",
-    "./gamma-formation-model.js?v=20261208-v0422",
-    "./gamma-formation-presets.js?v=20261208-v0422",
-    "./gamma-formation.css?v=20261208-v0422",
-    "./gamma-formation.js?v=20261208-v0422",
-    "./gamma-header-fit.js?v=20261208-v0422",
-    "./gamma-light-cue-overlay.js?v=20261208-v0422",
-    "./gamma-light-model.js?v=20261208-v0422",
-    "./gamma-link-issuer.js?v=20261208-v0422",
-    "./gamma-mobile.css?v=20261208-v0422",
-    "./gamma-mobile.js?v=20261208-v0422",
-    "./gamma-number-scrub.js?v=20261208-v0422",
-    "./gamma-range-fields.js?v=20261208-v0422",
-    "./gamma-render-resolution.js?v=20261208-v0422",
-    "./gamma-select.css?v=20261208-v0422",
-    "./gamma-ui-i18n.js?v=20261208-v0422",
-    "./gamma-ui-tokens.css?v=20261208-v0422",
-    "./gamma-ui.js?v=20261208-v0422",
-    "./gamma-undo-owner.js?v=20261208-v0422",
-    "./gamma-workspace.js?v=20261208-v0422",
-    "./gamma.css?v=20261208-v0422",
+    "./gamma-assist-pair.js?v=20261212-v0423",
+    "./gamma-assist.css?v=20261212-v0423",
+    "./gamma-assist.js?v=20261212-v0423",
+    "./gamma-editions.js?v=20261212-v0423",
+    "./gamma-feature-search.js?v=20261212-v0423",
+    "./gamma-formation-model.js?v=20261212-v0423",
+    "./gamma-formation-presets.js?v=20261212-v0423",
+    "./gamma-formation.css?v=20261212-v0423",
+    "./gamma-formation.js?v=20261212-v0423",
+    "./gamma-header-fit.js?v=20261212-v0423",
+    "./gamma-light-cue-overlay.js?v=20261212-v0423",
+    "./gamma-light-model.js?v=20261212-v0423",
+    "./gamma-link-issuer.js?v=20261212-v0423",
+    "./gamma-mobile.css?v=20261212-v0423",
+    "./gamma-mobile.js?v=20261212-v0423",
+    "./gamma-number-scrub.js?v=20261212-v0423",
+    "./gamma-range-fields.js?v=20261212-v0423",
+    "./gamma-render-resolution.js?v=20261212-v0423",
+    "./gamma-select.css?v=20261212-v0423",
+    "./gamma-ui-i18n.js?v=20261212-v0423",
+    "./gamma-ui-tokens.css?v=20261212-v0423",
+    "./gamma-ui.js?v=20261212-v0423",
+    "./gamma-undo-owner.js?v=20261212-v0423",
+    "./gamma-workspace.js?v=20261212-v0423",
+    "./gamma.css?v=20261212-v0423",
     "./icons/stage-sketch-180.png",
     "./icons/stage-sketch-192.png",
     "./icons/stage-sketch-512.png",
-    "./light-design/laser-effects.js?v=20261208-v0422",
-    "./light-design/rig-engine.js?v=20261208-v0422",
-    "./light-design/simple-lighting-model.js?v=20261208-v0422",
+    "./light-design/laser-effects.js?v=20261212-v0423",
+    "./light-design/rig-engine.js?v=20261212-v0423",
+    "./light-design/simple-lighting-model.js?v=20261212-v0423",
     "./manual-gamma/booklet.js",
     "./manual-gamma/edition-scope.js",
-    "./manual-gamma/edition-scope.js?v=20261208-v0422",
-    "./manual-gamma/manual-content.js?v=20261208-v0422",
-    "./manual-gamma/manual-meta.js?v=20261208-v0422",
-    "./public/ai-json/AI_MANUAL_ja.md?v=20261208-v0422",
-    "./public/ai-json/ai-json-check.browser.js?v=20261208-v0422",
-    "./run-of-show/timing.js?v=20261208-v0422",
+    "./manual-gamma/edition-scope.js?v=20261212-v0423",
+    "./manual-gamma/manual-content.js?v=20261212-v0423",
+    "./manual-gamma/manual-meta.js?v=20261212-v0423",
+    "./public/ai-json/AI_MANUAL_ja.md?v=20261212-v0423",
+    "./public/ai-json/ai-json-check.browser.js?v=20261212-v0423",
+    "./run-of-show/timing.js?v=20261212-v0423",
     "./run.html",
-    "./stage-audio-store.js?v=20261208-v0422",
-    "./stage-backup-notice.js?v=20261208-v0422",
-    "./stage-call-grid.js?v=20261208-v0422",
-    "./stage-cue-sheet.js?v=20261208-v0422",
-    "./stage-data-safety.js?v=20261208-v0422",
+    "./stage-audio-store.js?v=20261212-v0423",
+    "./stage-backup-notice.js?v=20261212-v0423",
+    "./stage-call-grid.js?v=20261212-v0423",
+    "./stage-cue-sheet.js?v=20261212-v0423",
+    "./stage-data-safety.js?v=20261212-v0423",
     "./stage-distribution-differences.js",
-    "./stage-element-refs.js?v=20261208-v0422",
-    "./stage-field-run-checkpoint.js?v=20261208-v0422",
-    "./stage-field-run-console.js?v=20261208-v0422",
-    "./stage-field-run-frame.js?v=20261208-v0422",
-    "./stage-field-run-model.js?v=20261208-v0422",
-    "./stage-field-run-package.js?v=20261208-v0422",
-    "./stage-field-run-store.js?v=20261208-v0422",
-    "./stage-field-run-transport.js?v=20261208-v0422",
-    "./stage-field-run.css?v=20261208-v0422",
+    "./stage-element-refs.js?v=20261212-v0423",
+    "./stage-field-run-checkpoint.js?v=20261212-v0423",
+    "./stage-field-run-console.js?v=20261212-v0423",
+    "./stage-field-run-frame.js?v=20261212-v0423",
+    "./stage-field-run-model.js?v=20261212-v0423",
+    "./stage-field-run-package.js?v=20261212-v0423",
+    "./stage-field-run-store.js?v=20261212-v0423",
+    "./stage-field-run-transport.js?v=20261212-v0423",
+    "./stage-field-run.css?v=20261212-v0423",
     "./stage-file-autosave.js",
-    "./stage-file-autosave.js?v=20261208-v0422",
-    "./stage-first-person-loader.js?v=20261208-v0422",
-    "./stage-fixture-body.js?v=20261208-v0422",
-    "./stage-front-shape.js?v=20261208-v0422",
-    "./stage-i18n.ja.js?v=20261208-v0422",
-    "./stage-i18n.js?v=20261208-v0422",
-    "./stage-idle-motion.js?v=20261208-v0422",
-    "./stage-jog-reference.js?v=20261208-v0422",
-    "./stage-language-loader.js?v=20261208-v0422",
-    "./stage-large-project-store.js?v=20261208-v0422",
-    "./stage-light-eval.js?v=20261208-v0422",
-    "./stage-light-panel-import.js?v=20261208-v0422",
-    "./stage-light-receiver.js?v=20261208-v0422",
-    "./stage-light-render.js?v=20261208-v0422",
-    "./stage-light-schedule.js?v=20261208-v0422",
-    "./stage-lighting-plan-overlay.js?v=20261208-v0422",
-    "./stage-lighting-plans.js?v=20261208-v0422",
-    "./stage-machinery.js?v=20261208-v0422",
-    "./stage-metrics.js?v=20261208-v0422",
-    "./stage-music-cues.js?v=20261208-v0422",
-    "./stage-panel-bottom.css?v=20261208-v0422",
-    "./stage-panel-columns.css?v=20261208-v0422",
-    "./stage-performer-body.js?v=20261208-v0422",
-    "./stage-performer-contour.js?v=20261208-v0422",
-    "./stage-performer-motion.js?v=20261208-v0422",
-    "./stage-plan-fit.js?v=20261208-v0422",
-    "./stage-point-source.js?v=20261208-v0422",
-    "./stage-pose-data.js?v=20261208-v0422",
-    "./stage-project-backup-store.js?v=20261208-v0422",
-    "./stage-project-bridge.js?v=20261208-v0422",
-    "./stage-project-file.js?v=20261208-v0422",
-    "./stage-project-library.js?v=20261208-v0422",
-    "./stage-prompt-i18n.js?v=20261208-v0422",
-    "./stage-prop-shapes.js?v=20261208-v0422",
-    "./stage-pwa.js?v=20261208-v0422",
-    "./stage-q-link-model.js?v=20261208-v0422",
-    "./stage-q-link-owner.js?v=20261208-v0422",
-    "./stage-q-link.css?v=20261208-v0422",
-    "./stage-rehearsal-export.js?v=20261208-v0422",
-    "./stage-reorder-motion.js?v=20261208-v0422",
-    "./stage-reorder-warning.js?v=20261208-v0422",
-    "./stage-run-of-show-distribution.js?v=20261208-v0422",
-    "./stage-run-of-show-files.js?v=20261208-v0422",
-    "./stage-run-of-show-model.js?v=20261208-v0422",
-    "./stage-run-of-show-pane.js?v=20261208-v0422",
-    "./stage-run-of-show.css?v=20261208-v0422",
-    "./stage-runtime.js?v=20261208-v0422",
-    "./stage-samples/catalog.js?v=20261208-v0422",
-    "./stage-samples/index.js?v=20261208-v0422",
-    "./stage-save-lifecycle.js?v=20261208-v0422",
-    "./stage-scene-alternatives-ui.js?v=20261208-v0422",
-    "./stage-scene-alternatives.css?v=20261208-v0422",
-    "./stage-scene-alternatives.js?v=20261208-v0422",
-    "./stage-scrim.js?v=20261208-v0422",
-    "./stage-script-editor.css?v=20261208-v0422",
-    "./stage-script-editor.js?v=20261208-v0422",
-    "./stage-session.js?v=20261208-v0422",
-    "./stage-set-builder.js?v=20261208-v0422",
-    "./stage-set-model.js?v=20261208-v0422",
-    "./stage-shortcuts.js?v=20261208-v0422",
-    "./stage-show-overview.css?v=20261208-v0422",
-    "./stage-show-overview.js?v=20261208-v0422",
-    "./stage-sketch.js?v=20261208-v0422",
+    "./stage-file-autosave.js?v=20261212-v0423",
+    "./stage-first-person-loader.js?v=20261212-v0423",
+    "./stage-fixture-body.js?v=20261212-v0423",
+    "./stage-front-shape.js?v=20261212-v0423",
+    "./stage-i18n.ja.js?v=20261212-v0423",
+    "./stage-i18n.js?v=20261212-v0423",
+    "./stage-idle-motion.js?v=20261212-v0423",
+    "./stage-jog-reference.js?v=20261212-v0423",
+    "./stage-language-loader.js?v=20261212-v0423",
+    "./stage-large-project-store.js?v=20261212-v0423",
+    "./stage-light-eval.js?v=20261212-v0423",
+    "./stage-light-panel-import.js?v=20261212-v0423",
+    "./stage-light-receiver.js?v=20261212-v0423",
+    "./stage-light-render.js?v=20261212-v0423",
+    "./stage-light-schedule.js?v=20261212-v0423",
+    "./stage-lighting-plan-overlay.js?v=20261212-v0423",
+    "./stage-lighting-plans.js?v=20261212-v0423",
+    "./stage-machinery.js?v=20261212-v0423",
+    "./stage-metrics.js?v=20261212-v0423",
+    "./stage-music-cues.js?v=20261212-v0423",
+    "./stage-panel-bottom.css?v=20261212-v0423",
+    "./stage-panel-columns.css?v=20261212-v0423",
+    "./stage-performer-body.js?v=20261212-v0423",
+    "./stage-performer-contour.js?v=20261212-v0423",
+    "./stage-performer-motion.js?v=20261212-v0423",
+    "./stage-plan-fit.js?v=20261212-v0423",
+    "./stage-point-source.js?v=20261212-v0423",
+    "./stage-pose-data.js?v=20261212-v0423",
+    "./stage-project-backup-store.js?v=20261212-v0423",
+    "./stage-project-bridge.js?v=20261212-v0423",
+    "./stage-project-file.js?v=20261212-v0423",
+    "./stage-project-library.js?v=20261212-v0423",
+    "./stage-prompt-i18n.js?v=20261212-v0423",
+    "./stage-prop-shapes.js?v=20261212-v0423",
+    "./stage-pwa.js?v=20261212-v0423",
+    "./stage-q-link-model.js?v=20261212-v0423",
+    "./stage-q-link-owner.js?v=20261212-v0423",
+    "./stage-q-link.css?v=20261212-v0423",
+    "./stage-rehearsal-export.js?v=20261212-v0423",
+    "./stage-reorder-motion.js?v=20261212-v0423",
+    "./stage-reorder-warning.js?v=20261212-v0423",
+    "./stage-run-of-show-distribution.js?v=20261212-v0423",
+    "./stage-run-of-show-files.js?v=20261212-v0423",
+    "./stage-run-of-show-model.js?v=20261212-v0423",
+    "./stage-run-of-show-pane.js?v=20261212-v0423",
+    "./stage-run-of-show.css?v=20261212-v0423",
+    "./stage-runtime.js?v=20261212-v0423",
+    "./stage-samples/catalog.js?v=20261212-v0423",
+    "./stage-samples/index.js?v=20261212-v0423",
+    "./stage-save-lifecycle.js?v=20261212-v0423",
+    "./stage-scene-alternatives-ui.js?v=20261212-v0423",
+    "./stage-scene-alternatives.css?v=20261212-v0423",
+    "./stage-scene-alternatives.js?v=20261212-v0423",
+    "./stage-scrim.js?v=20261212-v0423",
+    "./stage-script-editor.css?v=20261212-v0423",
+    "./stage-script-editor.js?v=20261212-v0423",
+    "./stage-session.js?v=20261212-v0423",
+    "./stage-set-builder.js?v=20261212-v0423",
+    "./stage-set-model.js?v=20261212-v0423",
+    "./stage-shortcuts.js?v=20261212-v0423",
+    "./stage-show-overview.css?v=20261212-v0423",
+    "./stage-show-overview.js?v=20261212-v0423",
+    "./stage-sketch.js?v=20261212-v0423",
     "./stage-sketch.webmanifest",
-    "./stage-storage-codec.js?v=20261208-v0422",
-    "./stage-storage-hygiene.js?v=20261208-v0422",
-    "./stage-storage-pressure.js?v=20261208-v0422",
-    "./stage-storage-recovery.js?v=20261208-v0422",
-    "./stage-study-export.js?v=20261208-v0422",
-    "./stage-study-owner.js?v=20261208-v0422",
-    "./stage-study-pen.js?v=20261208-v0422",
-    "./stage-study-reply-import.js?v=20261208-v0422",
-    "./stage-study-reply-store.js?v=20261208-v0422",
-    "./stage-study-reply.js?v=20261208-v0422",
+    "./stage-storage-codec.js?v=20261212-v0423",
+    "./stage-storage-hygiene.js?v=20261212-v0423",
+    "./stage-storage-pressure.js?v=20261212-v0423",
+    "./stage-storage-recovery.js?v=20261212-v0423",
+    "./stage-study-export.js?v=20261212-v0423",
+    "./stage-study-owner.js?v=20261212-v0423",
+    "./stage-study-pen.js?v=20261212-v0423",
+    "./stage-study-reply-import.js?v=20261212-v0423",
+    "./stage-study-reply-store.js?v=20261212-v0423",
+    "./stage-study-reply.js?v=20261212-v0423",
     "./stage-study-scene-keys.js",
-    "./stage-study-sticky.js?v=20261208-v0422",
-    "./stage-study.css?v=20261208-v0422",
-    "./stage-time-domain.js?v=20261208-v0422",
-    "./stage-timecode.css?v=20261208-v0422",
-    "./stage-timecode.js?v=20261208-v0422",
-    "./stage-timeline.js?v=20261208-v0422",
-    "./stage-usage.js?v=20261208-v0422",
-    "./stage-venue-curtains.js?v=20261208-v0422",
-    "./stage-venue-editor.js?v=20261208-v0422",
-    "./stage-venue-lines.js?v=20261208-v0422",
-    "./stage-venue-preview.css?v=20261208-v0422",
-    "./stage-venue-preview.js?v=20261208-v0422",
-    "./stage-venue-report.js?v=20261208-v0422",
-    "./stage-venue-underlay.js?v=20261208-v0422",
-    "./stage-venue-viewpoints.css?v=20261208-v0422",
-    "./stage-venue-viewpoints.js?v=20261208-v0422",
-    "./stage-venues.js?v=20261208-v0422",
-    "./stage-virtual-room.js?v=20261208-v0422",
-    "./stage-vox-panel.css?v=20261208-v0422",
-    "./stage-vox-panel.js?v=20261208-v0422",
-    "./stage-web-analytics.js?v=20261208-v0422",
-    "./stage-welcome.css?v=20261208-v0422",
-    "./stage-welcome.js?v=20261208-v0422",
+    "./stage-study-sticky.js?v=20261212-v0423",
+    "./stage-study.css?v=20261212-v0423",
+    "./stage-time-domain.js?v=20261212-v0423",
+    "./stage-timecode.css?v=20261212-v0423",
+    "./stage-timecode.js?v=20261212-v0423",
+    "./stage-timeline.js?v=20261212-v0423",
+    "./stage-usage.js?v=20261212-v0423",
+    "./stage-venue-curtains.js?v=20261212-v0423",
+    "./stage-venue-editor.js?v=20261212-v0423",
+    "./stage-venue-lines.js?v=20261212-v0423",
+    "./stage-venue-preview.css?v=20261212-v0423",
+    "./stage-venue-preview.js?v=20261212-v0423",
+    "./stage-venue-report.js?v=20261212-v0423",
+    "./stage-venue-underlay.js?v=20261212-v0423",
+    "./stage-venue-viewpoints.css?v=20261212-v0423",
+    "./stage-venue-viewpoints.js?v=20261212-v0423",
+    "./stage-venues.js?v=20261212-v0423",
+    "./stage-virtual-room.js?v=20261212-v0423",
+    "./stage-vox-panel.css?v=20261212-v0423",
+    "./stage-vox-panel.js?v=20261212-v0423",
+    "./stage-web-analytics.js?v=20261212-v0423",
+    "./stage-welcome.css?v=20261212-v0423",
+    "./stage-welcome.js?v=20261212-v0423",
     "./stage.html",
-    "./storage-recovery-ui.js?v=20261208-v0422",
+    "./storage-recovery-ui.js?v=20261212-v0423",
     "./storage-recovery.html",
-    "./style.css?v=20261208-v0422"
+    "./style.css?v=20261212-v0423"
   ],
   "rewritten": [
     {
       "path": "stage.html",
-      "bytes": 348989,
-      "sha256": "d25328709c3c307de19475f798ffcc67d46ee5995497f4e746ab04eecf5a62c7",
-      "unsealedSha256": "f1a1af489a6b2dae8a44ae393690c356b3c2ebc7d2383903a859432a9866392a"
+      "bytes": 350717,
+      "sha256": "92a3481f54bf17fd0ffdf86c5576cec8a916fab485e71a79c7dc736dd8ab69af",
+      "unsealedSha256": "e2e2ada5fc47dd626dd59f5da34981b82e1d9e772fc7a0de4256e9ed16f8376d"
     },
     {
       "path": "company.html",
-      "bytes": 355068,
-      "sha256": "f5375513ad0d6dc936b96788d4d90adae5b68e8c9efa11853ba7504fe65db0b0",
-      "unsealedSha256": "013c05c5ea6e4303ff9294a53d23fd3025bc79713a84440a7f3b50f6a17912c7"
+      "bytes": 356796,
+      "sha256": "109dc19cdabca19f2bc66ca69f683e4c88495f111b330416d9f9308c2ba7c72a",
+      "unsealedSha256": "40e8a2e8eb76acbb9bd418b73e246c47e8b4e9a4f27e7f5dc5c09da6a9c5d512"
     },
     {
       "path": "run.html",
-      "bytes": 349065,
-      "sha256": "086fa88ad9663f6ca339b642b0c7fe83d66160b36933d0a9b728e4c17dd19e47",
-      "unsealedSha256": "02676ae9fbbe03705e05e7ab5937439606c6618e8ee75ee086db641f7bf72d7d"
+      "bytes": 350793,
+      "sha256": "1d17130d5c0308c41c469b1c7ee19e1ea59441631af3e7ad4930c35a19977335",
+      "unsealedSha256": "7d982a828965bfeb90eb57aabd1ee3a1bb27bbc351ab1f420cc08fe4d83f67ee"
     },
     {
       "path": "storage-recovery.html",
       "bytes": 9211,
-      "sha256": "d13c56cafaf1b69bf1a7e511923a9fa0de8812f160735896a5f5763f50aebc23",
-      "unsealedSha256": "19f53797d946bd3b50119fd728fe55cd3191024e7dd11566a185b24ae89f9330"
+      "sha256": "5c37528af0013c177453ac25c939c63d82ca699a03850312e5fe43faa3ee9b8d",
+      "unsealedSha256": "8a3f0c240e4ed8a24a3d83cced9513aa08bb2f71b76982cc98ca40aed98b578e"
     },
     {
       "path": "stage-sw.js",
-      "bytes": 42170,
-      "sha256": "7de5ebf8aca03c40fd7d9e0d81bbdeee82158b3d46f6558201c264a7171a8f6a"
+      "bytes": 75233,
+      "sha256": "c65a824c6ee3467bc4ca17e5433203b01c77ecfd2fc21f7f7e6ba7d8a4e1a3ce"
     }
   ]
 }

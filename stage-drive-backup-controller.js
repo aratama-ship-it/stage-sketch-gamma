@@ -7,6 +7,7 @@
 })(typeof globalThis==='object'?globalThis:this,function(root){
   'use strict';
   const HISTORY_MS=10*60*1000;
+  const RESET_WRITE_WAIT_MS=5000;
   const fail=code=>{throw Object.assign(new Error(code),{code});};
   function create({env=root,browser,store,scheduler,autosave,fileApi,host,repository,clock,policy=()=>({}),onState=()=>{}}){
     if(!browser || !store || !scheduler || !autosave?.validateDocument || !fileApi?.unpack
@@ -14,6 +15,20 @@
       || typeof host.preparePackage!=='function' || !repository || typeof repository.put!=='function'
       || !clock || typeof clock.wallNow!=='function')fail('invalid-adapter');
     let active=null,candidate=null,epoch=0,sequence=0,status={state:'disabled'};
+    const generationWrites = new Set();
+    let resetWriteWait = null;
+    function isWaitingForResetWrites() { return resetWriteWait !== null; }
+    function waitForResetWrites() {
+      if (!generationWrites.size) return null;
+      if (resetWriteWait) return resetWriteWait;
+      let timer;
+      const deadline = new Promise(resolve => { timer = clock.setTimeout(resolve, RESET_WRITE_WAIT_MS); });
+      resetWriteWait = Promise.race([Promise.allSettled(generationWrites), deadline]).finally(() => {
+        resetWriteWait = null;
+        clock.clearTimeout(timer);
+      });
+      return resetWriteWait;
+    }
     function publish(state,code=null,extra={}){
       status=Object.freeze({...(['queued','saving','stopped'].includes(state)?status:{}),state,code,...extra});try{onState(status);}catch(_){}return status;
     }
@@ -55,17 +70,21 @@
       }
     }
     async function write(binding,receipt,guard,{initial=false}={}){
-      if(!guard())fail('stale-context');
+      if(!guard() || host.resetting?.())fail('stale-context');
       await host.assertExclusive?.(binding.destination);if(!guard())fail('stale-context');
       const now=clock.wallNow(),history=initial || receipt.manual===true || !binding.lastHistory || now-binding.lastHistory>=HISTORY_MS;
       const needPackage=initial || receipt.audioChanged===true || receipt.manual===true || !binding.lastPackageAttempt || now-binding.lastPackageAttempt>=HISTORY_MS;
       const p=needPackage?await packageFor(receipt,guard):{blob:null,code:null};
       if(needPackage && guard())binding.lastPackageAttempt=p.code==='saved-state-differs'?0:now;
       if(!guard())fail('stale-context');
-      await host.assertExclusive?.(binding.destination);if(!guard())fail('stale-context');
-      const result=await store.writeGeneration({adapter:browser.adapter(binding.destination),identity:binding.identity,
+      await host.assertExclusive?.(binding.destination);if(!guard() || host.resetting?.())fail('stale-context');
+      const generationWrite=store.writeGeneration({adapter:browser.adapter(binding.destination),identity:binding.identity,
         receipt,isCurrent:()=>guard(),hash,newId:()=>env.crypto.randomUUID(),timestamp:()=>new Date(clock.wallNow()).toISOString(),
         validateDocument:autosave.validateDocument,packageBlob:p.blob,validatePackage,validatePreviousPackage:validateRestoredPackage,lock,history,...policy()});
+      generationWrites.add(generationWrite);
+      let result;
+      try { result=await generationWrite; }
+      finally { generationWrites.delete(generationWrite); }
       if(!guard())fail('stale-context');
       if(needPackage){binding.packageError=p.code;binding.packageBlocked=result.packageDeferred || Boolean(p.code);}
       // Keep a skipped ZIP visible across JSON-only saves, until a subsequent
@@ -215,7 +234,7 @@
     function cancelSelection(){candidate=null;}
     function failed(){queue.disable();epoch++;active=null;candidate=null;publish('stopped','ordinary-save-failed');}
     function disable(){queue.disable();epoch++;active=null;candidate=null;publish('disabled');}
-    return Object.freeze({selectFromGesture,activate,restore,reconnectFromGesture,persisted,backupNow,listRestoreCandidates,listOrphans,readRestoreCandidate,pause,cancelSelection,failed,disable,state:()=>status});
+    return Object.freeze({selectFromGesture,activate,restore,reconnectFromGesture,persisted,backupNow,listRestoreCandidates,listOrphans,readRestoreCandidate,pause,cancelSelection,failed,disable,waitForResetWrites,isWaitingForResetWrites,state:()=>status});
   }
   return Object.freeze({HISTORY_MS,create});
 });

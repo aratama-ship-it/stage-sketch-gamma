@@ -2112,8 +2112,7 @@
    *     自作の劇場が持つ視点（viewpoints・viewPositions）は、取り込む側に無ければ引き継ぐ。
    *   options.addedLabelSuffix … id が重なって別の id で足すとき、名前に付ける（同じ名前が並ばないように）。
    * ショーのファイルを開いたときの取り込み（stage-sketch.js）は options を渡さない＝今までどおり足すだけ。 */
-  const importVenues = (incoming, options = {}) => {
-    const current = readLibrary();
+  const planVenueImport = (current, incoming, options = {}) => {
     const occupied = new Set(VENUES_V2.map((venue) => venue.id));
     current.forEach((venue) => occupied.add(venue.id));
     const replaceIds = new Set(Array.isArray(options.replaceIds) ? options.replaceIds : []);
@@ -2153,11 +2152,17 @@
       current.push(venue);
       added.push(clone(venue));
     });
-    if (added.length && !writeLibrary(current)) {
-      return { venues: [], idMap: {}, replaced: [], imported: 0, skipped: skipped + added.length, error: "write-failed" };
-    }
-    if (added.length) notifyLibraryChanged();
     return { venues: added, idMap, replaced, imported: added.length, skipped };
+  };
+
+  const importVenues = (incoming, options) => {
+    const current = readLibrary();
+    const result = planVenueImport(current, incoming, options);
+    if (result.imported && !writeLibrary(current)) {
+      return { venues: [], idMap: {}, replaced: [], imported: 0, skipped: result.skipped + result.imported, error: "write-failed" };
+    }
+    if (result.imported) notifyLibraryChanged();
+    return result;
   };
 
   const migrateLegacyDrafts = () => {
@@ -2409,6 +2414,7 @@
         return venue ? clone(venue) : null;
       },
       importVenues,
+      previewImportVenues: incoming => planVenueImport(readLibrary(), incoming),
       exportDocument: () => ({
         kind: "shosai-stage-venue-library",
         version: 1,

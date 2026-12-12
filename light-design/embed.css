@@ -95,15 +95,7 @@ html[data-gamma-embedded] .gamma-light-actions .gearbtn {
     grid-row: 3;
   }
 }
-/* 修正バッチ 2026-10-07 #13（本人指示）: 照明デザイン（move）の上部の帯は1段。左のアイコン群は折り返さず縮めない。
- * シーン送りは同じ段に置き、入り切らないときは app.js の fitFigbar() が data-fit を順に変える:
- *   center … 窓の中央（今までの広い幅と同じ）
- *   right  … 左のアイコン群と右の再生の間に置く（左の残りの幅の中央）。キュー名は「…」で切る
- *   norun  … 描画時間の文字を隠す（広い幅のときだけ出す）
- *   noname … キュー名と「シーン」の語、⊞ も隠す（シーンの一覧は番号を押して開く）
- *   nums   … 番号「1-2 ｜ Q3」だけ。番号を押すとシーンの一覧、送りは ↑↓←→ のキー
- *   wrap   … どれも入らないときだけ（実測ではおよそ 900px 前後より狭いとき）シーン送りを2段目の中央へ。
- * 旧（2026-10-06 #8）: 901〜1520px（英語は〜1800px）でシーン送りを2段目へ落としていた＝やめた。 */
+/* 左の切替は折り返さず、右の保存・再生と別の列を使う。 */
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar > .fb:first-child,
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar > .fb:first-child .showtoggles { flex-wrap: nowrap; }
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar > .fb:first-child { grid-column: 1; grid-row: 1; }
@@ -111,29 +103,55 @@ html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar { column-gap: 10
 /* 段を試している間（fitFigbar）に帯の最小幅が .body を押し広げ、その幅で図のキャンバスが作られて戻らなくなるのを防ぐ
    （1440→1100 へ縮めたとき、帯が窓より68px広いまま残った・2026-10-07 実測）。帯と本文は窓の幅を超えない。 */
 html[data-gamma-embedded] .body, html[data-gamma-embedded] .figbar { min-width: 0; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar { grid-template: minmax(max(34px, 2.4 * clamp(13px,1.1vw,16px)), auto) auto / max-content repeat(2, var(--icon-sm,34px)) minmax(0, 1fr) max-content; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar > #scenerow {
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active .figbar { grid-template: minmax(max(34px, 2.4 * (clamp(13px,1.1vw,16px) + var(--light-ui-text-increase))), auto) auto / max-content repeat(2, var(--icon-sm,34px)) minmax(0, 1fr) max-content; }
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active .figbar > #scenerow {
   display: grid !important; grid-area: 1 / 2 / 3 / -1; grid-template: subgrid / subgrid;
   align-self: stretch; align-items: start; gap: normal 12px;
 }
-html[data-gamma-embedded][data-gamma-light-mode="move"] #scenenav { grid-area: 1 / 1 / 2 / -1; align-items: start; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] #scenerow > :is(#q-prev,#q-next,#qnow) { grid-row: 2; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .gamma-light-actions { grid-area: 2 / -2; }
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active #scenenav { grid-area: 1 / 1 / 2 / -1; align-items: start; }
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active #scenerow > :is(#q-prev,#q-next,#qnow) { grid-row: 2; }
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active .gamma-light-actions { grid-area: 2 / -2; }
+/* 詳細では題の長さで矢印が動かないよう、送りの列を番号と操作の幅から決める。 */
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figbar {
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+}
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figbar > #scenerow {
+  display: grid; grid-area: 1 / 2; gap: 8px;
+  grid-template-columns: minmax(min-content, 1fr) repeat(2, var(--icon-sm,34px)) minmax(min-content, 1fr);
+}
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .gamma-light-actions { grid-area: 1 / 3; }
 /* 描画時間の桁が変わっても、右列から中央の送りを押し動かさない。 */
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar .gamma-light-actions #runtime-status {
   flex: none; width: 18em; overflow: hidden; text-overflow: ellipsis;
 }
 html[data-gamma-embedded][data-gamma-light-mode="move"] #qsep { display: none; }
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="norun"] #runtime-status,
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="noheading"] #runtime-status,
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="compact"] #runtime-status,
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="noname"] #runtime-status,
 html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="nums"] #runtime-status,
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] #runtime-status {
+html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar:is([data-fit="wrap"],[data-fit="stack"]) #runtime-status {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] { grid-template-columns: repeat(2, var(--icon-sm,34px)) minmax(0, 1fr) max-content; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] > #scenerow { grid-column: 1 / -1; grid-row: 2 / 4; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] > .fb:first-child { grid-column: 1 / 4; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] .figbar[data-fit="wrap"] .gamma-light-actions { grid-row: 1; }
+/* Keep the mode buttons and their group name when the visible heading takes room from the titles. */
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figbar:is([data-fit="noheading"],[data-fit="compact"],[data-fit="wrap"],[data-fit="stack"]) .simple-mode-choice > strong {
+  display: none;
+}
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active .figbar[data-fit="wrap"] { grid-template-columns: repeat(2, var(--icon-sm,34px)) minmax(0, 1fr) max-content; }
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active .figbar[data-fit="wrap"] > #scenerow { grid-column: 1 / -1; grid-row: 2 / 4; }
+/* この段は右端に操作群がないので、キュー表記は矢印より右の全幅を使う。 */
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active .figbar[data-fit="wrap"] #qnow { grid-column: 3 / -1; }
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active .figbar[data-fit="wrap"] > .fb:first-child { grid-column: 1 / 4; }
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active .figbar[data-fit="wrap"] .gamma-light-actions { grid-row: 1; }
+/* 極端に狭い幅でも送りは一緒に移し、左右の操作群の場所を確保する。 */
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figbar:is([data-fit="wrap"],[data-fit="stack"]) {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figbar:is([data-fit="wrap"],[data-fit="stack"]) > #scenerow {
+  grid-area: 2 / 1 / auto / -1; overflow-x: auto;
+}
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figbar[data-fit="wrap"] .gamma-light-actions { grid-area: 1 / 2; }
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figbar[data-fit="stack"] .gamma-light-actions { grid-area: 3 / 1 / auto / -1; }
 
 /* 修正バッチ 2026-10-07 #14: 状態の行（未適用・控え・警告）は灯体情報パネルの最下部、操作の結果（#insp-log）の上。 */
 html[data-gamma-embedded] #panel-insp .gamma-light-state-row {
@@ -273,6 +291,7 @@ html[data-gamma-embedded] .figgrid .light-figure-tools>.light-figure-fit,.figgri
 .light-figure-viewport.is-panning,.light-figure-viewport.is-panning>canvas{cursor:grabbing}
 .light-column-resize{display:none;position:absolute;top:0;bottom:0;width:var(--gamma-gap,8px);cursor:col-resize;touch-action:none;z-index:5;outline-offset:-2px}
 .figgrid.detail-columns:not([data-solo])>.light-column-resize{display:block}
+@media(max-width:600px){.figgrid.detail-columns:not([data-solo])>.light-column-resize{display:none}}
 .light-column-resize::before,.simple-column-resize::before{content:"";position:absolute;inset:0 calc(50% - 1px);background:var(--line-dark)}
 .light-column-resize:hover::before,.light-column-resize:focus-visible::before,.simple-column-resize:hover::before,.simple-column-resize:focus-visible::before{background:var(--brass)}
 #light-left-resize{left:var(--detail-left-width)}
@@ -370,6 +389,9 @@ html[data-gamma-light-mode=move] .figgrid[data-solo=side] > .leftcol { display:n
 .light-panel-right[hidden] { display:none!important; }
 html[data-gamma-light-mode=move] :is(.leftcol,.light-panel-right) > .gamma-stack-column { box-sizing:border-box; flex:0 0 auto; width:100%; min-width:0; }
 html[data-gamma-light-mode=move] .gamma-stack-column > .gamma-stack-panel { flex:0 0 auto!important; }
+html[data-gamma-embedded][data-gamma-light-mode=move]:not(.simple-light-active) :is(#panel-lxq,#panel-insp) {
+  border-width:1px 0 0;
+}
 html[data-gamma-light-mode=move][data-light-panel-style=single][data-light-panel-side=right] .figgrid.detail-columns:not([data-solo]) { grid-template-columns:minmax(0,var(--detail-mid-width)) var(--detail-right-width); }
 html[data-gamma-light-mode=move][data-light-panel-style=single][data-light-panel-side=right] .figgrid.detail-columns:not([data-solo]) > :is(.planwrap,.sec.front) { grid-column:1; }
 html[data-gamma-light-mode=move][data-light-panel-style=single][data-light-panel-side=right] .figgrid.detail-columns:not([data-solo]) > :is(.leftcol,.sec.side.l) { grid-column:2; }
@@ -377,9 +399,9 @@ html[data-gamma-light-mode=move][data-light-panel-style=single][data-light-panel
 html[data-gamma-light-mode=move] .figgrid.detail-columns[data-solo=plan] { grid-template-columns:var(--detail-left-width) minmax(0,1fr) var(--detail-right-width); gap:var(--gamma-gap); }
 html[data-gamma-light-mode=move] .figgrid.detail-columns[data-solo=plan] > .planwrap { width:100%!important; max-width:100%; min-width:0; justify-self:stretch; }
 html[data-gamma-light-mode=move][data-light-panel-style=single][data-light-panel-side=right] #light-left-resize { left:auto; right:var(--detail-right-width); }
-/* U2 N-17: stage scene typography; the scene title yields before the cue title. */
-html[data-gamma-embedded] #scenerow :is(.sno,.sno b,.sno-name,.qnow,.qcue,.qnow em,.qdraft) {
-  font-family:var(--sans); font-size:clamp(13px,1.1vw,16px);font-weight:500;
+/* U2 N-17: stage scene typography. */
+html[data-gamma-embedded] #scenerow :is(.sno,.sno b,.sno-name,.qnow,.qcue,.qcue-word,.qnow em,.qdraft) {
+  font-family:var(--sans); font-size:calc(clamp(13px,1.1vw,16px) + var(--light-ui-text-increase));font-weight:500;
   line-height:1.2;letter-spacing:.06em;font-style:normal;color:var(--milk);font-variant-numeric:tabular-nums;
 }
 html[data-gamma-embedded] #scenerow .sno-word {color:var(--milk-dim)}
@@ -387,22 +409,60 @@ html[data-gamma-embedded] #scenerow .sno-name {display:block;min-width:0;max-wid
 html[data-gamma-embedded] #scenerow .sno :is(b,.sno-word) {flex:none}
 html[data-gamma-embedded][data-gamma-light-mode="move"] #scenerow :is(.sno,.qnow) { flex: 1 1 0; width: auto; text-align: start; }
 html[data-gamma-embedded][data-gamma-light-mode="move"] #scenerow .qnow { min-height: var(--icon-sm,34px); align-items: center; }
-html[data-gamma-embedded][data-gamma-light-mode="move"] #scenerow :is(.sno-name,.qnow em,.qdraft) { max-width: none; overflow: visible; text-overflow: unset; white-space: normal; overflow-wrap: anywhere; }
+html[data-gamma-embedded][data-gamma-light-mode="move"].simple-light-active #scenerow :is(.sno-name,.qnow em,.qdraft) { max-width: none; overflow: visible; text-overflow: unset; white-space: normal; overflow-wrap: anywhere; }
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) #scenerow :is(.sno-name,.qnow em,.qdraft) {
+  flex: 1 1 0; contain: inline-size; min-width: 1em; max-width: none;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 描画時間と見出しを外す間も、両方の題に省略記号と数文字の場所を空ける。 */
+html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figbar:is([data-fit="center"],[data-fit="norun"],[data-fit="noheading"]) #scenerow :is(.sno-name,.qnow em,.qdraft) {
+  min-width: 3em;
+}
 html[data-gamma-embedded] #scenerow :is(.sno,.scenenav) {min-width:0}
 
 html[data-gamma-embedded] .figbar[data-fit="center"] #scenerow .qnow em {max-width:none}
 
-/* N-10: use the existing modal-card minimum and selected-diagram height.
-   The panel, rather than the window, determines how many readable cards fit. */
+/* Text in the fixture and cue lists and the editing bars, using their existing bases. */
+#panel-fixtures .filters { flex-wrap:wrap; }
+#panel-fixtures .filters button { flex:1 0 auto; }
+html[data-gamma-embedded] :is(#panel-fixtures,#panel-lxq) .ptitle {
+  font-size:calc(var(--fs-5) + var(--light-ui-text-increase));
+}
+html[data-gamma-embedded] :is(#panel-fixtures,#panel-lxq) .gamma-stack-head .gamma-stack-title {
+  font-size:calc(var(--gamma-small-text,var(--fs-3)) + var(--light-ui-text-increase));
+}
+html[data-gamma-embedded] #panel-fixtures .search {
+  font-size:calc(var(--fs-4) + var(--light-ui-text-increase));
+}
+html[data-gamma-embedded] #panel-fixtures .filters button {
+  font-size:calc(var(--fs-3) + var(--light-ui-text-increase));
+}
+html[data-gamma-embedded] .figbar :is(.simple-mode-choice > strong,.fb > b),
+html[data-gamma-embedded] .figbar .gamma-light-actions #runtime-status {
+  font-size:calc(11px + var(--light-ui-text-increase));
+}
+html[data-gamma-embedded] .figbar .simple-mode-choice :is(.showtoggles button,#simple-playback-open) {
+  font-size:calc(var(--fs-3) + var(--light-ui-text-increase));
+}
+html[data-gamma-embedded] .figbar .gamma-light-actions :is(#apply,#simple-adopt) {
+  font-size:calc(var(--fs-4) + var(--light-ui-text-increase));
+}
+html[data-gamma-embedded] #panelhead-actions .transport .btn.xfer {
+  font-size:calc(var(--fs-3) + var(--light-ui-text-increase));
+}
+
+/* 3 cards × 132px + 2 gaps × 7px + 4px list padding. */
+.slp-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@container slp-pane (min-width:414px) {
+  .slp-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
 html[data-gamma-embedded] .slp-list {
-  --slp-card-min:132px;
   --slp-card-height:88px;
   --slp-diagram-height:58px;
   --slp-card-gap:7px;
   --slp-label-gap:4px;
   --slp-card-inset:4px;
   --slp-card-bottom:6px;
-  grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--slp-card-min)),1fr));
   gap:var(--slp-card-gap);
 }
 html[data-gamma-embedded] .slp-list .slp-card {
@@ -425,7 +485,13 @@ html[data-gamma-embedded] .slp-list .slp-card b {
   font-size:var(--fs-4,12px);
   line-height:1.5;
   text-align:center;
-  white-space:nowrap;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  overflow-wrap:anywhere;
   overflow:hidden;
   text-overflow:ellipsis;
 }
+
+
+#front-curtain-options > button { min-width: var(--ctrl-lg,44px); min-height: var(--ctrl-lg,44px); }

@@ -158,7 +158,8 @@
   }
   env.addEventListener('stageSketchProject:driveBackup',event=>{if(native())publish(event.detail);});
   renderStatus();void refresh();
-  return Object.freeze({refresh,persisted:receipt=>{if(!native()&&!paused)controller.persisted(receipt);},failed:()=>controller.failed(),render:renderStatus});
+  return Object.freeze({refresh,persisted:receipt=>{if(!native()&&!paused)controller.persisted(receipt);},failed:()=>controller.failed(),render:renderStatus,
+   waitForResetWrites:controller.waitForResetWrites,isWaitingForResetWrites:controller.isWaitingForResetWrites});
  }
  root.STAGE_DRIVE_BACKUP_UI=Object.freeze({create});
 })(typeof globalThis==='object'?globalThis:this);

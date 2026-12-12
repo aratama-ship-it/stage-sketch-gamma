@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html data-public-mac-zip="false" lang="ja">
 <head>
-<script src="../stage-runtime.js?v=20261208-v0422"></script>
+<script src="../stage-runtime.js?v=20261212-v0423"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="stage-sketch-gamma-manual" content="2026-09-25">
@@ -26,11 +26,11 @@
   --radius-s: 2px; --radius-m: 4px;
   --shadow-paper: 0 1px 0 rgba(0,0,0,.5), 0 12px 40px rgba(0,0,0,.45);
   --dur-fast: 160ms; --dur-slow: 240ms; --ease: cubic-bezier(.2,.7,.2,1);
-  --side-w: 272px; --paper-w: 760px; --finder-h: 48px;
+  --side-w: 272px; --paper-w: 840px;
 }
 @media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur-slow: 0ms; } }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--finder-h) + 40px); }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 40px; }
 body { background: var(--desk); color: var(--ink); font-family: var(--sans); font-size: var(--fs-body); line-height: 1.9; min-height: 100vh; }
 body::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse 120% 90% at 50% 0%, rgba(240,231,214,.05), transparent 60%); }
 .skip { position: absolute; left: -999px; top: 8px; background: var(--paper); color: var(--ink); padding: 6px 12px; z-index: 50; }
@@ -48,8 +48,9 @@ a { color: var(--rust-deep); }
 .side-title { display: block; font-family: var(--serif); font-size: 18px; letter-spacing: .06em; color: var(--paper); text-decoration: none; font-weight: 600; }
 .side-title:hover { color: var(--gold); }
 .side-note { color: var(--desk-text); margin-top: 6px; font-size: 11.5px; }
-.toc-tools { display: flex; gap: var(--sp-2); margin: var(--sp-3) 0 var(--sp-2); }
+.toc-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-3) 0 var(--sp-2); }
 .toc-tools button { appearance: none; background: none; border: 1px solid var(--desk-line); color: var(--desk-text); font: 11px/1.4 var(--sans); padding: 3px 8px; cursor: pointer; border-radius: var(--radius-s); min-height: 28px; }
+#toc-open-all, #toc-close-all { white-space: nowrap; }
 .toc-tools button:hover { color: var(--paper); border-color: var(--brass); }
 .toc { list-style: none; }
 .toc > li { border-top: 1px solid var(--desk-line); }
@@ -88,11 +89,11 @@ a { color: var(--rust-deep); }
 html[lang="en"] body { line-height: 1.75; }
 html[lang="en"] .toc-ch > a, html[lang="en"] .chapter > h2, html[lang="en"] .sec h3 { letter-spacing: 0; }
 
-/* ---------- 検索（紙の上端に貼り付く） ---------- */
-.finder { position: sticky; top: 0; z-index: 20; background: var(--paper); padding: var(--sp-3) 0 var(--sp-2); margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-bottom: 1px solid var(--paper-line); }
+/* ---------- 検索（目次の言語ボタンの下） ---------- */
+.finder { position: sticky; top: 0; z-index: 20; background: var(--paper); padding: var(--sp-3) var(--sp-2) var(--sp-2); margin-bottom: var(--sp-2); border-bottom: 1px solid var(--paper-line); }
 .finder .row { display: flex; align-items: center; gap: var(--sp-2); position: relative; }
 .finder .row::before { content: "⌕"; font-size: 18px; color: var(--ink-soft); line-height: 1; }
-.finder input { flex: 1; font: 16px/1.5 var(--sans); color: var(--ink); background: transparent; border: none; border-bottom: 1px solid var(--ink-soft); padding: 6px 2px; border-radius: 0; min-height: 36px; }
+.finder input { flex: 1; font: 16px/1.5 var(--sans); color: var(--ink); background: transparent; border: none; border-bottom: 1px solid var(--ink-soft); padding: 6px 2px; border-radius: 0; min-width: 0; min-height: 36px; }
 .finder input:focus { outline: none; border-bottom-color: var(--rust); }
 .finder input::placeholder { color: var(--ink-soft); opacity: .75; }
 .finder input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
@@ -125,7 +126,7 @@ html[lang="en"] .toc-ch > a, html[lang="en"] .chapter > h2, html[lang="en"] .sec
 .chapter > h2 { font-family: var(--serif); font-weight: 600; font-size: var(--fs-h2); letter-spacing: .08em; line-height: 1.5; margin-bottom: var(--sp-2); }
 .chapter > h2 .cno { display: block; font-size: 11.5px; letter-spacing: .3em; color: var(--rust-deep); margin-bottom: 8px; font-family: var(--sans); font-weight: 400; }
 .chapter > .ch-lead { color: var(--ink-soft); font-size: var(--fs-small); line-height: 1.8; margin-bottom: var(--sp-2); }
-.sec { margin-top: var(--sp-6); scroll-margin-top: calc(var(--finder-h) + 40px); }
+.sec { margin-top: var(--sp-6); scroll-margin-top: 40px; }
 .sec.is-flash { animation: flash var(--dur-slow) var(--ease) 2 alternate; }
 @keyframes flash { from { box-shadow: inset 4px 0 0 var(--rust); } to { box-shadow: inset 4px 0 0 transparent; } }
 .sec h3 { font-family: var(--serif); font-weight: 600; font-size: var(--fs-h3); letter-spacing: .05em; line-height: 1.6; margin-bottom: var(--sp-2); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -264,6 +265,19 @@ dialog.lightbox button { appearance: none; background: none; border: 1px solid v
       <button type="button" id="toc-close-all" data-t="closeAll">すべて閉じる</button>
       <button type="button" id="lang-switch" lang="en">English</button>
     </div>
+    <div class="finder" id="finder">
+      <div class="row">
+        <label for="find" class="skip" data-t="findLabel">この冊子から引く</label>
+        <input id="find" type="search" autocomplete="off" spellcheck="false" data-ta="placeholder:placeholder" aria-controls="results" aria-expanded="false" role="combobox" aria-autocomplete="list">
+        <kbd class="hint" data-ta="title:slashHint">/</kbd>
+        <button type="button" class="clear" id="find-clear" data-t="clear" data-ta="aria-label:clearAria">✕ 消す</button>
+      </div>
+      <div class="meta">
+        <span id="find-count" role="status" aria-live="polite"></span>
+        <label><input type="checkbox" id="find-filter"> <span data-t="filter">当たった節だけ残す</span></label>
+      </div>
+      <div class="results" id="results" role="listbox" data-ta="aria-label:results"></div>
+    </div>
     <ol class="toc" id="toc"></ol>
     <div class="side-foot">
       <a href="../stage.html" target="_blank" rel="noopener" data-t="openApp">舞台スケッチγを開く ↗</a>
@@ -280,20 +294,6 @@ dialog.lightbox button { appearance: none; background: none; border: 1px solid v
         <p class="sub" id="head-sub"></p>
         <p class="version-note" id="version-note" hidden></p>
       </header>
-
-      <div class="finder" id="finder">
-        <div class="row">
-          <label for="find" class="skip" data-t="findLabel">この冊子から引く</label>
-          <input id="find" type="search" autocomplete="off" spellcheck="false" data-ta="placeholder:placeholder" aria-controls="results" aria-expanded="false" role="combobox" aria-autocomplete="list">
-          <kbd class="hint" data-ta="title:slashHint">/</kbd>
-          <button type="button" class="clear" id="find-clear" data-t="clear" data-ta="aria-label:clearAria">✕ 消す</button>
-        </div>
-        <div class="meta">
-          <span id="find-count" role="status" aria-live="polite"></span>
-          <label><input type="checkbox" id="find-filter"> <span data-t="filter">当たった節だけ残す</span></label>
-        </div>
-        <div class="results" id="results" role="listbox" data-ta="aria-label:results"></div>
-      </div>
 
       <div class="body" id="body"></div>
       <p class="nohit" id="nohit" data-t="nohit"></p>
@@ -314,6 +314,6 @@ dialog.lightbox button { appearance: none; background: none; border: 1px solid v
 <script type="text/plain" id="manual-chapter-files">const FILES = ["00-front", "01-start", "02-screen", "03-show-scenes", "04-cast", "05-venue", "06-machinery", "07-lighting", "08-drawing", "09-time-cues", "10-3d", "11-export-share", "12-prefs", "13-devices", "14-help", "15-appendix"];</script>
 <script src="booklet.js"></script>
 <!-- Cloudflare Web Analytics: Pages only. -->
-<script src="../stage-web-analytics.js?v=20261208-v0422"></script>
+<script src="../stage-web-analytics.js?v=20261212-v0423"></script>
 </body>
 </html>

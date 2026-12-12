@@ -135,19 +135,41 @@ function fixtureStates(cue,rig,dims,id){
  if(!part||['mirrorball','laser','off'].includes(o.patternId)||part.fixtureIds.length<2)return [];
  const states=P.fixtureStates(rig,dims,part,o);
  const active=P.parts(rig).filter(p=>part.partIds.includes(p.id)&&metadata(cue,rig,p.id).patternId!=='off');
- const on=new Set(active.flatMap(p=>P.savedFixtureIds(cue,p)));
+ const live=new Set(active.flatMap(p=>p.fixtureIds.filter(fid=>cue?.lights?.[fid]?.on===true)));
+ const selected=new Set(active.flatMap(p=>P.savedFixtureIds(cue,p)));
+ const adjusted=detailAdjusted(cue,rig,id);
+ const count=adjusted?live.size:states.filter(state=>selected.has(state.id)).length;
+ const mixedReason=mixed(cue,rig,id)
+  ? floorGroup(id)?'転がしの設定が灯体ごとに違います。詳細で調整してください':'左右で違う設定です。詳細で調整してください'
+  : '';
+ const grouped=adjusted&&(cue.groups||[]).some(g=>g.members?.some(fid=>part.fixtureIds.includes(fid)));
  for(const state of states){
-  if(!active.some(p=>p.fixtureIds.includes(state.id))){state.available=false;state.reason='左右の選択対象外';}
-  state.on=on.has(state.id);
+  const source=active.find(p=>p.fixtureIds.includes(state.id));
+  if(!source){state.available=false;state.reason='左右の選択対象外';}
+  // Keep the authored selection available while the current cue is muted.
+  state.on=selected.has(state.id);
+  state.currentOn=live.has(state.id);
+  state.last=(adjusted?state.currentOn:state.on)&&count<=1;
+  state.toggleReason=mixedReason||state.reason;
+  if(!state.toggleReason&&adjusted){
+   const light=cue.lights?.[state.id],meta=cue.simpleComposition?.parts?.[source.id];
+   if(grouped)state.toggleReason='組の効果がある位置です。詳細で調整してください';
+   else if(cue.simpleComposition&&cue.simpleComposition.version!==1)state.toggleReason='新しい形式の明かりです。詳細で確認してください';
+   else if(typeof light?.on!=='boolean'||(meta?.gainBase&&!source.fixtureIds.some(fid=>live.has(fid))))
+    state.toggleReason='詳細で調整済みのため、詳細画面で編集してください。';
+  }
  }
  return states;
 }
+const lastFixtureReason='最後の1台は消せません。レイヤーをOFFにしてください';
 function setFixtureEnabled(base,rig,dims,pieces,id,fid,on){
- if(mixed(base,rig,id))throw Error(floorGroup(id)?'転がしの設定が灯体ごとに違います。詳細で調整してください':'左右で違う設定です。詳細で調整してください');
- if(detailAdjusted(base,rig,id))throw Error('詳細で調整済みのため、詳細画面で編集してください。');
- const states=fixtureStates(base,rig,dims,id),state=states.find(f=>f.id===fid);
- if(!state?.available)throw Error(state?.reason||'灯体の選択を確認してください');
- if(!on&&state.on&&states.filter(f=>f.on).length<=1)throw Error('最後の1台は消せません。レイヤーをOFFにしてください');
+ const state=fixtureStates(base,rig,dims,id).find(f=>f.id===fid);
+ if(!state||state.toggleReason)throw Error(state?.toggleReason||'灯体の選択を確認してください');
+ if(!on&&state.last)throw Error(lastFixtureReason);
+ if(detailAdjusted(base,rig,id)){
+  const part=P.parts(rig).find(p=>p.fixtureIds.includes(fid));
+  return P.setDetailedFixtureEnabled(base,rig,part,fid,on);
+ }
  const disabled=new Set(meta(base,rig,id).disabledFixtureIds||[]);if(on)disabled.delete(fid);else disabled.add(fid);
  const keys=ids(rig,id).filter(key=>metadata(base,rig,key).patternId!=='off');
  const selection=new Set(P.parts(rig).filter(p=>keys.includes(p.id)).flatMap(p=>P.savedFixtureIds(base,p)));
@@ -170,5 +192,5 @@ function gain(base,rig,id,level){let cue=base;for(const key of ids(rig,id).filte
 function remove(base,rig,dims,pieces,id){return compose(base,rig,dims,pieces,id,{...P.defaults(),patternId:'off'},'both');}
 // The catalog belongs to the composition model; B3 can extend it without a second UI list.
 function functions(){return P.patterns.filter(p=>!p.hidden).map(p=>({...p,name:p.displayName||p.name}));}
-root.GAMMA_PART_LIGHTING_FLOW=Object.freeze({SS,LASERS,FLOOR_FRONT,FLOOR_BACK,floorGroup,fixtureStates,setFixtureEnabled,laserSide,parts,ids,meta,occupied,enabled,direction,mixed,detailAdjusted,compose,patch,setEnabled,gain,remove,functions});
+root.GAMMA_PART_LIGHTING_FLOW=Object.freeze({SS,LASERS,FLOOR_FRONT,FLOOR_BACK,floorGroup,fixtureStates,setFixtureEnabled,lastFixtureReason,laserSide,parts,ids,meta,occupied,enabled,direction,mixed,detailAdjusted,compose,patch,setEnabled,gain,remove,functions});
 })(typeof window==='undefined'?globalThis:window);

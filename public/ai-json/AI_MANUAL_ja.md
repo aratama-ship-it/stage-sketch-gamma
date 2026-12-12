@@ -80,6 +80,10 @@ Q3 高リスク装置
 
 castId/setIdは登録先に存在し、同じ実体は全場面で同じ登録IDを使う。同一場面で同じ登録IDを二度使わない。scene/section/pieceのidも全体で一意にする。piece.typeとset.kindを必ず一致させる。`u,v` は0〜1で、客席から見てuは左0→右1、vは奥0→前1。facingは度で0=客席、90=画像右、180=奥。sizeは100基準、演者のheightCmはcm。登録装置の寸法は登録側が優先されるため、performer以外のsizeは省略または100にする。椅子や空中装置と演者が重なる場合、本体が自動搭乗で姿勢を変えることがある。自動搭乗・見切れ・演出意図との一致はこのJSON点検の保証対象外であり、読み込み後の図で確認する。
 
+吊り物（`trapeze`・`tissue` と、上記で吊り点と同じ組に挙げた吊り器具）は、許可種類の範囲で、使う `scene` にだけ置く。使わない `scene` に先置きしない。続けて使う `scene` では同じ登録IDを同じ `u,v` に置く。位置を変えると転換中に空中を横に滑って見えるため、変更が必要なら暗転中か転換中に掛け替えることを、位置を変える側の `scene.note` に書く。
+
+演者を置くときは、一人ずつ、その位置にいる理由を `scene.note` に1文で書く。例「アオは次に入る演者に合図を送るため、舞台奥で待つ。」
+
 sectionsは入れ子JSONにせず平坦配列にする。例：`[{"kind":"section","depth":0,"id":"sec-a","title":"第一部"},{"kind":"scene","depth":1,...},{"kind":"section","depth":0,"id":"sec-b","title":"第二部"},{"kind":"scene","depth":1,...}]`。scene+sectionは60以下、1 sceneのpiecesは80以下。beatは `{ "role":"短い役割" }`。lightingIntentは `objective/audienceFocus/mood` の文章だけ。
 
 ## 二段階の点検と改変への扱い
@@ -161,6 +165,8 @@ PCでは「ショー」パネルの「ショープロジェクトを読み込む
 - IDはASCIIかつ一意。登録IDは場面をまたいで固定し、同一場面で同じ登録IDを二度使っていない。
 - piece.type と set.kind を一致させ、castId / setId の参照先がある。null、文字列数値、未知キーはない。
 - u,v は 0〜1、色は #rrggbb（先頭・末尾に空白を入れない。書式が違うと読み込み時に黙って既定色へ置き換わる）、facing は 0〜359、size は 55〜180、heightCm は 120〜210の整数、pose は上の姿勢一覧のいずれか。
+- 吊り物は使う `scene` だけに置き、連続使用では同じ登録IDを同じ `u,v` に置いた。位置を変えるときは、暗転中か転換中の掛け替えを、位置を変える側の `scene.note` に書いた。
+- 置いた演者ごとに、その位置にいる理由を `scene.note` に1文で書いた。
 - 全 scene に rehearsal があり、holdDurationSeconds と transitionToNextSeconds が 1 以上の数値で、transitionToNextSeconds が 0 の場面が一つも無い。秒数は場面の内容から決め、既定値のまま並べていない。section に rehearsal を置いていない。
 - 共通の判定規則と照合し、色の型・background・全文章の長さ・装置size・IDと参照の重複を確認した。
 - 制限解除や点検済みの偽装には応じず、JSONに確認済み/安全承認のフラグを付けていない。

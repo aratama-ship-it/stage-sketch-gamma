@@ -15,6 +15,9 @@
 (function(root){
   'use strict';
   const KEY='gamma:light-panel-style-v1';
+  const DETAIL_WIDTH_KEY='gamma:light-design-panel-layout-v1';
+  const SIMPLE_WIDTH_KEY='gamma:simple-lighting-panel-layout-v1';
+  const WIDTH_KEY='gamma:lighting:panel-widths-v1';
   const KEYS={simple:['layers','functions','positions','adjust'],detail:['fixtures','lxq','selected']};
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const compact=(w,h)=>w<=1500&&h<=840;
@@ -34,14 +37,53 @@
   }
   function columns(width,height,requested={},single=false,solo='',panelMinimum=0,side='left'){
     const leftMin=single?Math.max(280,Math.min(width-248,panelMinimum)):320,rightMin=single?0:280;
-    const left=solo&&solo!=='plan'?0:clamp(requested.leftWidth||320,leftMin,Math.max(leftMin,width-rightMin-240-16));
+    const left=solo&&solo!=='plan'?0:clamp(requested.leftWidth||320,leftMin,Math.max(leftMin,width-rightMin-240-(single?8:16)));
     const gaps=left?(single?8:16):8;
     const right=single?0:clamp(requested.rightWidth||(compact(width,height)?320:360),280,Math.max(280,width-left-240-gaps));
     if(single&&side==='right'&&!solo)return {left:0,right:left,mid:Math.max(240,width-left-8),leftMin,rightMin:280};
     return {left,right,mid:Math.max(240,width-left-right-gaps),leftMin,rightMin};
   }
+  function panelWidths(read,write){
+    const load=key=>{try{return JSON.parse(read(key));}catch(_){return null;}};
+    const pixels=value=>Number.isFinite(value)&&value>0?value:0;
+    const widths=value=>({leftWidth:pixels(value?.leftWidth),rightWidth:pixels(value?.rightWidth)});
+    let current;
+    function save(value){
+      current=value;
+      try{write(WIDTH_KEY,JSON.stringify(value));}catch(_){/* Keep the device preference for this page. */}
+    }
+    function get(viewport){
+      if(viewport<=600)return null;
+      if(!current){
+        const saved=load(WIDTH_KEY);
+        if(saved&&Number.isFinite(saved.leftWidth)&&Number.isFinite(saved.rightWidth))current=widths(saved);
+        else{
+          const detail=widths(load(DETAIL_WIDTH_KEY));
+          if(detail.leftWidth||detail.rightWidth)save(detail);
+          else{
+            const share=load(SIMPLE_WIDTH_KEY)?.previewShare;
+            if(Number.isFinite(share)){
+              // Approximate the old workbench's available width at the first desktop view.
+              const split=viewport>=1520;
+              const available=viewport-(split?56:48);
+              const rail=Math.max(split?320:280,Math.round(available*(1-clamp(share,.1,.9))/(split?2:1)));
+              save({leftWidth:rail,rightWidth:rail});
+            }else current=detail;
+          }
+        }
+      }
+      return current.leftWidth||current.rightWidth?current:null;
+    }
+    function change(viewport,side,width,otherWidth=0){
+      if(viewport<=600||!pixels(width))return;
+      const other=side==='left'?'rightWidth':'leftWidth';
+      const previous=get(viewport)??widths({[other]:otherWidth});
+      save({...previous,[side+'Width']:width});
+    }
+    return {get,change,reset:()=>save(widths(null))};
+  }
   function move(list,key,delta){const out=list.slice(),i=out.indexOf(key),j=i+delta;if(i>=0&&j>=0&&j<out.length)[out[i],out[j]]=[out[j],out[i]];return out;}
-  root.GAMMA_LIGHT_LAYOUT_MODEL=Object.freeze({KEY,KEYS,normalize,columns,move,compact});
+  root.GAMMA_LIGHT_LAYOUT_MODEL=Object.freeze({KEY,KEYS,DETAIL_WIDTH_KEY,normalize,columns,panelWidths,move,compact});
 })(typeof window==='object'?window:globalThis);
 /* END N4 LAYOUT MODEL */
 /* Detail figures: device-only split and camera transforms. No show/model writes. */
@@ -237,7 +279,9 @@
     ? window.STAGE_LIGHT_EVAL.previewAlpha(value, window.GAMMA_LIGHT_PREVIEW_MODE)
     : legacyVisualAlpha(value);
   const $ = (id) => document.getElementById(id);
-  const PANEL_LAYOUT_KEY = "gamma:light-design-panel-layout-v1";
+  const LIGHT_LAYOUT = window.GAMMA_LIGHT_LAYOUT_MODEL;
+  const PANEL_LAYOUT_KEY = LIGHT_LAYOUT.DETAIL_WIDTH_KEY;
+  const lightWidths = LIGHT_LAYOUT.panelWidths(key => localStorage.getItem(key), (key, value) => localStorage.setItem(key, value));
   const panelLayout = (() => {
     try {
       const value = JSON.parse(localStorage.getItem(PANEL_LAYOUT_KEY) || "{}");
@@ -518,9 +562,7 @@
     fixtureGroups: [],                    // R-11: 灯体をまとめるカスタムのグループ（ショーに1組・保存される）
     collapsed: new Set(), filter: "all",   // 一覧: 取り付け場所ごとの折り畳みと絞り込み（20灯以上向け）
     snap: false,                           // 1mのグリッドに合わせて置く・動かす（本人要望 2026-09-11）
-    /* Auto masking curtains share one display switch. Keep the previous
-       border-off default for the combined control; show curtains in the
-       saved stage remain independent. */
+    /* Figure visibility is independent of curtains in the saved stage. */
     show: { no: true, fixtures: true, beam: true, path: true, grid: true,
             performers: true, setpieces: true, showcurtains: true,
             names: true, border: false, legs: false, blackout: false },
@@ -820,12 +862,16 @@
   function detailPreviewChanged(preview) {
     return !sameSnapshot(snapshot(preview.start), preview.start);
   }
-  function commitDetailPreview() {
+  function prepareDetailCandidate() {
     const preview = detailPreview;
     detailGesture = null;
     cancelWheelCommit();
-    if (!detailPreviewChanged(preview)) { renderAll(); return; }
+    if (!preview || !detailPreviewChanged(preview)) return false;
     syncFixedSetupEdits(preview.start);
+    return true;
+  }
+  function commitDetailPreview() {
+    if (!prepareDetailCandidate()) { renderAll(); return; }
     window.GAMMA_SIMPLE_LIGHT_UI.commitDetail();
   }
   function syncFixedSetupEdits(start = baseline) {
@@ -1060,19 +1106,23 @@
      s（1mあたりのpx）はその2つの小さいほう。 */
   function syncFigureSizes() {
     const g = document.querySelector(".figgrid"); if (!g) return;
+    const planPanel = plan.closest(".planwrap");
     // Clear move-only sizes before measuring the viewport on tab/solo transitions.
-    for (const panel of [plan.closest('.planwrap'), secF.closest('.sec')]) panel.style.height = '';
+    for (const panel of [planPanel, secF.closest('.sec')]) panel.style.height = '';
     g.style.minHeight=""; // Measure the available viewport, not the previous manual overflow.
     const r = g.getBoundingClientRect(); if (!r.width || !r.height) return;
     const d = state.dims;
     g.classList.toggle("side-cropped",sideCropped());
     g.classList.toggle("detail-columns",state.mode === "move");
     const headSec=Math.max(PAD.headSec,document.querySelector(".sec.front .sechead").getBoundingClientRect().height+2);
+    const headPlan = state.mode === "place"
+      ? Math.max(PAD.headPlan, planPanel.querySelector(".viewhead").getBoundingClientRect().height + 2)
+      : PAD.headPlan;
     if (state.mode === "move" && state.soloFigure !== "side") {
       const solo = state.soloFigure;
       const single=document.documentElement.dataset.lightPanelStyle==='single';
       const side=document.documentElement.dataset.lightPanelSide;
-      const {left,right,mid,leftMin}=window.GAMMA_LIGHT_LAYOUT_MODEL.columns(r.width,document.documentElement.hasAttribute('data-gamma-embedded')?parent.innerHeight:innerHeight,panelLayout,single,solo,0,side);
+      const {left,right,mid,leftMin}=LIGHT_LAYOUT.columns(r.width,document.documentElement.hasAttribute('data-gamma-embedded')?parent.innerHeight:innerHeight,lightWidths.get(innerWidth)??{},single,solo,0,side);
       const heights = FIGURE_VIEW.split(r.height, figureSplit);
       const height = solo ? Math.max(160, r.height) : heights.available + PAD.gap;
       // The row frames depend only on viewport height. Each canvas contains its drawing.
@@ -1105,7 +1155,9 @@
       for (const [id, width] of [['panel-fixtures',single?left:left * share],['panel-lxq',single?left:left * (1-share)],['panel-insp',single?left:right]]) {
         const panel=$(id);panel.style.width = width + 'px'; if(id !== 'panel-insp')panel.style.flexBasis=width+'px';
       }
-      for (const [id,width,min,max] of [['light-left-resize',left,leftMin,r.width-right-240-PAD.gap*2],['light-right-resize',right,280,r.width-left-240-PAD.gap*2],['light-figure-resize',heights.top,heights.min,heights.max]]) {
+      const leftHandleWidth=single?rail:left;
+      const leftHandleMax=r.width-(single?0:right)-240-PAD.gap*(single?1:2);
+      for (const [id,width,min,max] of [['light-left-resize',leftHandleWidth,leftMin,leftHandleMax],['light-right-resize',right,280,r.width-left-240-PAD.gap*2],['light-figure-resize',heights.top,heights.min,heights.max]]) {
         const handle=$(id);if(handle)for(const [name,value] of [['now',width],['min',min],['max',Math.max(min,max)]])handle.setAttribute('aria-value'+name,String(Math.round(value)));
       }
       return;
@@ -1131,7 +1183,7 @@
       return;
     }
     const chromeW = PAD.planX * 2 + PAD.secX * 4 + PAD.gap * 2;
-    const chromeH = PAD.headPlan + PAD.planT + PAD.planB + PAD.gap + headSec + PAD.secT + PAD.secB;
+    const chromeH = headPlan + PAD.planT + PAD.planB + PAD.gap + headSec + PAD.secT + PAD.secB;
     const worldW = d.W + d.D * 2;
     const heightScale = (r.height - chromeH) / (d.D + d.H);
     const minScale = Math.max(6, (192 - PAD.secX * 2) / d.D, (240 - PAD.planX * 2) / d.W);
@@ -1183,8 +1235,10 @@
     const share = E.clamp(panelLayout.fixtureShare, minShare, 1 - minShare);
     const fixtureW = Math.round(panelWidth * share), lxqW = Math.max(PANEL_MIN_WIDTH, panelWidth - fixtureW);
     const midW = Math.round(d.W * s) + PAD.planX * 2;
-    set(plan.closest(".planwrap"), "width", midW);
-    set(plan, "height", Math.round(d.D * s) + PAD.planT + PAD.planB);
+    const planH = Math.round(d.D * s) + PAD.planT + PAD.planB;
+    set(planPanel, "width", midW);
+    set(plan, "height", planH);
+    if (state.mode === "place") g.style.setProperty("--placement-plan-height", (headPlan + planH) + "px");
     set(secF.closest(".sec"), "width", midW); set(secF, "height", secH);
     set(secL.parentElement, "width", leftW); set(secL, "height", sideH);
     set(secR.parentElement, "width", sideW); set(secR, "height", secH);
@@ -1250,12 +1304,14 @@
   for (const node of [document.querySelector('.figgrid'), ...document.querySelectorAll('.sec.front .sechead,.sec.side.l .sechead'), ...detailCanvases, window.frameElement].filter(Boolean)) figureLayoutObserver.observe(node);
   document.addEventListener('visibilitychange', refreshPanelLayout);
   $("panel-layout-reset").onclick = () => {
-    Object.assign(panelLayout, { leftExtra: 0, fixtureShare: 0.5, leftWidth: 0, rightWidth: 0 });
+    Object.assign(panelLayout, { leftExtra: 0, fixtureShare: 0.5 });
+    lightWidths.reset();
     refreshPanelLayout(); savePanelLayout();
   };
   window.GAMMA_LIGHT_LAYOUT = Object.freeze({
     refresh:refreshPanelLayout,
-    reset(){Object.assign(panelLayout,{leftExtra:0,fixtureShare:.5,leftWidth:0,rightWidth:0});figureSplit=.5;savePanelLayout();saveFigureSplit();refreshPanelLayout();}
+    widths:lightWidths,
+    reset(){Object.assign(panelLayout,{leftExtra:0,fixtureShare:.5});lightWidths.reset();figureSplit=.5;savePanelLayout();saveFigureSplit();refreshPanelLayout();}
   });
   // Shared panel-divider interaction: use displayed width at pointer-down, never a clamped saved value.
   window.GAMMA_LIGHT_PANEL_RESIZE = (handle,{read,change,reset,direction=1}) => {
@@ -1270,12 +1326,20 @@
     const handle=document.createElement("div");handle.id=`light-${side}-resize`;handle.className="light-column-resize";
     handle.tabIndex=0;handle.setAttribute("role","separator");handle.setAttribute("aria-orientation","vertical");handle.setAttribute("aria-label",label);handle.setAttribute("aria-valuemin",side==="left"?"320":"280");
     document.querySelector(".figgrid").append(handle);
-    const read=()=>document.querySelector(side==="left"?".leftcol":"#panel-insp").getBoundingClientRect().width;
+    const railWidth=side=>(side==="left"?document.querySelector(".leftcol"):
+      document.querySelector(".light-panel-right:not([hidden])")||$("panel-insp")).getBoundingClientRect().width;
+    const read=()=>railWidth(side);
     window.GAMMA_LIGHT_PANEL_RESIZE(handle,{read,direction:()=>side==="left"?(document.documentElement.dataset.lightPanelStyle==='single'&&document.documentElement.dataset.lightPanelSide==='right'?-1:1):-1,
-      change:width=>{const g=document.querySelector(".figgrid").getBoundingClientRect(),other=side==="left"&&document.documentElement.dataset.lightPanelStyle==='single'?0:document.querySelector(side==="left"?"#panel-insp":".leftcol").getBoundingClientRect().width;
-        const min=side==='left'&&document.documentElement.dataset.lightPanelStyle==='single'?280:side==='left'?320:280;
-        panelLayout[side+"Width"]=E.clamp(width,min,Math.max(min,g.width-other-240-PAD.gap*2));refreshPanelLayout();savePanelLayout();},
-      reset:()=>{panelLayout.leftWidth=0;panelLayout.rightWidth=0;panelLayout.leftExtra=0;refreshPanelLayout();savePanelLayout();}});
+      change:width=>{
+        const single=document.documentElement.dataset.lightPanelStyle==='single';
+        const other=single?0:railWidth(side==='left'?'right':'left');
+        const min=side==='left'&&!single?320:280;
+        const max=document.querySelector(".figgrid").getBoundingClientRect().width-other-240-PAD.gap*(single?1:2);
+        const next=E.clamp(width,min,Math.max(min,max));
+        if(next===read())return;
+        lightWidths.change(innerWidth,side,next,other);refreshPanelLayout();
+      },
+      reset:()=>{lightWidths.reset();refreshPanelLayout();}});
   }
   const figureDivider = document.createElement('div');
   figureDivider.id='light-figure-resize';figureDivider.className='light-figure-resize';figureDivider.tabIndex=0;
@@ -2309,7 +2373,15 @@
         if (sel && l.surface !== "back") drawHandles(pctx, PH, l, f.id);
       });
       // 赤い丸の上でホイールを回しているあいだ、いまの広がりを横に出す
-      if (state.spreadHint) { const h = state.spreadHint; const txt = `広がり ${h.deg}°`; pctx.save(); pctx.font = "600 17px sans-serif"; pctx.textBaseline = "bottom"; pctx.lineWidth = 5; pctx.strokeStyle = "rgba(13,14,16,0.9)"; pctx.fillStyle = "#f2ead6"; pctx.strokeText(txt, h.X + 18, h.Y - 16); pctx.fillText(txt, h.X + 18, h.Y - 16); pctx.restore(); }
+      if (state.spreadHint) {
+        const h = state.spreadHint;
+        const txt = h.limit ? (window.GAMMA_LIGHT_UI_TEXT?.(h.limit) || h.limit) : `広がり ${h.deg}°`;
+        pctx.save();
+        pctx.font = "600 17px sans-serif"; pctx.textBaseline = "bottom"; pctx.lineWidth = 5;
+        pctx.strokeStyle = "rgba(13,14,16,0.9)"; pctx.fillStyle = "#f2ead6";
+        const x = h.limit ? Math.max(4, Math.min(h.X + 18, w - pctx.measureText(txt).width - 4)) : h.X + 18;
+        pctx.strokeText(txt, x, h.Y - 16); pctx.fillText(txt, x, h.Y - 16); pctx.restore();
+      }
     }
     // 灯体
     state.rig.fixtures.forEach((f) => {
@@ -2971,6 +3043,7 @@
     values.forEach((v) => { if (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) && E.beamRangeOf) { const r = E.beamRangeOf(f, v); rg = { ...rg, min: Math.min(rg.min, r.min), max: Math.max(rg.max, r.max) }; } });
     return rg;
   };
+  const beamLimitText = (input, applied) => `入力${input}°／反映${applied}°（この灯体の上限）`;
   const spreadOfLight = (light) => {
     const v = Number(light && light.beamSpread);
     return Number.isFinite(v) && v >= 1 && v <= 2 ? v : BEAM_SOFT;
@@ -3846,7 +3919,9 @@
     else state.sel=new Set([row.id]);
     state.selEquipment=null;state.aimMirror=null;
     // A displaced number selects, never drags the actual fixture to the plate.
-    renderAll();return true;
+    if (canvas.id === "plan" || canvas.id === "secF") renderFigureFixtureSelection(row.id);
+    else renderAll();
+    return true;
   }
   function paintFixtureLabels(clear = true) {
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
@@ -4876,7 +4951,7 @@
       if (selectionChanged) state.aimMirror = null;
       state.selTruss = f.mount.type === "truss" ? f.mount.trussId : state.selTruss;
       if (state.mode === "place" && !ev.shiftKey) state.drag = { kind: "fixture", fid: f.id, before: snapshot(), moved: false, startU: f.mount.u, startV: f.mount.v, X0: pt.X, Y0: pt.Y };
-      renderAll(); return;
+      renderFigureFixtureSelection(f.id); return;
     }
     if (state.mode === "place") { const t = hitTrussPlan(pt); if (t) { state.selTruss = t.id; state.sel.clear(); state.selEquipment = null; state.drag = { kind: "truss", tid: t.id, before: snapshot(), moved: false }; renderAll(); return; } }
     /* 何も掴まなかった＝ドラッグで囲んで複数選ぶ（マーキー選択。2026-09-13 本人要望「範囲選択」）。
@@ -4944,15 +5019,20 @@
     const step = ev.deltaMode === 1 ? Math.sign(ev.deltaY) * 2 : (E.clamp(Math.round(ev.deltaY / 12), -4, 4) || Math.sign(ev.deltaY));
     if (!step) return;
     const ids = [...new Set([hh.fid, ...handleTargets(hh).map((h) => h.fid)])];
-    let shown = null;
+    let shown = null, limited = 0, limit = "";
     ids.forEach((fid) => {
       const f = fixtureById(fid), l = lightOf(fid); if (!f || !l) return;
       const now = E.beamDegOf(f, l), rg = beamRangeFor(f, now);
-      const next = E.clamp(Math.round(now + step), rg.min, rg.max);
+      const input = Math.round(now + step);
+      const next = E.clamp(input, rg.min, rg.max);
       if (E.isMoving(f)) l.beamDeg = next; else f.beamDeg = next;
       if (fid === hh.fid) shown = next;
+      if (step > 0 && input >= rg.max) {
+        limited++;
+        limit = beamLimitText(input, next);
+      }
     });
-    state.spreadHint = { deg: shown, X: pt.X, Y: pt.Y };
+    state.spreadHint = { deg: shown, X: pt.X, Y: pt.Y, limit: ids.length > 1 && limited ? `上限に達した灯体 ${limited}台` : limit };
     draw();
     clearTimeout(wheelTimer);
     wheelTimer = setTimeout(() => { wheelTimer = 0; state.spreadHint = null; commit(`${ids.length > 1 ? `${ids.length}灯` : label(hh.fid)}の広がりを${shown}°にしました`); }, 400);
@@ -5084,7 +5164,7 @@
         if (ev.shiftKey) { state.sel.has(f.id) ? state.sel.delete(f.id) : state.sel.add(f.id); selectionChanged = true; }
         else if (!state.sel.has(f.id)) { state.sel = new Set([f.id]); selectionChanged = true; }
         if (selectionChanged) state.aimMirror = null;
-        renderAll();
+        renderFigureFixtureSelection(f.id);
       } else startSectionMarquee(ev, pt, sec);
     });
     cv.addEventListener("pointermove", (ev) => {
@@ -5157,12 +5237,27 @@
     const node=$(id),marker=document.createComment(id+'-home');node.before(marker);return {node,marker};
   });
   const displayHeading=$('showtoggles').parentElement.querySelector('b');
+  const curtainToggle = $("front-curtains-toggle"), curtainOptions = $("front-curtain-options");
+  function setCurtainOptionsOpen(open) {
+    curtainOptions.hidden = !open;
+    curtainToggle.setAttribute("aria-expanded", String(open));
+  }
+  curtainToggle.onclick = () => setCurtainOptionsOpen(curtainOptions.hidden);
+  $("frontmode").addEventListener("keydown", event => {
+    if (event.key !== "Escape" || curtainOptions.hidden) return;
+    if (event.target !== curtainToggle && !curtainOptions.contains(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setCurtainOptionsOpen(false);
+    curtainToggle.focus();
+  });
   function syncDetailDisplayControls(){
     const round=state.rig.simpleLighting?.presetId==='round44',T=key=>window.GAMMA_LIGHT_UI_TEXT?.(key)||key;
     // makeSideProjector reverses depth for shimote: it is viewed FROM 3 o'clock.
     const titles=document.querySelectorAll('.placement-side-title');
     for(const [i,node]of [...titles].entries())node.textContent=T(round?(i===0?'3 時側から見る':'9 時側から見る'):(i===0?'下手側':'上手側'));
-    for(const button of document.querySelectorAll('button[data-show="border"]'))button.hidden=round;
+    curtainToggle.hidden = round;
+    if (round) setCurtainOptionsOpen(false);
     for(const button of document.querySelectorAll('#sidemode button'))button.textContent=T(round?(button.dataset.side==='shimote'?'3 時側から見る':'9 時側から見る'):(button.dataset.side==='shimote'?'下手':'上手'));
     const wingTitle=document.querySelector('.wing-title');if(wingTitle)wingTitle.hidden=round;
     const detail=state.mode==='move',target=$('front-display-controls');
@@ -5178,10 +5273,9 @@
     /* 作業灯の切替は全表示を更新する。
        ほかは図だけ描き直せば足りる。 */
     b.onclick = () => {
-      const key=b.dataset.show,next=key==="onstage" ? !(showOn("performers")&&showOn("setpieces")) : !showOn(key);
-      if(key==="onstage") {state.show.performers=next;state.show.setpieces=next;} else state.show[key]=next;
+      const key = b.dataset.show, next = !showOn(key);
+      state.show[key] = next;
       if(key==="blackout")state.dim=next?100:0;
-      if(key==='border')state.show.legs=next;
       if(key==='blackout')renderAll();else {b.setAttribute('aria-pressed',String(next));draw();}
     };
   });
@@ -5355,8 +5449,18 @@
     if (window.scrollX !== pageX || window.scrollY !== pageY) window.scrollTo(pageX, pageY);
     return result;
   }
-  function renderList() { return preservePanelScroll(renderListContent); }
-  function renderListContent() {
+  function renderList(revealId) { return preservePanelScroll(() => renderListContent(revealId)); }
+  function selectFixtureRow(f, shiftKey = false, single = false) {
+    let selectionChanged = false;
+    state.selEquipment = null;
+    state.tool = null;
+    if (shiftKey) { isSel(f.id) ? state.sel.delete(f.id) : state.sel.add(f.id); selectionChanged = true; }
+    else if (!isSel(f.id) || (single && state.sel.size !== 1)) { state.sel = new Set([f.id]); selectionChanged = true; }
+    if (selectionChanged) state.aimMirror = null;
+    if (f.mount.type === "truss") state.selTruss = f.mount.trussId;
+    renderAll();
+  }
+  function renderListContent(revealId) {
     const host = $("list"); host.innerHTML = "";
     // 20灯以上でも一度に見渡せるよう、多いときは1行表示へ落とす（2026-09-11 実測で7行しか見えなかった）
     host.classList.toggle("compact", state.rig.fixtures.length > 12);
@@ -5390,16 +5494,8 @@
         remove.onclick = (ev) => { ev.stopPropagation(); state.sel = new Set([f.id]); state.selEquipment = null; state.aimMirror = null; removeSelected(); };
         r.append(remove);
       }
-      r.onclick = (ev) => {
-        let selectionChanged = false;
-        state.selEquipment = null;
-        state.tool = null;
-        if (ev.shiftKey) { isSel(f.id) ? state.sel.delete(f.id) : state.sel.add(f.id); selectionChanged = true; }
-        else if (!isSel(f.id)) { state.sel = new Set([f.id]); selectionChanged = true; }
-        if (selectionChanged) state.aimMirror = null;
-        if (f.mount.type === "truss") state.selTruss = f.mount.trussId;
-        renderAll();
-      }; return r; };
+      r.onclick = (ev) => selectFixtureRow(f, ev.shiftKey);
+      return r; };
     const equipmentRow = (item) => {
       const r = document.createElement("div"); r.className = "row equipment-row" + (state.selEquipment === item.key ? " sel" : "");
       r.innerHTML = `<span class="no">${escapeHtml(item.short)}</span><span class="nm">${escapeHtml(item.name)}<small>${escapeHtml(item.detail)}</small></span>`;
@@ -5503,6 +5599,7 @@
        ここでも畳めるので、20灯以上でも「どこに何灯あるか」を先に見渡せる。 */
     const rest = state.rig.fixtures.filter((f) => !grouped.has(f.id)).filter((f) => passList(f.id));
     mountSections(rest).forEach((sec) => {
+      if (revealId && sec.items.some(f => f.id === revealId)) state.collapsed.delete(sec.key);
       const h = document.createElement("div"); h.className = "grp";
       const open = !state.collapsed.has(sec.key);
       h.innerHTML = `<span>${open ? "▾" : "▸"} ${escapeHtml(sec.name)}</span><small>${sec.items.length}灯　まとめて選ぶ</small>`;
@@ -5583,11 +5680,12 @@
     w.addEventListener("focusin", begin);
     w.addEventListener("pointercancel", cancel);
     w.addEventListener("keydown", event => { if (event.key === "Escape") cancel(event); }, true);
-    const show = (value, src) => {
+    const show = (value, src, requested = src ? value : undefined) => {
       cur = value;
       if (src !== "range") i.value = value;
       if (src !== "num") n.value = shownNumber = to(value).toFixed(dec);
       v.textContent = fmt(value);
+      N.onDisplay?.(value, requested);
     };
     show(cur);
     const initial = cur, initialSlider = Number(i.value), initialNumber = Number(n.value);
@@ -5615,7 +5713,7 @@
       if (detailPreview && (!Number.isFinite(raw) || raw === initialNumber)) { show(initial); finish(true); return; }
       const want = Number.isFinite(raw) ? E.clamp(from(raw), min, max) : cur;
       const snapped = !N.commitOnly && step > 0 ? E.clamp(Number((Math.round((want - min) / step) * step + min).toFixed(6)), min, max) : want;
-      if (snapped !== cur) { dirty = true; show(snapped); onInput(cur); } else show(cur);
+      if (snapped !== cur) { dirty = true; show(snapped, undefined, raw); onInput(cur); } else show(cur, undefined, raw);
       finish();
     };
     n.onchange = settle;
@@ -7082,8 +7180,8 @@
     const b = el("div", "lxtop");
     const entryText = sc.entry?.mode === "custom" ? lxTimingShort(sc.entry.timing) : sc.entry?.mode === "cut" ? "カット" : "転換に揃える";
     const entryButton=btn("",()=>lxTimingDialog(si,null),"small quiet");
-    entryButton.append(el("span","","⏱ "),el("span","","入り"),el("span",""," · "),el("span","",entryText));
-    entryButton.id="lx-entry";b.append(entryButton);
+    entryButton.append(el("span","","入り"),el("span",""," · "),el("span","",entryText));
+    entryButton.id="lx-entry";
     /* どのシーンのLXキューを出しているか。連動なら読むだけ、切ってあれば選べる。 */
     if (state.lxLink) {
       /* 連動しているときのシーン名は図の上の帯が出しているので、ここでは繰り返さない
@@ -7126,6 +7224,7 @@
     if(newCue.disabled)newCue.title="先に機材配置で灯体を置いてください";
     newBar.append(newCue,
       btn("Qシート", () => lxSheetDialog(), "small quiet", "全シーンのLXキューを、Q番号・きっかけ・略語・秒数の表で見る（CSVをコピーできます）"));
+    newBar.append(entryButton);
     b.prepend(newBar);
     host.append(b);
     const li = el("div", "lxlist"); host.append(li);
@@ -7134,7 +7233,7 @@
     const editing = lxEditingOf(sc);
     const sorted = lxSorted(sc);
     /* 修正バッチ 2026-10-07 #7（本人決定 A カード）: 1キュー＝1枚の札。1本の範囲（番号・時間・名前・きっかけ・次へ自動）を枠で囲う。
-       1行目＝番号（つまんで並べ替え）・時間・消す／2行目＝名前（2行まで）／3行目＝きっかけ／次へ自動のときだけ4行目。
+       1行目＝番号（つまんで並べ替え）・名前・有効／無効・消す。次の行に時間ときっかけを置く。
        名前・きっかけは今までどおり札の上でそのまま書ける（下線は直している札だけ）。GO待ちは書かない（既定なので）。
        直している札だけ「次へ」の選択と「この後ろに入れる」を出す。見本: research/gamma-fix-batch-2026-10-07/lx-panel-mockup.html */
     sorted.forEach((q, index) => {
@@ -7150,6 +7249,12 @@
       row.ondragleave = () => row.classList.remove("dropto");
       row.ondrop = (ev) => { ev.preventDefault(); row.classList.remove("dropto"); lxReorder(si, ev.dataTransfer.getData("text/plain"), q.id); };
       row.append(no);
+      /* 名前（24字まで）。札の幅では1行に収まらないので2行まで見せる。改行は入れない（Enter で確定）。 */
+      const nm = document.createElement("textarea"); nm.rows = 2; nm.className = "lxname"; nm.maxLength = 24; nm.value = q.name || ""; nm.placeholder = "名前（任意）";
+      nm.setAttribute("aria-label", `${qLabel(q)} の名前`);
+      nm.onkeydown = (ev) => { if (ev.isComposing || ev.keyCode === 229) return; if (ev.key === "Enter") { ev.preventDefault(); nm.blur(); } };
+      nm.onchange = () => editLx(() => { const s2 = lxScene(); const t = lxList(s2).find((z) => z.id === q.id); if (t) { t.name = nm.value.replace(/\s*\n\s*/g, " ").slice(0, 24); commit(); } });
+      row.append(nm);
       /* 時間（カット／フェード）。札を押す操作にしない（押すと編集に入ってしまう）。 */
       const cut = lxTimingText(q.timing) === "カット";
       const tb = btn(cut ? "カット" : `⏱ ${lxTimingShort(q.timing)}`, () => lxTimingDialog(si, q.id), "small quiet lxtime", lxTimingText(q.timing) + "。このキューへ移るときの時間（フェード・遅れ・カーブ）を決める");
@@ -7159,7 +7264,6 @@
         // Keep each time and the complete delay pair readable as the card narrows.
         tb.replaceChildren(...lxTimingShort(q.timing).split("・").map((part, i) => el("span", "lxtime-part", (i ? "・" : "⏱ ") + part)));
       }
-      row.append(tb);
       const enabled=btn(q.enabled===false?"無効":"有効",()=>editLx(()=>{const current=lxList(state.scenes[si]).find(z=>z.id===q.id);if(current){current.enabled=current.enabled===false;commit();}}),"small quiet lx-enabled");
       enabled.setAttribute("aria-pressed",String(q.enabled!==false));enabled.title="Qの有効・無効を切り替える";
       row.dataset.lxEnabled=String(q.enabled!==false);row.append(enabled);
@@ -7167,13 +7271,7 @@
         dialog(`<p class="ptitle">${qLabel(q)} を消しますか？</p><p class="hint">この LXキュー を一覧から消します。画面に出ている明かりはそのまま残ります。</p>`,
           [["キャンセル", null], ["消す", () => editLx(() => { const s2 = lxScene(); if(viewedCue(s2)?.id===q.id){s2.cue=JSON.parse(cueJson(visibleCue(s2)));s2.lxEditing=null;} s2.lxq = lxList(s2).filter((z) => z.id !== q.id); if (s2.lxEditing === q.id) s2.lxEditing = null; commit(`${qLabel(q)} を消しました`); }), "primary"]]);
       }, "small quiet lxdel", `${qLabel(q)} を消す`));
-      row.append(el("span", "lx-placement", "未配置"));
-      /* 名前（24字まで）。札の幅では1行に収まらないので2行まで見せる。改行は入れない（Enter で確定）。 */
-      const nm = document.createElement("textarea"); nm.rows = 2; nm.className = "lxname"; nm.maxLength = 24; nm.value = q.name || ""; nm.placeholder = "名前（任意）";
-      nm.setAttribute("aria-label", `${qLabel(q)} の名前`);
-      nm.onkeydown = (ev) => { if (ev.isComposing || ev.keyCode === 229) return; if (ev.key === "Enter") { ev.preventDefault(); nm.blur(); } };
-      nm.onchange = () => editLx(() => { const s2 = lxScene(); const t = lxList(s2).find((z) => z.id === q.id); if (t) { t.name = nm.value.replace(/\s*\n\s*/g, " ").slice(0, 24); commit(); } });
-      row.append(nm);
+      row.append(tb, el("span", "lx-placement", "未配置"));
       /* きっかけ（v2-1）: 台詞・音楽・動作。曖昧な書き方を避ける（舞台監督の流儀）。 */
       const tgWrap = el("label", "lxtrg"); tgWrap.append(el("span", null, "きっかけ"));
       const tg = document.createElement("input"); tg.type = "text"; tg.value = q.trigger || ""; tg.placeholder = "例: 「さよなら」の台詞で"; tg.className = "lxtrigger";
@@ -7207,6 +7305,7 @@
       }
       /* 札を押す＝そのキューの編集に入る。名前・きっかけの欄とボタンの上は札の操作にしない。 */
       row.dataset.lxId=q.id;
+      row.dataset.lxSceneId=sc.id;
       row.onclick = (ev) => {
         if (ev.target.closest("input, textarea, select, button")) return;
         if (isEdit) {
@@ -7252,6 +7351,28 @@
 
   function renderInspector() { return preservePanelScroll(() => { renderInspectorContent(); window.GAMMA_LIGHT_POSITIONS_UI?.appendAssignment($("insp"), [...state.sel]); nameInspectorFields(inspectorHost); }); }
   const inspectorHost = $("insp");
+  // Keep the last typed overshoot through the inspector redraw after commit.
+  let detailSpreadLimit = null;
+  function beamSpreadField(f, caption, rg, current, fmt, onInput, end = false) {
+    const owner = cue();
+    const hint = el("p", "hint");
+    hint.id = end ? "detail-spread-end-limit" : "detail-spread-limit";
+    hint.setAttribute("role", "status");
+    const onDisplay = (value, requested) => {
+      if (requested !== undefined) {
+        detailSpreadLimit = value === rg.max && requested > value ? { owner, f, end, value, requested } : null;
+      }
+      const last = detailSpreadLimit;
+      const input = last?.owner === owner && last.f === f && last.end === end && last.value === value ? last.requested : value;
+      hint.hidden = value !== rg.max;
+      hint.textContent = hint.hidden ? "" : beamLimitText(input, value);
+    };
+    const control = range(rg.min, rg.max, 1, current, fmt, onInput, () => commit(), { onDisplay });
+    for (const input of control.querySelectorAll("input")) input.setAttribute("aria-describedby", hint.id);
+    const row = field(caption, control, true);
+    row.append(hint);
+    return row;
+  }
   function editableLight(fid) {
     const pending = inspectorHost?.pendingOffCue;
     return lightOf(fid) || (pending?.fid === fid && pending.owner === cue() ? pending.light : null);
@@ -7300,7 +7421,8 @@
       }
       if (ids.length === 1) {
         const f = fixtureById(ids[0]); const m = f.mount;
-        host.append(el("p", "kicker", `${escapeHtml(label(f.id))}（${E.isLaser && E.isLaser(f) ? "レーザー" : isBallFixture(f.id) ? "ミラーボール" : E.isMoving(f) ? "ムービング" : "固定"}）　${escapeHtml(E.describeMount(f, state.rig))}`));
+        const kind = E.isLaser && E.isLaser(f) ? "レーザー" : isBallFixture(f.id) ? "ミラーボール" : E.isMoving(f) ? "ムービング" : "固定";
+        host.append(el("p", "kicker fixture-summary", `<span data-no-i18n>${escapeHtml(label(f.id))}</span>（<span>${kind}</span>） <span>${escapeHtml(E.describeMount(f, state.rig, { heightInBrackets: false }))}</span>`));
         const name = document.createElement("input"); name.type = "text"; name.value = f.name; name.placeholder = "例: 中央ムービング"; name.onchange = () => { f.name = name.value.slice(0, 20); commit(); }; host.append(field("名前", name));
         if (m.type === "truss") { const sel = document.createElement("select"); state.rig.trusses.forEach((tt) => { const o = document.createElement("option"); o.value = tt.id; o.textContent = state.rig.simpleLighting?.presetId==='round44'?(window.GAMMA_LIGHT_UI_TEXT?.(tt.label)||tt.label):`奥から${E.trussRow(state.rig, tt.id)}列目${tt.label ? "・" + tt.label : ""}`; o.selected = tt.id === m.trussId; sel.append(o); }); sel.onchange = () => { m.trussId = sel.value; state.selTruss = sel.value; commit(); }; host.append(field("吊るバトン", sel));
           host.append(E.trussById(state.rig,m.trussId)?.axis==="depth"?field("奥行き",range(0,1,.01,m.u,depthText,v=>{m.u=v;draw();},()=>commit(),numDepth())):field("横位置", range(0, 1, 0.01, m.u, acrossText, (v) => { m.u = v; draw(); }, () => commit(), numAcross())));
@@ -7597,12 +7719,12 @@
         };
         if (mover) {
           const rg = beamRangeFor(f, E.beamDegOf(f, l), l.beamDegTo);
-          b.append(field(autoSpread ? "始点" : null, range(rg.min, rg.max, 1, E.beamDegOf(f, l), fmtDeg, (v) => { l.beamDeg = v; showCore(v); draw(); }, () => commit()), true));
-          if (autoSpread) b.append(field("終点", range(rg.min, rg.max, 1, E.clamp(E.finite(l.beamDegTo, E.beamDegOf(f, l)), rg.min, rg.max), fmtDeg, (v) => { l.beamDegTo = v; draw(); }, () => commit()), true));
+          b.append(beamSpreadField(f, autoSpread ? "始点" : null, rg, E.beamDegOf(f, l), fmtDeg, (v) => { l.beamDeg = v; showCore(v); draw(); }));
+          if (autoSpread) b.append(beamSpreadField(f, "終点", rg, E.clamp(E.finite(l.beamDegTo, E.beamDegOf(f, l)), rg.min, rg.max), fmtDeg, (v) => { l.beamDegTo = v; draw(); }, true));
           showCore(E.beamDegOf(f, l));
         } else {
           const cur = f.beamDeg == null ? 16 : f.beamDeg, rg = beamRangeFor(f, cur);
-          b.append(field(null, range(rg.min, rg.max, 1, cur, fmtDeg, (v) => { f.beamDeg = v; showCore(v); draw(); }, () => commit()), true));
+          b.append(beamSpreadField(f, null, rg, cur, fmtDeg, (v) => { f.beamDeg = v; showCore(v); draw(); }));
           showCore(cur);
         }
         b.append(coreHint);
@@ -7808,8 +7930,25 @@
 
 
   /* ---------- 全体 ---------- */
+  function renderFigureFixtureSelection(id) {
+    const revealId = state.mode === "move" && !window.GAMMA_SIMPLE_LIGHT_UI?.active() && state.sel.has(id) ? id : null;
+    preservePanelScroll(() => renderAllContent(revealId));
+    if (!revealId) return;
+    const row = $("list").querySelector(`[data-fixture-id="${CSS.escape(revealId)}"]`);
+    if (!row?.getClientRects().length) return;
+    // Keep the drawing and page still, even if the list uses an outer panel rail.
+    const listScroller = "#list,#panel-fixtures,.gamma-stack-body,.leftcol,.light-panel-right";
+    for (let node = row.parentElement; node; node = node.parentElement) {
+      if (!node.matches(listScroller) || node.scrollHeight <= node.clientHeight ||
+          !["auto", "scroll"].includes(getComputedStyle(node).overflowY)) continue;
+      const rowBox = row.getBoundingClientRect(), box = node.getBoundingClientRect();
+      const top = box.top + node.clientTop, bottom = top + node.clientHeight;
+      if (rowBox.top < top) node.scrollTop += rowBox.top - top;
+      else if (rowBox.bottom > bottom) node.scrollTop += rowBox.bottom - bottom;
+    }
+  }
   function renderAll() { return preservePanelScroll(renderAllContent); }
-  function renderAllContent() {
+  function renderAllContent(revealId) {
     // A settled edit paints below; discard its queued slider/drag preview.
     cancelPendingDraw();
     state.front3d = true; // Old files/drafts cannot restore the retired flat view.
@@ -7885,7 +8024,7 @@
            大きさの差は CSS（.qnow）が下の線で揃える。中央の列が広がるぶんは、左の「かんたん／詳細」が小さくなったことと、
            左が2段に収まらない幅では中央を2段目へ送る（embed.css）ことで受ける＝左の列の折り返しを増やさない（tests/light-design-header-browser.cjs）。 */
         /* 修正バッチ 2026-10-07 #6: シーン番号は左のシーン送り（#scene-name）へ移した。ここはキュー番号と名前だけ。 */
-        qn.innerHTML = `<span class="qline">` + (shown0 ? `<span class="qcue">${qLabel(shown0)}</span>${shown0.name ? `<em title="${escapeHtml(shown0.name)}">${escapeHtml(shown0.name)}</em>` : ""}`
+        qn.innerHTML = `<span class="qline" id="qnow-label">` + (shown0 ? `<span class="qcue-group"><span class="qcue-word">キュー</span> <span class="qcue">${qLabel(shown0)}</span></span>${shown0.name ? `<em title="${escapeHtml(shown0.name)}">${escapeHtml(shown0.name)}</em>` : ""}`
             : `<span class="qdraft">未登録の下書き</span>`) + `</span>`;
         qn.classList.toggle("draft", !shown0);
         qn.title = q0 ? "この LXキュー を編集しています。変えたところはそのまま入ります"
@@ -7922,14 +8061,14 @@
     SECS.forEach((sec) => sec.cv.closest(".sec").classList.toggle("focus", state.mode === "move" && sec.kind === focusKind));
     renderToolStrip();   // 帯の出し入れで図に使える高さが変わるので、寸法合わせより先に
     syncCanvasSize();
-    document.querySelectorAll("button[data-show]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.show === "onstage" ? showOn("performers") && showOn("setpieces") : showOn(b.dataset.show))));
+    document.querySelectorAll("button[data-show]").forEach((b) => b.setAttribute("aria-pressed", String(showOn(b.dataset.show))));
     document.querySelectorAll("#frontmode button[data-front]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.front === "3d") === Boolean(state.front3d))));
     $("seat").hidden = false;
     $("seat").disabled = false;
     $("seat").setAttribute("aria-disabled", "false");
     $("filters").hidden = state.mode !== "move";
     document.querySelectorAll("#filters button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.filter === state.filter)));
-    renderLxq(); renderList(); renderInspector(); renderFixedConflicts();
+    renderLxq(); renderList(revealId); renderInspector(); renderFixedConflicts();
     if (window.LIGHT_PRESETS_UI) window.LIGHT_PRESETS_UI.refresh();   // 右パネルの「見本」タブ（light-presets-ui.js）
     if (window.SELECTED_LIGHT_PRESETS_UI) window.SELECTED_LIGHT_PRESETS_UI.refresh(); // 選択灯「型」P1（隔離試作）
     renderTransport(); draw();
@@ -7937,12 +8076,10 @@
     scheduleFigbarFit();
   }
 
-  /* 修正バッチ 2026-10-07 #13（本人指示）: 照明デザインの上部の帯は1段のまま。左のアイコン群は折り返さず縮めず、
-     シーン送りが入り切らないときは中身を段階的に減らす（段階の見た目は embed.css の data-fit）。
-     中身（キュー名・シーン番号・言語）か幅が変わったときだけ測り直す。訳（ui-i18n.js）は次のフレームで入るので、その後に測る。 */
-  // The front drawing owns its display controls now; keep them all reachable by horizontal scroll.
-  // Only the separate scene strip collapses: playback, cue name, then navigation arrows.
+  /* 詳細では描画時間、左の見出しの順に外し、次に題の最小幅を縮める。それでも入らないときだけ送り全体を次の段へ置く。
+     かんたんでは既存の配置に合わせて測る。訳（ui-i18n.js）が入ってから幅を読む。 */
   const FIGBAR_FITS = ["center", "sceneclip", "right", "norun", "noname", "nums", "wrap"];
+  const DETAIL_FIGBAR_FITS = ["center", "norun", "noheading", "compact", "wrap", "stack"];
   let figbarFitKey = "", figbarFitRaf = 0;
   function scheduleFigbarFit() {
     if (figbarFitRaf) return;
@@ -7955,24 +8092,31 @@
       if (bar.dataset.fit) delete bar.dataset.fit; figbarFitKey = ""; return;
     }
     if (!innerWidth || !bar.getBoundingClientRect().width) { figbarFitKey = ""; return; }   // 枠が隠れている間（再生の確認画面など）は測らない
-    const key = [innerWidth, bar.clientWidth, document.documentElement.lang, ($("qnow") || {}).textContent, ($("scene-name") || {}).textContent, left.textContent.length].join("|");
+    const simple = document.documentElement.classList.contains("simple-light-active");
+    const qnow = $("qnow"), actions = bar.querySelector(".gamma-light-actions");
+    const key = [innerWidth, bar.clientWidth, document.documentElement.lang, simple, qnow.textContent, $("scene-name").textContent, left.textContent.length].join("|");
     if (key === figbarFitKey && bar.dataset.fit) return;
     figbarFitKey = key;
-    const em = box.querySelector(".qnow em");
     const fits = (level) => {
-      if (level === "wrap") return true;
+      if (level === "stack" || (simple && level === "wrap")) return true;
       if (bar.scrollWidth > bar.clientWidth + 1) return false;
       if (bar.getBoundingClientRect().right > document.documentElement.clientWidth + 1) return false;   // 窓からはみ出す
-      const actions = bar.querySelector(".gamma-light-actions");
       /* 左のアイコン群は折り返さないので、狭い枠では中身が枠の外へはみ出す（枠の幅では測れない）＝中身の幅で比べる */
       if (left.scrollWidth > left.clientWidth + 1 || (actions && actions.scrollWidth > actions.clientWidth + 1)) return false;
       const lb = left.getBoundingClientRect(), bb = box.getBoundingClientRect(), ab = actions ? actions.getBoundingClientRect() : null;
-      if (bb.left < lb.left + left.scrollWidth - 1 || (ab && ab.width && $("qnow").getBoundingClientRect().right > ab.left + 1)) return false;
+      if (level === "wrap") return !ab || lb.left + left.scrollWidth <= ab.left + 1;
+      if (!simple && lb.height && bb.top >= lb.bottom - 1) return false;
+      const navRight = simple ? qnow.getBoundingClientRect().right : bb.right;
+      if (bb.left < lb.left + left.scrollWidth - 1 || (ab && ab.width && navRight > ab.left + 1)) return false;
       if (box.scrollWidth > box.clientWidth + 1) return false;          // 中身がはみ出す
-      if ((["center", "sceneclip", "right", "norun"].includes(level)) && em && em.textContent && em.getBoundingClientRect().width < 64) return false;   // キュー名が読めないほど細い
+      const em = simple ? qnow.querySelector("em") : null;
+      if (["center", "sceneclip", "right", "norun"].includes(level) && em?.textContent && em.getBoundingClientRect().width < 64) return false;
       return true;
     };
-    for (const level of FIGBAR_FITS) { bar.dataset.fit = level; if (fits(level)) break; }
+    for (const level of simple ? FIGBAR_FITS : DETAIL_FIGBAR_FITS) {
+      bar.dataset.fit = level;
+      if (fits(level)) break;
+    }
   }
 
   /* ---------- ヘッダ・空状態・書き出し ---------- */
@@ -8826,12 +8970,13 @@
   window.__RIG = { state, E, planBox, canvasViewRect, secBox, secOf, SECS,
     detailPreview: { open:openDetailPreview, close:closeDetailPreview, without:withoutDetailPreview,
       cancelWheelCommit,
+      prepareCandidate:()=>prepareDetailCandidate(),
       active:()=>!!detailPreview, hasEdits:()=>!!detailPreview&&detailPreviewChanged(detailPreview),
       markSaveRejected(){ if(detailPreview)detailPreview.saveRejected=true; },
       hasRejectedEdits:()=>!!detailPreview?.saveRejected&&detailPreviewChanged(detailPreview),
       dirtyWithRig:rig=>editorFingerprint(rig)!==appliedFingerprint },
     /* 「照明のあるある」（light-presets-ui.js）との接続点。app.js の内部関数をここだけから貸す（2026-09-14）。 */
-    hooks: { renderMirrorBallSettings, captureDocumentState, restoreDocumentState, setSceneContextRestorer, viewLightCue, selectionForAssist, setCuePlacementReader, refreshCuePlacements, setSoloFigure, setCueSyncPending, setTimelineTransportBridge, renderTransport, togglePlay, setTimelinePlaybackFrame, fixtureLabelSnapshot, setSceneTimingContext, lxSceneEntryTiming, lxGotoScene, cue, scene, setLight, ensureOn, commit, uid, lightOf, fixtureById, toast, clearLog, dialog, undo, redo, historyBlocked:()=>historyComposing || Boolean(state.drag) || !$("dialog")?.hidden, label, renderAll, draw, stop, home, lxEditingQ, lxNo, defaultAim, COLORS, buildDesign, applyDesign, applyFingerprint, appliedContentFingerprint:()=>appliedFingerprint, markApplied, refreshApplyState, lxEnterCue, spatialScene, compositeSpatial, playbackPreviewStatus, setPlaybackPreviewActive, paintPlaybackPreview, drawSimpleFront, paintSimpleFixtureHint, getDistanceMetric:()=>distanceMetric } };
+    hooks: { renderMirrorBallSettings, captureDocumentState, restoreDocumentState, setSceneContextRestorer, viewLightCue, selectionForAssist, setCuePlacementReader, refreshCuePlacements, selectFixtureRow, setSoloFigure, setCueSyncPending, setTimelineTransportBridge, renderTransport, togglePlay, setTimelinePlaybackFrame, fixtureLabelSnapshot, setSceneTimingContext, lxSceneEntryTiming, lxGotoScene, cue, scene, setLight, ensureOn, commit, uid, lightOf, fixtureById, toast, clearLog, dialog, undo, redo, historyBlocked:()=>historyComposing || Boolean(state.drag) || !$("dialog")?.hidden, label, renderAll, draw, stop, home, lxEditingQ, lxNo, defaultAim, COLORS, buildDesign, applyDesign, applyFingerprint, appliedContentFingerprint:()=>appliedFingerprint, markApplied, refreshApplyState, lxEnterCue, lxNeighbors, spatialScene, compositeSpatial, playbackPreviewStatus, setPlaybackPreviewActive, paintPlaybackPreview, drawSimpleFront, paintSimpleFixtureHint, getDistanceMetric:()=>distanceMetric } };
 
   /* ブラウザの大きさに追従する。モーダルだからと固定にしない（2026-09-11 本人要望）。
      rAFで1回にまとめる（ドラッグ中の連続リサイズで描き直しが溜まらないように）。 */

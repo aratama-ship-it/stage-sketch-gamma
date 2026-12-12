@@ -32,6 +32,70 @@
 
   const TEXT = {
 
+    "照明の詳細で、灯体の広がりの上限が見えるようになりました。": "In lighting Details, you can now see the maximum beam spread for each fixture.",
+
+    "照明キューを手動で切り替える前に、今の照明を保存します。": "The current lighting settings are saved before you switch lighting cues manually.",
+
+    "灯体から詳細へ進めます。調整済みの灯体もオン・オフできます。": "You can go directly from a fixture to “Edit in Details”. You can also switch fixtures on or off after making adjustments.",
+
+    "照明の欄の幅を「かんたん」と「詳細」でそろえました。": "The lighting panel is now the same width in Simple and Details.",
+
+    "照明の文字を大きくし、配置欄で下の図が押し出されるのを防ぎました。": "We made the lighting text larger and adjusted the layout panel so it no longer pushes the diagram below out of view.",
+
+    "進行表の紙面を「横幅に合わせる」で表示できます。": "Use “Fit to width” to view the Run of show pages.",
+
+    "進行表の背景・罫線・確認画面・出力ボタンの見た目を整えました。": "We updated the background, grid lines, confirmation screen and export buttons in Run of show.",
+
+    "閲覧専用の全体表をマウスのホイールで上下に送れます。": "You can scroll up and down in the read-only Master sheet with the mouse wheel.",
+
+    "読み込みが遅いときも、全体表の表示が整うようにしました。": "The Master sheet now displays correctly even when loading takes longer.",
+
+    "新しいショーを作るときに、ショーの種類を選べます。": "You can choose the type of show when you create a new one.",
+
+    "劇場設計で、角を動かす間は両隣の辺、指で触れた辺は指を離したあとも長さが見えます。": "In Theatre design, you can see the lengths of both adjoining edges while moving a corner. When you touch an edge, its length stays visible after you lift your finger.",
+
+    "同じ劇場を使うシーンの舞台機構をまとめて編集できます。": "You can edit stage machinery across scenes that use the same theatre in one go.",
+
+    "平面図で選択を外すと、名前や姿勢の表示も消えます。": "When you clear the selection in Plan view, the name and pose labels disappear too.",
+
+    "「選んだもの」の欄が平面図を覆わないようにしました。": "The “Selection” panel no longer covers Plan view.",
+
+    "前紗幕を示す印の表示を直しました。": "We fixed how the front scrim marker is displayed.",
+
+    "会場付きのショーは、読み込みを確定したときに会場を登録します。": "When you import a show with a venue, the venue is registered once you confirm the import.",
+
+    "Google ドライブに保存中は、完了を待って端末の設定をリセットします。": "If a save to Google Drive is in progress, device settings are reset only after the save finishes.",
+
+    "編集中の変更を守るために表示の切り替えを止めたときは、理由を知らせます。": "If switching views is paused to protect your edits, the app tells you why.",
+
+    "ブラウザ体験版の共有画面で「書き出して共有画面を開く」を非表示にしました。": "“Export and open sharing” is now hidden on the sharing screen in the browser trial version.",
+
+    "スマホとiPadで「体験版」の表示を画面上部に移し、操作ボタンとの重なりを防ぎました。": "On smartphones and iPad, the trial version label is now at the top of the screen, clear of the controls.",
+
+    "説明書の冊子が速く開くようになりました。": "The manual now opens faster.",
+
+    "ブラウザの複数タブで再ログインやログアウトが重なったときの動作を直しました。": "We fixed what happens when you sign in again or sign out across multiple browser tabs at the same time.",
+
+    "Mac版はログアウトして終了すると、次の起動時もログアウトしたままです。": "If you sign out and quit the Mac app, you’ll still be signed out when you open it again.",
+
+    "Mac版で、利用権の確認中に前のショーの復元が中断される問題を直しました。": "We fixed an issue in the Mac app where checking your licence could interrupt the restoration of your previous show.",
+
+    "Mac版の「舞台スケッチγについて」を広げ、窓の大きさを変えられるようにしました。": "We made the “About Stage Sketch Gamma” window larger and resizable in the Mac app.",
+
+    "Mac版は閲覧専用でも、起動時の画面から更新を確認できます。": "You can now check for updates from the Mac app’s startup screen, even in read-only mode.",
+
+    "ブラウザで利用権を更新している最中でも、ログアウトが反映されます。": "Signing out takes effect even while the browser version is refreshing your licence.",
+
+    "更新のお知らせの「OK」と、ショー全体の尺の「閉じる」をボタンの中央にそろえました。": "We centred the “OK” label in the update notice and the “Close” label in “Total running time”.",
+
+    "狭いiPad表示で画面上部の文字やボタンが重なる問題を直しました。": "We fixed overlapping text and buttons at the top of the screen in the narrow iPad layout.",
+
+    "進行表を横幅に合わせたとき、ウィンドウの幅を変えても紙面がちらつかないようにしました。": "In Run of show, pages no longer flicker when you resize the window with “Fit to width” on.",
+
+    "進行表の「横幅に合わせる」で、紙面の外枠と横スクロールバーが出なくなりました。": "With “Fit to width” on in Run of show, the page border and horizontal scrollbar are now hidden.",
+
+    "進行表の右端のシーン一覧を、マウスのホイールで上下に送れるようにしました。": "You can now use the mouse wheel to scroll up and down in the scene list on the far right of Run of show.",
+
     "「ショーの概要を一から作る」を追加しました。AI が作った案を端末上で点検し、点検を通った案を別のショーとして開けます。スマートフォンの閲覧画面からも公開ページを開けます。体験版では新しいショーは保存されません。": "Added “Create a show outline from scratch”. Check the draft your AI made on this device and, if it passes the check, open it as a separate show. The public page is also available from the smartphone viewer. The trial version does not save the new show.",
 
     "AI に渡す説明書に会場・規模・上演時間を添え、返ってきた案との違いを確かめられます。説明書はファイルに保存するか、コピーできます。条件が変わったときは、説明書を保存し直す案内が出ます。": "Include the venue, size and running time in the instructions for your AI, then check for differences in the draft it returns. Save the instructions to a file or copy them. If the details change, you are asked to save the instructions again.",
@@ -2071,6 +2135,8 @@
     "このアプリについて": "About This App",
     "アップデート履歴": "Update history",
     "通知・アップデート履歴": "Notifications and update history",
+    "アップデートのお知らせ": "Update notice",
+    "ご利用についてのお知らせ": "License notice",
     "アップデート履歴（新着あり）": "Update history (new)",
     "公開済みのアップデートを、新しい順に記録しています。": "Published updates are listed newest first.",
     "選んだ演者を並べ替える「フォーメーション」を追加しました。2〜20人を選ぶと190種の型から選べます。": "Added Formation, which rearranges the performers you select. Pick 2 to 20 people and choose from 190 shapes.",
@@ -4694,8 +4760,8 @@
     [/^「(.+)」をスクリーンへ映しました。絵の上で掴んで動かせます。$/,
       "Projected “$1” on the screen. Drag it on the picture to move it."],
     [/^映す言葉を入れてください。$/, "Enter the text to project."],
-    [/^名簿から(\d+)人をキャストへ加えました（(.+)）。舞台へ出すには一覧の「舞台裏」を押してください。$/,
-      "Added $1 people from the roster to the cast ($2). Press Backstage in the list to bring them on."],
+    [/^名簿から(\d+)人をキャストへ加えました（(.+)）。舞台へ出すには一覧の「OFF」を押してください。$/,
+      "Added $1 people from the roster to the cast ($2). Press OFF in the list to bring them on."],
     [/^背景の塗りは正面図で行います。正面を開いてください。$/, "Backdrop painting happens in the front view. Open the front view."],
     [/^背景の塗りは正面図で行います。$/, "Backdrop painting happens in the front view."],
     [/^背景の塗りを消しました。$/, "Painted strokes erased."],
@@ -4771,7 +4837,7 @@
     [/^(.+)を手放しました。$/, "Released $1."],
     [/^(.+)を(.+)へ加えてONにしました。$/, "Added $1 as $2 and switched it ON."],
     [/^(.+)はこのシーンではOFFです。「OFF」を押すと点きます。$/, "$1 is OFF in this scene. Press OFF to switch it on."],
-    [/^(.+)はいま舞台裏です。「舞台裏」を押すと舞台へ出ます。$/, "$1 is off stage. Press Off stage to bring it on."],
+    [/^(.+)はいま舞台裏です。「OFF」を押すと舞台へ出ます。$/, "$1 is off stage. Press OFF to bring it on."],
     [/^(.+)には錠が掛かっています。動かすには錠を外してください。$/, "$1 is locked. Unlock it to move it."],
     [/^(.+)には錠が掛かっています。$/, "$1 is locked."],
     [/^(.+)に錠を掛けました。$/, "Locked $1."],
@@ -5183,6 +5249,8 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "進行表の紙面: {format} · 全{pages}ページ · 続き{continuations}か所。画像と説明文は同じページに配置。": "Run sheet: {format} · {pages} pages · {continuations} continuations. Images and their descriptions stay on the same page.",
   "表の幅": "Table width",
   "表示の倍率": "View scale",
+  "横幅に合わせる": "Fit to width",
+  "元の倍率に戻す": "Restore original scale",
   "列": "Columns",
   "紙の色: 白/黒": "Paper colour: white / black",
   "舞台の図": "Stage diagrams",
@@ -6274,6 +6342,9 @@ window.SHOSAI_DRAFT_LEDGER_REPAIR_COPY["en"] = {
   const pack = window.SHOSAI_I18N_PACKS["en"];
   const added = {
   "この劇場をショーへ適用します。適用の前に、今の内容を別に保存して確かめます。版の番号は増えません。": "Apply this theatre to the show. Before applying it, save the current content separately and check it. The version number will not increase.",
+  "この劇場を使う全部のシーンに反映します": "This will be applied to all scenes that use this theatre.",
+  "錠が掛かった機構も動きます": "Even locked machinery will move.",
+  "シーンごとの前の位置は控えに残り、元に戻せます": "The previous positions for each scene will remain in the backup and can be undone.",
   "別のプロジェクトへ保存し、保存した内容を確かめてから切り替えます。元のファイルは残します。": "Save to a separate project, check the saved content, then switch. The original file is kept.",
   "このMac版は劇場を適用するための保存に対応していません。アプリを更新してください。": "This Mac app cannot save the theatre changes needed to apply them. Please update the app.",
   "劇場を適用できませんでした。劇場の編集は残っています。": "Could not apply the theatre. Your theatre edits are kept.",
@@ -6538,6 +6609,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text,{
   "詳細で編集": "Edit in detail",
   "詳細で調整": "Adjust in detail",
   "詳細で調整済み": "Adjusted in detail",
+  "詳細へ行く": "Edit in Details",
   "かんたん照明は、対応プリセットの機材配置で使えます。現在の配置は対応していません。": "Simple lighting requires a supported rig preset. This rig is not supported.",
   "試し表示中 · 適用すると現在の対象キューに保存します。": "Preview · Apply to save to the selected cue.",
   "このキューの明かりは要再設定です。": "This cue needs lighting to be set again.",
@@ -7089,7 +7161,6 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 
 // K3: existing setup entries; booklet remains ja/en.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
-  "スピーカーなどシーンで出す物はここで追加し、劇場の常設物は劇場設計で設定します。": "Add speakers and other scene objects here; set permanent theatre elements in Theatre design.",
   "設定場所の対応表": "Where to set things up"
 });
 
@@ -7181,6 +7252,8 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "平行": "Parallel",
   "クロス": "Cross",
   "灯体": "Fixtures",
+  "入力{input}°／反映{applied}°（この灯体の上限）": "Input {input}° / Applied {applied}° (fixture limit)",
+  "上限に達した灯体 {count}台": "Fixtures at the limit: {count}",
   "範囲の外": "Outside the area",
   "灯数・左右の選択対象外": "Excluded by fixture count or side",
   "左右の選択対象外": "Excluded by side",
@@ -8204,6 +8277,8 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 // Show outline draft dialog.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "AI が作った案を開く": "Open the draft your AI made",
+  "新しいショーを作る": "Create a new show",
+  "AI を使わずに一から組む": "Build from scratch without AI",
   "AI の案": "AI draft",
   "AI が作ったファイルをここへ置いてください": "Drop the file your AI made here",
   "ファイルを選ぶ": "Choose a file",

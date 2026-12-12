@@ -4,8 +4,8 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <title>Stage Sketch — read-only drawings</title>
-<link rel="stylesheet" href="/study-assets/style.css?v=20261208-v0422"><link rel="stylesheet" href="/stage-study.css?v=20261208-v0422"><link rel="stylesheet" href="/stage-study-navigation.css?v=20261116-v0421">
-<script src="/stage-study-sticky.js?v=20261208-v0422"></script><script src="/stage-study-pen.js?v=20261208-v0422"></script><script src="/stage-study-navigation.js?v=20261116-v0421"></script><script src="/stage-study-frame.js?v=20261116-v0421"></script></head>
+<link rel="stylesheet" href="/study-assets/style.css?v=20261212-v0423"><link rel="stylesheet" href="/stage-study.css?v=20261212-v0423"><link rel="stylesheet" href="/stage-study-navigation.css?v=20261116-v0421">
+<script src="/stage-study-sticky.js?v=20261212-v0423"></script><script src="/stage-study-pen.js?v=20261212-v0423"></script><script src="/stage-study-navigation.js?v=20261116-v0421"></script><script src="/stage-study-frame.js?v=20261116-v0421"></script></head>
 <body class="study-frame" data-view="both">
 <div class="study-drawings"><div class="study-drawing study-front"></div><div class="study-drawing study-plan"></div></div>
 <div id="study-legacy" hidden inert aria-hidden="true"><main id="view-stage" class="view">
@@ -44,7 +44,7 @@
             <span class="stage-header-app-kicker-row">
               <span class="stage-header-app-kicker-deco" aria-hidden="true" data-no-i18n>
                 <span class="stage-header-app-kicker">STAGE SKETCH GAMMA</span>
-                <span class="stage-app-version">0.4.22</span>
+                <span class="stage-app-version">0.4.23</span>
                 <!-- Lite／Company の札は build-editions.mjs がこの位置へ入れる。 -->
                 <span class="stage-header-edition" data-no-i18n hidden></span>
               </span>
@@ -144,7 +144,7 @@
           <button type="button" class="stage-lang stage-gear-btn" id="stage-prefs-btn" data-tablet-icon="⚙" aria-label="設定" aria-haspopup="dialog" aria-controls="stage-prefs-modal" data-tip-description="言語・見た目・操作に関する設定を開きます。"><span aria-hidden="true"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="4.2" stroke-width="1.3"/><circle cx="8" cy="8" r="1.4" stroke-width="1.3"/><path stroke-width="2.3" d="M8 3.10V1.90M11.94 5.55l1.04-.60M11.94 10.45l1.04.60M8 12.90v1.20M4.06 10.45l-1.04.60M4.06 5.55l-1.04-.60"/></svg></span></button>
         </div>
         <div class="stage-header-collaboration">
-          <button type="button" class="stage-release-open" id="stage-release-open" aria-haspopup="dialog" aria-controls="stage-release-modal" aria-label="通知・アップデート履歴"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+          <button type="button" class="stage-release-open" id="stage-release-open" data-contract-view aria-haspopup="dialog" aria-controls="stage-release-modal" aria-label="通知・アップデート履歴"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
         </div>
         </div>
       </header>
@@ -288,14 +288,11 @@
               <div class="stage-project-panel-actions" data-gamma-gate-keep>
                 <div class="stage-project-primary-actions">
                   <button type="button" id="stage-shows-open" class="stage-minor-action" aria-haspopup="dialog" aria-controls="stage-shows">ショー一覧…</button>
-                  <button type="button" id="stage-show-new" class="stage-minor-action" aria-label="新規プロジェクトを作る">新規</button>
+                  <button type="button" id="stage-show-new" class="stage-minor-action" aria-label="新規プロジェクトを作る" data-no-tip
+                          aria-haspopup="dialog" aria-controls="stage-new-show-modal">新規</button>
                   <button type="button" id="stage-export-json" class="stage-minor-action"
                           aria-label="プロジェクトを書き出す（音源入り）" aria-keyshortcuts="Meta+S Control+S">書き出す</button>
-                  <button type="button" id="stage-import-json-open" class="stage-minor-action">ファイルから読み込む</button>
-                  <button type="button" id="stage-ai-draft-project-open" class="stage-minor-action" data-ai-draft-open hidden
-                          aria-haspopup="dialog" aria-controls="stage-ai-draft-modal" aria-describedby="stage-ai-draft-project-hint"
-                          title="Codex や Claude Code に作ってもらった案から始めます">ショーの概要を一から作る</button>
-                  <span id="stage-ai-draft-project-hint" hidden>Codex や Claude Code に作ってもらった案から始めます</span>
+                  <button type="button" id="stage-import-json-open" class="stage-minor-action">読み込む</button>
                 </div>
                 <input type="file" id="stage-import-json" accept=".stagesketch,.json,.stageproj,.stageproj.zip,.zip,application/json,application/zip" hidden>
                 <button type="button" id="stage-import-project-folder-open" class="stage-project-folder-link">プロジェクトのフォルダを読み込む</button><input type="file" id="stage-import-project-folder" webkitdirectory multiple hidden>
@@ -351,7 +348,7 @@
           <section class="stage-panel" data-panel="sets" data-title="大道具">
             <div class="stage-panel-body">
               <p class="stage-cast-hint">舞台に置く大道具を登録します。寸法や色はここで決め、追加したものはそのシーンの舞台に出ます。</p>
-              <p class="stage-profile-hint stage-help-note" id="stage-settings-guide"><span>スピーカーなどシーンで出す物はここで追加し、劇場の常設物は劇場設計で設定します。</span> <a class="stage-about-link" id="stage-settings-map-link" target="_blank" rel="noopener">設定場所の対応表</a></p>
+              <p class="stage-profile-hint stage-help-note" id="stage-settings-guide"><a class="stage-about-link" id="stage-settings-map-link" target="_blank" rel="noopener">設定場所の対応表</a></p>
               <div class="stage-roster-group" id="stage-group-sets" data-tablet-break-before>
                 <div class="stage-roster-accordion-body" id="stage-roster-sets-body">
                   <div class="stage-cast-list" id="stage-set-list"></div>
@@ -2815,40 +2812,58 @@
     <h2 id="stage-release-title">アップデート履歴</h2>
     <button type="button" class="stage-modal-close" id="stage-release-close" aria-label="閉じる"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
-  <div class="stage-modal-body stage-release-body" id="stage-release-body" data-release-history-src="release-history.json?v=20261208-v0422">
+  <div class="stage-modal-body stage-release-body" id="stage-release-body" data-release-history-src="release-history.json?v=20261212-v0423">
     <p class="stage-release-lead">公開済みのアップデートを、新しい順に記録しています。</p>
     <!-- release-history:latest:begin（tools/build-release-history.mjs が作る・直接編集しない） -->
-    <section class="stage-release-entry" aria-labelledby="stage-release-v0422-title">
-      <header class="stage-release-entry-head"><h3 id="stage-release-v0422-title">v0.4.22</h3><time datetime="2026-12-08">2026-12-08</time></header>
+    <section class="stage-release-entry" aria-labelledby="stage-release-v0423-title">
+      <header class="stage-release-entry-head"><h3 id="stage-release-v0423-title">v0.4.23</h3><time datetime="2026-12-12">2026-12-12</time></header>
       <ul>
-        <li>「ショーの概要を一から作る」を追加しました。AI が作った案を端末上で点検し、点検を通った案を別のショーとして開けます。スマートフォンの閲覧画面からも公開ページを開けます。体験版では新しいショーは保存されません。</li>
-        <li>AI に渡す説明書に会場・規模・上演時間を添え、返ってきた案との違いを確かめられます。説明書はファイルに保存するか、コピーできます。条件が変わったときは、説明書を保存し直す案内が出ます。</li>
-        <li>AI が作った案は、ファイルを選ぶか、ドラッグまたは貼り付けで読み込めます。説明文ごと貼り付けたときも点検できます。点検で直す所が見つかったときは、AI に渡す依頼文が出ます。</li>
-        <li>「読み込む前に見比べる」で、追加・消失するシーンの一覧を窓の本文と一緒に、最後までスクロールできるようにしました。バックアップの復元で競合する音源名も縦に並べて表示します。</li>
-        <li>ブラウザのタブ名と画面上部から「Studio」の表記を外し、広い画面でヘッダーの左端をそろえました。設定などの窓を開いている間は、画面の幅によるパソコン表示とタブレット表示の自動切替を待ちます。</li>
-        <li>ブラウザ版を開き直したときは、ショーが決まってから表示を戻します。起動中に新しく表示を選んだときは、その表示を使います。</li>
-        <li>言語を切り替えると、開いたままの一覧や選択肢も切り替わります。選んだ項目と入力した文字、キーボードで操作している位置を保ちます。英語・韓国語・簡体字・繁体字で抜けていた訳も補いました。</li>
-        <li>明るい配色で、自動保存の見出しや状態、相談やショー一覧などの文字を読みやすくしました。</li>
-        <li>進行表では、キュー表と進行表を切り替えても左のパネルのスクロール位置を引き継ぎ、広げたときの幅も覚えます。幅の狭い画面では編集の操作を用紙の上に並べます。契約の確認に時間がかかっても、編集できると分かった後に Qシートへ自動で切り替わらなくなりました。</li>
-        <li>進行表の Qシートで「全体表」を末尾までスクロールできるようにしました。更新の後も開いたままのタブで末尾まで送れないときは、舞台スケッチのタブをすべて閉じて開き直してください。</li>
-        <li>照明デザインでは上の段でシーン、下の段でキューを前後に送れます。長い題は折り返して全文を表示します。</li>
-        <li>かんたん照明でレイヤーの「削除」を押すと、「このレイヤーを削除しますか？」と確認します。Tab キーで「削除」に移って Space キーを押しても、同じ確認が出ます。</li>
-        <li>照明の詳細を保存して配置に戻り、「元に戻す」を使ったあとも、「元に戻す」と「やり直す」のボタンの状態が更新されるようにしました。</li>
-        <li>この版を一度使ったあと、次の更新の途中で通信が切れても、前の版を開くために必要な控えがそろっていれば、その版で開けるようにしました。</li>
-        <li>0.4.21 からの最初の更新の途中で通信が切れて開けないときは、通信が戻ってからもう一度開いてください。</li>
-        <li>Lite の進行表で立ち位置を読み込めなかったときに案内を出し、通信が戻ったら読み込み直せるようにしました。</li>
-        <li>ブラウザ版で「設定をリセット」しても、有効な利用権の控えと端末の登録を保ち、オフラインでも編集に戻れるようにしました。</li>
-        <li>ブラウザ版でログアウトすると、この端末では閲覧と書き出しだけ使えます。別のタブに戻ったときにもログアウトが反映されます。</li>
+        <li>照明の詳細で、灯体の広がりの上限が見えるようになりました。</li>
+        <li>照明キューを手動で切り替える前に、今の照明を保存します。</li>
+        <li>灯体から詳細へ進めます。調整済みの灯体もオン・オフできます。</li>
+        <li>照明の欄の幅を「かんたん」と「詳細」でそろえました。</li>
+        <li>照明の文字を大きくし、配置欄で下の図が押し出されるのを防ぎました。</li>
+        <li>進行表の紙面を「横幅に合わせる」で表示できます。</li>
+        <li>進行表の背景・罫線・確認画面・出力ボタンの見た目を整えました。</li>
+        <li>閲覧専用の全体表をマウスのホイールで上下に送れます。</li>
+        <li>読み込みが遅いときも、全体表の表示が整うようにしました。</li>
+        <li>新しいショーを作るときに、ショーの種類を選べます。</li>
+        <li>劇場設計で、角を動かす間は両隣の辺、指で触れた辺は指を離したあとも長さが見えます。</li>
+        <li>同じ劇場を使うシーンの舞台機構をまとめて編集できます。</li>
+        <li>平面図で選択を外すと、名前や姿勢の表示も消えます。</li>
+        <li>「選んだもの」の欄が平面図を覆わないようにしました。</li>
+        <li>前紗幕を示す印の表示を直しました。</li>
+        <li>会場付きのショーは、読み込みを確定したときに会場を登録します。</li>
+        <li>Google ドライブに保存中は、完了を待って端末の設定をリセットします。</li>
+        <li>編集中の変更を守るために表示の切り替えを止めたときは、理由を知らせます。</li>
+        <li>ブラウザ体験版の共有画面で「書き出して共有画面を開く」を非表示にしました。</li>
+        <li>スマホとiPadで「体験版」の表示を画面上部に移し、操作ボタンとの重なりを防ぎました。</li>
+        <li>説明書の冊子が速く開くようになりました。</li>
+        <li>ブラウザの複数タブで再ログインやログアウトが重なったときの動作を直しました。</li>
+        <li>Mac版はログアウトして終了すると、次の起動時もログアウトしたままです。</li>
+        <li>Mac版で、利用権の確認中に前のショーの復元が中断される問題を直しました。</li>
+        <li>Mac版の「舞台スケッチγについて」を広げ、窓の大きさを変えられるようにしました。</li>
+        <li>Mac版は閲覧専用でも、起動時の画面から更新を確認できます。</li>
+        <li>ブラウザで利用権を更新している最中でも、ログアウトが反映されます。</li>
+        <li>更新のお知らせの「OK」と、ショー全体の尺の「閉じる」をボタンの中央にそろえました。</li>
+        <li>狭いiPad表示で画面上部の文字やボタンが重なる問題を直しました。</li>
+        <li>進行表を横幅に合わせたとき、ウィンドウの幅を変えても紙面がちらつかないようにしました。</li>
+        <li>進行表の「横幅に合わせる」で、紙面の外枠と横スクロールバーが出なくなりました。</li>
+        <li>進行表の右端のシーン一覧を、マウスのホイールで上下に送れるようにしました。</li>
         <li>説明書の画像は v0.4.1 時点の画面です。</li>
       </ul>
     </section>
     <!-- release-history:latest:end -->
     <div class="stage-release-status" id="stage-release-status" role="status" aria-live="polite" hidden>
       <p id="stage-release-status-text"></p>
-      <button type="button" class="stage-minor-action" id="stage-release-retry" hidden>もう一度読み込む</button>
+      <button type="button" class="stage-minor-action" id="stage-release-retry" data-contract-view hidden>もう一度読み込む</button>
     </div>
   </div>
 </div>
+
+<div class="stage-modal-body stage-release-body" id="stage-startup-notice-body" tabindex="0"></div>
+  <footer><button type="button" class="stage-minor-action" data-contract-view autofocus>OK</button></footer>
+</dialog>
 
 <div class="stage-modal-backdrop" id="stage-lite-legacy-backdrop" hidden></div>
 <div class="stage-modal stage-shows-modal" id="stage-lite-legacy-modal" role="dialog" aria-modal="true" aria-labelledby="stage-lite-legacy-title" hidden>
@@ -2859,6 +2874,26 @@
     <button type="button" class="btn-quiet" id="stage-lite-legacy-later">あとで</button>
     <button type="button" class="btn-quiet" id="stage-lite-legacy-dismiss">もう表示しない</button>
   </div></div>
+</div>
+
+<div class="stage-modal-backdrop" id="stage-new-show-backdrop" hidden></div>
+<div class="stage-modal" id="stage-new-show-modal" role="dialog" aria-modal="true" aria-labelledby="stage-new-show-title" hidden>
+  <header class="stage-modal-head">
+    <h2 id="stage-new-show-title">新しいショーを作る</h2>
+    <button type="button" class="stage-modal-close" id="stage-new-show-close" aria-label="閉じる"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </header>
+  <div class="stage-modal-body">
+    <div class="stage-lighting-plan-choice stage-new-show-choices">
+      <button type="button" id="stage-new-show-outline" aria-haspopup="dialog" aria-controls="stage-ai-draft-modal" hidden>
+        <span class="stage-new-show-mark" aria-hidden="true">AI</span>
+        <strong>ショーの概要を一から作る</strong>
+      </button>
+      <button type="button" id="stage-new-show-manual"><strong>AI を使わずに一から組む</strong></button>
+    </div>
+  </div>
+  <footer class="stage-action-row">
+    <button type="button" class="btn-quiet" id="stage-new-show-cancel">キャンセル</button>
+  </footer>
 </div>
 
 <div class="stage-modal-backdrop" id="stage-import-backdrop" hidden></div>
@@ -3516,6 +3551,26 @@
                     aria-describedby="stage-venue-editor-front-scrim-help">前紗幕を置く（一番手前・透け30%）</button>
           </div>
           <p class="stage-profile-hint" id="stage-venue-editor-front-scrim-help">舞台の一番手前に、間口いっぱいの紗幕を透け30%で置き、選んだ状態にします。透け・映す絵・映す言葉は舞台タブの詳細欄で変えられます。すでに置いてあるときは、それを選びます。</p>
+          <div id="stage-venue-machinery-edit" data-no-i18n hidden>
+            <button type="button" class="btn-quiet" id="stage-venue-machinery-open" aria-expanded="false" aria-controls="stage-venue-machinery-form"></button>
+            <button type="button" class="btn-quiet" id="stage-venue-machinery-undo" hidden></button>
+            <form id="stage-venue-machinery-form" hidden>
+              <label class="stage-venue-editor-setting">
+                <span id="stage-venue-machinery-label"></span>
+                <select id="stage-venue-machinery-set"></select>
+              </label>
+              <fieldset id="stage-venue-machinery-fields"></fieldset>
+              <fieldset id="stage-venue-machinery-targets" hidden></fieldset>
+              <div id="stage-venue-machinery-confirmation" role="status" hidden>
+                <p></p><p></p><p></p><p></p>
+              </div>
+              <p id="stage-venue-machinery-error" role="alert" hidden></p>
+              <div class="stage-venue-editor-actions">
+                <button type="button" class="btn-quiet" id="stage-venue-machinery-cancel"></button>
+                <button type="submit" class="stage-minor-action" id="stage-venue-machinery-apply" disabled></button>
+              </div>
+            </form>
+          </div>
           <div id="stage-venue-editor-machinery-host" hidden></div>
         </section>
         <section class="stage-venue-editor-viewpoints" id="venue-viewpoints-step" aria-labelledby="venue-viewpoints-title">
@@ -3902,32 +3957,32 @@
     <span>全画面を終了</span><kbd data-no-i18n>Esc</kbd>
   </button>
 </div></div>
-<script src="/study-assets/stage-runtime.js?v=20261208-v0422"></script>
-<script src="/study-assets/gamma-light-model.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-venues.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-venue-lines.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-set-model.js?v=20261208-v0422"></script>
-<script src="/study-assets/gamma-assist-pair-contract.js?v=20261208-v0422"></script>
-<script src="/study-assets/gamma-assist-pair.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-machinery.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-virtual-room.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-reorder-warning.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-scrim.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-fixture-body.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-lighting-plan-overlay.js?v=20261208-v0422"></script>
-<script src="/study-assets/light-design/rig-engine.js?v=20261208-v0422"></script>
-<script src="/study-assets/light-design/laser-effects.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-light-render.js?v=20261208-v0422"></script>
-<script src="/study-assets/gamma-light-cue-overlay.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-performer-motion.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-idle-motion.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-data-safety.js?v=20261208-v0422"></script>
-<script src="/study-assets/gamma-ui.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-language-loader.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-pose-data.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-prop-shapes.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-element-refs.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-plan-fit.js?v=20261208-v0422"></script>
-<script src="/study-assets/stage-sketch.js?v=20261208-v0422"></script>
-<script src="/study-assets/gamma-appearance.js?v=20261208-v0422"></script>
+<script src="/study-assets/stage-runtime.js?v=20261212-v0423"></script>
+<script src="/study-assets/gamma-light-model.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-venues.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-venue-lines.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-set-model.js?v=20261212-v0423"></script>
+<script src="/study-assets/gamma-assist-pair-contract.js?v=20261212-v0423"></script>
+<script src="/study-assets/gamma-assist-pair.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-machinery.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-virtual-room.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-reorder-warning.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-scrim.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-fixture-body.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-lighting-plan-overlay.js?v=20261212-v0423"></script>
+<script src="/study-assets/light-design/rig-engine.js?v=20261212-v0423"></script>
+<script src="/study-assets/light-design/laser-effects.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-light-render.js?v=20261212-v0423"></script>
+<script src="/study-assets/gamma-light-cue-overlay.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-performer-motion.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-idle-motion.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-data-safety.js?v=20261212-v0423"></script>
+<script src="/study-assets/gamma-ui.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-language-loader.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-pose-data.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-prop-shapes.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-element-refs.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-plan-fit.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-sketch.js?v=20261212-v0423"></script>
+<script src="/study-assets/gamma-appearance.js?v=20261212-v0423"></script>
 </body></html>

@@ -42,6 +42,10 @@ window.SHOSAI_DOWNLOAD["en"] = {
   "subscriberStep": "Download the latest zip using the link for signed-in Studio and Company subscribers.",
   "subscriberAuthenticity": "Check that the download is from the official Stage Sketch site (app.stagesketch.app).",
   "subscriberVersionFallback": "The latest version is available from the subscriber link.",
+  "anonymousDownload": "Download for Mac",
+  "anonymousNote": "Editing requires an active Studio or Company subscription or insider licence.",
+  "anonymousStep": "Download the latest zip using the link.",
+  "anonymousVersionFallback": "The latest version is available from the link.",
 
   "title": "Download Stage Sketch γ for Mac",
   "versionFallback": "Check GitHub Releases for the latest version.",
@@ -1382,6 +1386,8 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 // Show outline draft dialog.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "AI が作った案を開く": "Open the draft your AI made",
+  "新しいショーを作る": "Create a new show",
+  "AI を使わずに一から組む": "Build from scratch without AI",
   "AI の案": "AI draft",
   "AI が作ったファイルをここへ置いてください": "Drop the file your AI made here",
   "ファイルを選ぶ": "Choose a file",

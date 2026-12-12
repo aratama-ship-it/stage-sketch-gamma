@@ -20,7 +20,7 @@ ${table(["Item", "What it does"], [
   [ui("Shows…"), "Projects on this device. Click to open, ✕ to remove."],
   [ui("New"), "A blank show. It starts in Theatre settings (" + ref("venue-gate", "3-2") + ")"],
   [ui("Export"), "Save the show and connected audio as .stageproj.zip. You are asked whether to include the theatre (" + ref("export-json", "Part 11, 11-3") + ")"],
-  [ui("Import from file"), "Open a show from a file. The " + ui("Compare before importing") + " window lets you choose " + ui("Open as a separate show") + " or " + ui("Replace the current show")],
+  [ui("Import"), "Open a show from a file. The " + ui("Compare before importing") + " window lets you choose " + ui("Open as a separate show") + " or " + ui("Replace the current show")],
   [ui("Return to previous show"), "Right after making a new show, a band offers to leave it and go back to the show you had open"]
 ])}
 <p>For samples, open <em>Shows…</em> and choose <em>Sample projects</em>. The browser’s folder import link sits below the four buttons.</p>
@@ -130,7 +130,7 @@ ${table(["Button", "What it does"], [
         keywords: ["delete", "remove", "deleted by mistake", "undo", "history", "confirm", "restore"],
         html: `
 <p>The ✕ on a scene row opens a confirmation window. Tick ${ui("I confirm that I want to delete it")}, then press ${ui("Delete")}. For a section row it is ${ui("Delete this section")} (the scenes inside go too).</p>
-<p>Right after deleting, ${kbd("⌘Z")} (${ui("Undo")}) brings it back. Edits to scene notes (descriptions) can be undone too (v0.2.16). The undo history has a size limit, so very many large operations push the oldest steps out. If a whole show is gone, import your exported copy with ${ui("Import from file")}.</p>`
+<p>Right after deleting, ${kbd("⌘Z")} (${ui("Undo")}) brings it back. Edits to scene notes (descriptions) can be undone too (v0.2.16). The undo history has a size limit, so very many large operations push the oldest steps out. If a whole show is gone, import your exported copy with ${ui("Import")}.</p>`
       }
     ]
   });

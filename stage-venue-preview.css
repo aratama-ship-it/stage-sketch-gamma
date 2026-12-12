@@ -81,12 +81,18 @@
   .stage-venue-back-screen-colors { grid-template-columns:1fr; }
 }
 
-/* fix-a F-15: the preset picker defines the controls inside the left menu. */
-html[data-stage-skin] #gamma-venue-workspace .stage-venue-editor-menu :is(button:not(.stage-panel-help):not(.stage-hint-help):not(.stage-venue-step-head),.stage-import-label,select,input:not([type=checkbox]):not([type=range]):not([type=color]),.gamma-short-select-trigger) {
+/* Let the open machinery form take its full height inside the scrolling menu. */
+#gamma-venue-workspace .stage-venue-editor-menu:has(.stage-venue-editor-machinery.is-open #stage-venue-machinery-form:not([hidden])) {
+  grid-auto-rows:max-content;
+}
+
+/* fix-a F-15: the preset picker defines the controls inside the left menu.
+   The machinery confirmation buttons use the shared venue confirmation rules. */
+html[data-stage-skin] #gamma-venue-workspace .stage-venue-editor-menu :is(button:not(.stage-panel-help):not(.stage-hint-help):not(.stage-venue-step-head),.stage-import-label,select,input:not([type=checkbox]):not([type=range]):not([type=color]),.gamma-short-select-trigger):not(:where(#stage-venue-machinery-form > .stage-venue-editor-actions > button)) {
   font-family:var(--sans); font-size:var(--fs-4); font-weight:400; line-height:normal; letter-spacing:normal;
   min-height:var(--gamma-venue-control-height); height:auto;
 }
-html[data-stage-skin] #gamma-venue-workspace .stage-venue-editor-menu :is(button:not(.stage-panel-help):not(.stage-hint-help):not(.stage-venue-step-head),.stage-import-label,.gamma-short-select-trigger) {
+html[data-stage-skin] #gamma-venue-workspace .stage-venue-editor-menu :is(button:not(.stage-panel-help):not(.stage-hint-help):not(.stage-venue-step-head),.stage-import-label,.gamma-short-select-trigger):not(:where(#stage-venue-machinery-form > .stage-venue-editor-actions > button)) {
   padding:calc(var(--gamma-gap) / 2) var(--gamma-gap);
   overflow-wrap:normal; word-break:normal;
 }

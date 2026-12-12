@@ -186,7 +186,9 @@
     const loadedPaths = new Set(loadedLanguageUrls.map(languagePath));
     // A previous all-assets SW can still answer while this update installs.
     const coreUrls = shell.urls.filter(url => !deferredPaths.has(languagePath(url)) || loadedPaths.has(languagePath(url)));
-    const urls = [...new Set([...coreUrls, ...selectedLanguageUrls])];
+    // The distribution SW reloads and verifies its own assets. Page fetches can
+    // still be answered by the previous controller while the new SW is waiting.
+    const urls = shell.verifiesAppShell ? [] : [...new Set([...coreUrls, ...selectedLanguageUrls])];
 
     const cache = await caches.open(shell.cacheName);
     let filled = 0;
@@ -219,7 +221,7 @@
         // 一件の失敗で残りを止めない。取れたものだけでも保存しておく。
       }
     }
-    if (Array.isArray(shell.entries)) {
+    if (!shell.verifiesAppShell && Array.isArray(shell.entries)) {
       for (const entry of shell.entries) {
         try {
           if ((await cache.match(entry))?.ok) continue;
@@ -256,7 +258,11 @@
       await requestWorker(worker, { type: 'ensure-group', group: 'runOfShow' }, 20000);
     }
     const entries = await Promise.all(urls.map((url) => cache.match(url)));
-    if (entries.every(Boolean)) worker.postMessage({ type: "app-shell-ready" });
+    if (entries.every(Boolean)) {
+      worker.postMessage(shell.verifiesAppShell
+        ? { type: "app-shell-ready", languageUrls: selectedLanguageUrls }
+        : { type: "app-shell-ready" });
+    }
     return filled;
   }
 

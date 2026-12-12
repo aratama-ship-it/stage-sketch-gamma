@@ -408,12 +408,9 @@ dialog.gamma-light-leave-modal::backdrop { background: rgba(var(--stage-ui-scrim
  * （実測: 取り消し 159×54/14px/文字0.85 に対し、確定 115×44/11px/文字0.55）。
  * 主操作のほうを大きく・明るくして、取り消しは静かな方へ戻す。 */
 #stage-venue-apply-modal .stage-venue-apply-actions #stage-venue-apply-confirm {
-  min-height: var(--ctrl-lg);
-  padding: 8px 22px;
   border-color: var(--rust);
   background: rgba(168, 75, 38, 0.22);
   color: var(--milk);
-  font-size: var(--fs-6);
   font-weight: 600;
 }
 #stage-venue-apply-modal .stage-venue-apply-actions #stage-venue-apply-confirm:hover,
@@ -423,22 +420,7 @@ dialog.gamma-light-leave-modal::backdrop { background: rgba(var(--stage-ui-scrim
   color: var(--paper);
 }
 #stage-venue-apply-modal .stage-venue-apply-actions #stage-venue-apply-cancel {
-  min-height: var(--ctrl-lg);
   color: var(--milk-dim);
-  font-size: var(--fs-6);
-}
-/* 2つの高さも揃える（取り消しだけ行送りで54pxになっていた）。 */
-#stage-venue-apply-modal .stage-venue-apply-actions #stage-venue-apply-cancel,
-#stage-venue-apply-modal .stage-venue-apply-actions #stage-venue-apply-confirm {
-  height: var(--ctrl-lg);
-  padding: 0 22px;
-  line-height: 1.2;
-  /* T-14 二度目（2026-09-18 本人指摘「高さがずれている」）:
-   * 高さは両方44pxだったが、上下の位置が5pxずれていた。
-   * 原因は .stage-minor-action の margin-top:10px（style.css:3466。パネルの縦積み用）。
-   * 親が align-items:center なので、余白の分だけ〈この内容で反映する〉が下がっていた。
-   * T-19 で照明版の窓には同じ打ち消しを入れてあるが、この窓には入っていなかった。 */
-  margin-top: 0;
 }
 
 /* X-1（2026-09-17）: 手順7の見出しだけブラウザ既定の h3（17.55px/700）のまま残っていた。
@@ -1845,10 +1827,10 @@ html[data-stage-skin] .stage-machinery-kind-list[data-machinery-additions] butto
   font-family:var(--sans); font-size:var(--fs-3); line-height:1.5; font-weight:400; letter-spacing:.04em;
   white-space:nowrap;
 }
-/* Left-column controls follow the panel width, including a resized split layout. */
+/* Stack narrow left-column controls while keeping the details/backstage pair in one row. */
 #stage-col-left[data-stage-narrow] :is(.stage-scene-next-row,
   #stage-prop-list .stage-cast-row, .stage-machinery-curtain-row,
-  [data-panel="inspector"] :is(.stage-action-row, .stage-inline-control, .stage-costume-row)) {
+  [data-panel="inspector"] :is(.stage-action-row:not(.stage-detail-backstage-row), .stage-inline-control, .stage-costume-row)) {
   grid-template-columns: minmax(0, 1fr);
   grid-auto-flow: row;
 }
@@ -2489,11 +2471,24 @@ body.stage-session-guest #stage-audience-toggle { display: none !important; }
 .gamma-preview-notice[hidden] { display:none; }
 #gamma-phone-notice { flex:none; }
 #gamma-phone-notice > button { min-width:44px; }
-#gamma-browser-preview-label { position:fixed; right:12px; bottom:12px; z-index:9999; pointer-events:none; padding:4px 8px; font-size:12px; color:var(--milk); background:var(--desk-2); }
+/* Recovery and pages without a mounted header use the body-level label. */
+body > #gamma-browser-preview-label { position:fixed; right:12px; bottom:12px; z-index:9999; pointer-events:none; padding:4px 8px; font-size:12px; color:var(--milk); background:var(--desk-2); }
+.stage-header-logo-row { display:inline-flex; align-items:center; gap:var(--stage-header-identity-gap); }
+.stage-header-logo-row > .gamma-preview-label {
+  color:var(--storage-warning-caution);
+  font-family:var(--sans);
+  font-size:var(--fs-7);
+  font-weight:700;
+  line-height:1.25;
+  white-space:nowrap;
+}
 
 /* A visible contract notice gets its own row above the tablet work area. */
 html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-contract-status:not([hidden])):has(> #stage-storage-band:not([hidden])) { grid-template-rows:auto auto auto minmax(0,1fr); }
 html.stage-pwa-tablet.gm-tablet .stage-sketch:has(> #stage-contract-status:not([hidden])):not(:has(> #stage-storage-band:not([hidden]))) { grid-template-rows:auto auto minmax(0,1fr); }
+html.stage-pwa-tablet .stage-sketch:has(> #stage-import-notice-home > :not([hidden])) { grid-template-rows: auto auto minmax(0,1fr); }
+html.stage-pwa-tablet .stage-sketch:has(> #stage-import-notice-home > :not([hidden])):has(> :is(#stage-contract-status, #stage-storage-band):not([hidden])) { grid-template-rows: auto auto auto minmax(0,1fr); }
+html.stage-pwa-tablet .stage-sketch:has(> #stage-import-notice-home > :not([hidden])):has(> #stage-contract-status:not([hidden])):has(> #stage-storage-band:not([hidden])) { grid-template-rows: auto auto auto auto minmax(0,1fr); }
 /* Paper notices share the same treatment above and below the drawing. */
 #stage-contract-status,
 #stage-backup-notice {
@@ -2543,8 +2538,8 @@ body[data-gamma-workspace="rehearsal"] #stage-backup-notice { display:none; }
   #stage-backup-notice [data-backup-export] { justify-self:start; }
 }
 /* The phone viewer has a fixed viewport. Leave room for its bottom controls. */
-html.stage-phone-viewer .stage-sketch:has(> :is(#stage-contract-status, #gamma-phone-notice):not([hidden])) { display:flex; flex-direction:column; }
-html.stage-phone-viewer .stage-sketch:has(> :is(#stage-contract-status, #gamma-phone-notice):not([hidden])) > .stage-sketch-grid { flex:1; height:auto; }
+html.stage-phone-viewer .stage-sketch:has(> :is(#stage-contract-status, #gamma-phone-notice):not([hidden]), > #stage-import-notice-home > :not([hidden])) { display:flex; flex-direction:column; }
+html.stage-phone-viewer .stage-sketch:has(> :is(#stage-contract-status, #gamma-phone-notice):not([hidden]), > #stage-import-notice-home > :not([hidden])) > .stage-sketch-grid { flex:1; height:auto; }
 @media print { #stage-contract-status, #stage-backup-notice { display:none !important; } }
 
 /* 閲覧専用の表示（2026-11-13）。メモ欄は書けない欄に見えるよう、枠と地を外して文字だけにする。 */

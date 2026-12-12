@@ -502,7 +502,7 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
     return () => doc.defaultView.removeEventListener('keydown', onKey, true);
   }
 
-  function watchDialogs(root, { exclude = () => false } = {}) {
+  function watchDialogs(root, { exclude = () => false, onFrontChange } = {}) {
     const active = new Map();
     let trigger = null, lastOutside = document.activeElement;
     const selector = '.stage-modal[role="dialog"], .stage-modal[role="alertdialog"], .stage-fpv-viewpoint-modal';
@@ -515,8 +515,14 @@ if(typeof window === "object") { window.GAMMA_PANELS = createGammaPanels(); wind
     root.addEventListener('focusin', rememberOutside);
     root.addEventListener('pointerdown', record, true);
     root.addEventListener('keydown', record, true);
+    let previousFront;
     const sync = (records = []) => {
       syncLayers(records);
+      const front = layers.stack.at(-1);
+      if (front !== previousFront) {
+        previousFront = front;
+        onFrontChange?.(front);
+      }
       for (const [dialog, release] of active) {
         if (!layerEligible(dialog)) { active.delete(dialog); release(); }
       }

@@ -6,7 +6,7 @@ export function quickText(mode,input,t) {
 }
 export function mount({panel,t,send}) {
   const doc=panel.ownerDocument;
-  const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-quick.css?v=20261208-v0422';doc.head.append(css);
+  const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-quick.css?v=20261212-v0423';doc.head.append(css);
   const button=doc.createElement('button');
   button.type='button';button.className='assist-draft';button.dataset.assistQuick='help';button.dataset.assistText='quick.help';
   button.addEventListener('click',()=>send('help'));

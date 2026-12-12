@@ -25,4 +25,23 @@
   addEventListener('resize', queue);
   document.fonts?.ready.then(queue);
   fit();
+
+  if (window.GAMMA_BROWSER_PREVIEW?.active === true) {
+    // The preview bootstrap inserts the translated label at DOMContentLoaded.
+    function placePreviewLabel() {
+      if (!head.classList.contains('gamma-header-fitted')) return;
+      const label = document.getElementById('gamma-browser-preview-label');
+      const logo = head.querySelector('.stage-header-app-copy');
+      if (!label || !logo) return;
+      const row = document.createElement('span');
+      row.className = 'stage-header-logo-row';
+      logo.before(row);
+      row.append(logo, label);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', placePreviewLabel, {once:true});
+    } else {
+      placePreviewLabel();
+    }
+  }
 })();

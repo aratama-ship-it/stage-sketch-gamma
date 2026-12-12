@@ -60,7 +60,30 @@
     return null;
   }
 
-  window.GAMMA_MOBILE_MODEL = Object.freeze({ stripModelFromRows, swipeDecision, firstSceneAfter });
+  /* Fit into the stack after the grid has reserved space for the phone's bars and memo. */
+  function phoneFrameWidth(stackWidth, stackHeight, { both, portrait }) {
+    const rows = portrait && both ? 2 : 1;
+    const columns = !portrait && both ? 2 : 1;
+    const ratio = portrait ? 4 / 3 : 16 / 9;
+    return Math.max(0, Math.floor(Math.min((stackWidth - 12) / columns,
+      (stackHeight - 12) / rows * ratio)));
+  }
+
+  // At 4:3, keep at least 144px of height per diagram when showing both alongside the memo.
+  const PHONE_MEMO_MIN_PAIR_WIDTH = 192;
+  function phoneMemoSizing(stackWidth, stackHeightBudget, both) {
+    let frameWidth = phoneFrameWidth(stackWidth, stackHeightBudget, { both, portrait: true });
+    const planOnly = both && frameWidth < PHONE_MEMO_MIN_PAIR_WIDTH;
+    if (planOnly) {
+      frameWidth = phoneFrameWidth(stackWidth, stackHeightBudget, { both: false, portrait: true });
+    }
+    const frameHeight = frameWidth * 3 / 4;
+    // Match the stack's 4px padding on each edge and 4px gap between frames.
+    const stackHeight = both && !planOnly ? 2 * frameHeight + 12 : frameHeight + 8;
+    return { frameWidth, stackHeight, planOnly };
+  }
+
+  window.GAMMA_MOBILE_MODEL = Object.freeze({ stripModelFromRows, swipeDecision, firstSceneAfter, phoneFrameWidth, phoneMemoSizing });
 
   /* 本体は利用者確認・保存復旧を待ってから端末用DOMを作る。
      DOMContentLoaded／runtime-ready はその完了を保証しない。端末判定もここで行う。 */
@@ -144,6 +167,22 @@
     if (portraitMQ.addEventListener) portraitMQ.addEventListener("change", fn);
     else if (portraitMQ.addListener) portraitMQ.addListener(fn);
   };
+
+  function mountMobilePreviewLabel(target, landscapeTarget) {
+    if (!target || window.GAMMA_BROWSER_PREVIEW?.active !== true || window.top !== window) return;
+    function place() {
+      const label = document.getElementById("gamma-browser-preview-label");
+      if (!label) return false;
+      const parent = landscapeTarget && !portraitMQ.matches ? landscapeTarget : target;
+      if (label.parentElement !== parent) parent.append(label);
+      return true;
+    }
+    // The preview owns the label and can create it after the shell is built.
+    if (!place() && document.readyState !== "complete") {
+      document.addEventListener("DOMContentLoaded", place, { once: true });
+    }
+    if (landscapeTarget) onOrientation(place);
+  }
 
   /* 図面の記号（16 viewBox・線1.3・既存の道具アイコンと同じ流儀） */
   const ICON = {
@@ -282,7 +321,21 @@
     const top = el("div", "gm-top", { "data-no-i18n": "" });
     const topLeft = el("div", "gm-top-left");
     const identity = $(".stage-header-app-identity");
-    if (identity) topLeft.append(identity);
+    if (identity) {
+      // Preview assets ship the version and revision details as one text node.
+      // Keep that text intact and let CSS use the short version only when needed.
+      const version = $(".stage-app-version[data-preview-revision]", identity);
+      const fullVersion = version?.textContent;
+      const detailsAt = fullVersion?.indexOf(` · ${version.dataset.previewRevision} · `) ?? -1;
+      if (detailsAt > 0) {
+        const fullLabel = el("span", "gm-version-full");
+        fullLabel.textContent = fullVersion;
+        version.title ||= fullVersion;
+        version.dataset.compactVersion = fullVersion.slice(0, detailsAt);
+        version.replaceChildren(fullLabel);
+      }
+      topLeft.append(identity);
+    }
     // Opening the drawer only exposes controls; the contract guard still checks
     // each operation inside it (including opening a saved show and exporting).
     const showName = button("gm-show-name", tx("ショーの操作"), { "data-contract-view": "" });
@@ -635,6 +688,7 @@
       syncShowName();
       syncRail();
     });
+    mountMobilePreviewLabel(identity);
   }
 
   /* ========================================================================
@@ -664,13 +718,26 @@
     const sourcePanel = $(".stage-phone-source");
     const settingsPanel = $(".stage-phone-settings");
     const memo = $(".stage-phone-memo");
+    const memoInput = memo?.querySelector(".stage-phone-memo-input");
     const viewSelect = $("#stage-view-select");
-    if (!load || !info || !prev || !next || !current || !settings || !infoPanel || !sourcePanel || !settingsPanel || !memo || !viewSelect) {
+    if (!load || !info || !prev || !next || !current || !settings || !infoPanel || !sourcePanel || !settingsPanel || !memoInput || !viewSelect) {
       throw new Error("phone controls missing");
     }
     const bar = el("div", "gm-phone-bar", { "data-no-i18n": "" });
-    if (version) bar.append(version);
-    if (beta) bar.append(beta);
+    const appName = $(".stage-phone-title-name", title);
+    let previewIdentity;
+    if (appName && window.GAMMA_BROWSER_PREVIEW?.active === true && window.top === window) {
+      previewIdentity = el("span", "gm-phone-preview-identity");
+      const appLine = el("span", "gm-phone-preview-app-line");
+      appLine.append(appName);
+      if (version) appLine.append(version);
+      if (beta) appLine.append(beta);
+      previewIdentity.append(appLine);
+      bar.append(previewIdentity);
+    } else {
+      if (version) bar.append(version);
+      if (beta) bar.append(beta);
+    }
     const showName = button("gm-show-name", tx("ショーを開く・書き出す"), { "data-contract-view": "" });
     const showNameText = el("span", "gm-show-name-text");
     showName.append(showNameText);
@@ -745,6 +812,7 @@
       if (panel.hidden) return;
       const trigger = nativeTriggers.get(panel);
       if (trigger) trigger.click(); else panel.hidden = true;
+      if (panel === memo && portraitMQ.matches) fitFrames();
     }
     function closeOthers(except) { panels.forEach(panel => { if (panel !== except) closePanel(panel); }); }
     function toggleLocal(panel, trigger) {
@@ -753,6 +821,7 @@
       if (opening && panel === memo) viewSelect.dispatchEvent(new Event("change", { bubbles: true }));
       closeOthers(panel);
       panel.hidden = !opening;
+      if (panel === memo && portraitMQ.matches) fitFrames();
       lastTrigger = trigger;
       if (opening) panel.querySelector("button, textarea")?.focus();
       syncPanels();
@@ -833,18 +902,37 @@
     function fitFrames() {
       const both = window.GAMMA_PHONE_VIEW === "both";
       const portrait = portraitMQ.matches;
-      const rows = portrait && both ? 2 : 1;
-      const columns = !portrait && both ? 2 : 1;
-      const ratio = portrait ? 4 / 3 : 16 / 9;
-      const width = Math.max(0, Math.floor(Math.min((stack.clientWidth - 12) / columns,
-        (stack.clientHeight - 12) / rows * ratio)));
+      let width;
+      let planOnly = false;
+      if (portrait && !memo.hidden) {
+        // Recover the budget before the memo body grew, even during a viewport resize.
+        const available = board.getBoundingClientRect().bottom - stack.getBoundingClientRect().top - tools.offsetHeight;
+        const memoChrome = memo.getBoundingClientRect().height - memoInput.getBoundingClientRect().height;
+        const memoMinimum = memoChrome + parseFloat(getComputedStyle(memoInput).minHeight);
+        const sizing = phoneMemoSizing(stack.clientWidth, available - memoMinimum, both);
+        const height = `${sizing.stackHeight}px`;
+        if (stack.style.getPropertyValue("--gm-memo-stack-h") !== height) stack.style.setProperty("--gm-memo-stack-h", height);
+        width = sizing.frameWidth;
+        planOnly = sizing.planOnly;
+      } else {
+        width = phoneFrameWidth(stack.clientWidth, stack.clientHeight, { both, portrait });
+      }
       const value = `${width}px`;
       if (stack.style.getPropertyValue("--gm-frame-w") !== value) stack.style.setProperty("--gm-frame-w", value);
+      // Only the layout changes here. The stage view selector and phone choice still hold the user's selection.
+      stack.classList.toggle("gm-memo-plan-only", planOnly);
     }
     let fitRequest = 0;
-    if (typeof ResizeObserver === "function") new ResizeObserver(() => {
-      if (!fitRequest) fitRequest = requestAnimationFrame(() => { fitRequest = 0; fitFrames(); });
-    }).observe(stack);
+    if (typeof ResizeObserver === "function") {
+      const frameObserver = new ResizeObserver(() => {
+        if (!fitRequest) fitRequest = requestAnimationFrame(() => { fitRequest = 0; fitFrames(); });
+      });
+      frameObserver.observe(stack);
+      frameObserver.observe(board);
+      for (const child of memo.children) {
+        if (child !== memoInput) frameObserver.observe(child);
+      }
+    }
     window.addEventListener("resize", fitFrames);
     onOrientation(fitFrames);
 
@@ -965,6 +1053,7 @@
       syncView(); syncNotice(); syncShowName();
     });
     relabelers[relabelers.length - 1]();
+    mountMobilePreviewLabel(previewIdentity, nav);
   }
 
   try { if (tablet) initTablet(); else if (phone) initPhone(); }

@@ -369,6 +369,27 @@ function displayedSpread(cue,rig,dims,id){
  }
  return f.beamDeg||50;
 }
+function spreadLimitStatus(cue,rig,partIds){
+ const fixtures=new Map(rig.fixtures.map(f=>[f.id,f]));
+ let count=0,limited=0,last=null;
+ for(const part of parts(rig)){
+  if(!partIds.includes(part.id))continue;
+  const meta=cue?.simpleComposition?.parts?.[part.id];
+  for(const id of savedFixtureIds(cue,part)){
+   const f=fixtures.get(id),light=cue.lights?.[id];
+   if(f?.kind!=='moving'||E.isLaser(f)||E.isMirrorBall(f))continue;
+   const applied=(light?.on===false?meta?.gainBase?.[id]||light:light)?.beamDeg;
+   if(!Number.isFinite(applied))continue;
+   count++;
+   const max=(E.BEAM_RANGES?.[f.fixtureType]||{max:50}).max;
+   if(meta?.spreadDeg>max&&applied===max){
+    limited++;
+    last={input:meta.spreadDeg,applied};
+   }
+  }
+ }
+ return limited?(count===1?last:{count:limited}):null;
+}
 // Audience view: rig-engine fixtureWorld / pointWorld use u=0 shimote (left),
 // u=1 kamite (right), v=0 upstage, v=1 downstage. Never migrate resolved lights.
 const areas=Object.freeze([
@@ -582,6 +603,20 @@ function adjust(base,rig,id,changes){
  return {cue,warnings:meta.warnings};
 }
 function detailAdjusted(cue,rig,id){const p=parts(rig).find(p=>p.id===id),m=cue?.simpleComposition?.parts?.[id];return !!(m?.detailAdjusted || p&&!m&&p.fixtureIds.some(fid=>cue?.lights?.[fid]) || p&&m?.generated&&p.fixtureIds.some(fid=>JSON.stringify(cue.lights?.[fid])!==JSON.stringify(m.generated[fid])));}
+// Keep the exact authored light and any gain snapshots that still track it.
+// A layer that is muted is handled by the layer's own restore operation.
+function setDetailedFixtureEnabled(base,rig,part,fid,on){
+ const cue=clone(base),meta=cue.simpleComposition?.parts?.[part.id];
+ const current=Object.fromEntries(part.fixtureIds.filter(id=>cue.lights[id]).map(id=>[id,cue.lights[id]]));
+ const tracked=meta?.gainBase&&JSON.stringify(current)===JSON.stringify(meta.gainApplied);
+ cue.lights[fid].on=on;
+ if(tracked){
+  if(meta.gainBase[fid])meta.gainBase[fid].on=on;
+  meta.gainApplied[fid].on=on;
+ }
+ if(meta&&!detailAdjusted(cue,rig,part.id))meta.detailAdjusted=true;
+ return {cue,warnings:[]};
+}
 function gain(base,rig,id,level){if(!Number.isFinite(level)||level<0||level>100)throw Error('強さを確認してください');const p=parts(rig).find(p=>p.id===id);if(!p)throw Error('位置がありません');if((base.groups||[]).some(g=>(g.members||[]).some(fid=>p.fixtureIds.includes(fid))))throw Error('組の強さは詳細で調整してください');if(base?.simpleComposition&&base.simpleComposition.version!==1)throw Error('新しい形式の明かりです。詳細で確認してください');const cue=clone(base);cue.simpleComposition=cue.simpleComposition||{version:1,parts:{}};const meta=cue.simpleComposition.parts[id]||{...defaults(),patternId:'custom',level:100};cue.simpleComposition.parts[id]=meta;const current=Object.fromEntries(p.fixtureIds.filter(fid=>cue.lights?.[fid]).map(fid=>[fid,cue.lights[fid]]));if(!meta.gainBase || meta.gainApplied&&JSON.stringify(meta.gainApplied)!==JSON.stringify(current)){meta.gainBase=clone(current);meta.gainReference=meta.level||100;}for(const fid of p.fixtureIds){const b=meta.gainBase[fid];if(!b)continue;cue.lights[fid]={...clone(b),level:Math.min(100,(b.level||0)*level/meta.gainReference)};}meta.level=level;meta.detailAdjusted=true;meta.gainApplied=clone(Object.fromEntries(p.fixtureIds.filter(fid=>cue.lights?.[fid]).map(fid=>[fid,cue.lights[fid]])));return {cue,warnings:[]};}
 // Layer mute uses the existing gain snapshots, so a saved OFF layer can be
 // restored without inventing a cue format or regenerating detailed light values.
@@ -723,5 +758,5 @@ async function upgradeOpenedShow(host,draftExists,notify){
  try{await host.beginSimpleCopy(context.design,context.basis,{standardRigUpgrade:true});notify(UPGRADE_NOTICE);return true;}
  finally{upgradingHosts.delete(host);}
 }
-root.GAMMA_PART_LIGHTING=Object.freeze({mainDirections,mainDirection,mainFactor,setMainDirection,ROUND_PRESET_ID,ROUND_RIG_REVISION,roundNames,isRoundRig,createRoundRig,centerClearance,designVersionForRig,hasRemovedReferences,DEFAULT_PRESET_ID,STANDARD_RIG_REVISION,NEW_SPOT_POSITIONS,SIDE_HIGH_POSITIONS,isLegacyStandard,upgradeStandardProject,upgradeOpenedShow,UPGRADE_NOTICE,patternDescriptions,searchlightDescriptions,searchlightForms,isSearchlight,searchlightFixtures,searchlightDims,searchlightHasAudience,canUseSimple,rebuildRig,resolveFollowCue,drawLaserType,presets,presetChoices,patterns,availableParts,createRig,compatible,parts,defaults,compose,migrateLegacy,sideIds,eligibleFixtures,countedFixtures,lampCountChoices,displayedCount,displayedSpread,adjust,detailAdjusted,withRig,gain,setEnabled,targetStatus,assessStage,areas,displayOptions,supportsArea,supportsCross,areaChoices,fixtureStates,savedFixtureIds});
+root.GAMMA_PART_LIGHTING=Object.freeze({mainDirections,mainDirection,mainFactor,setMainDirection,ROUND_PRESET_ID,ROUND_RIG_REVISION,roundNames,isRoundRig,createRoundRig,centerClearance,designVersionForRig,hasRemovedReferences,DEFAULT_PRESET_ID,STANDARD_RIG_REVISION,NEW_SPOT_POSITIONS,SIDE_HIGH_POSITIONS,isLegacyStandard,upgradeStandardProject,upgradeOpenedShow,UPGRADE_NOTICE,patternDescriptions,searchlightDescriptions,searchlightForms,isSearchlight,searchlightFixtures,searchlightDims,searchlightHasAudience,canUseSimple,rebuildRig,resolveFollowCue,drawLaserType,presets,presetChoices,patterns,availableParts,createRig,compatible,parts,defaults,compose,migrateLegacy,sideIds,eligibleFixtures,countedFixtures,lampCountChoices,displayedCount,displayedSpread,spreadLimitStatus,adjust,detailAdjusted,setDetailedFixtureEnabled,withRig,gain,setEnabled,targetStatus,assessStage,areas,displayOptions,supportsArea,supportsCross,areaChoices,fixtureStates,savedFixtureIds});
 })(typeof window==='undefined'?globalThis:window);

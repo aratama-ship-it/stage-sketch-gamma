@@ -384,7 +384,7 @@
                 </div>
               </div>
             </div>`;
-  const style = document.createElement("link"); style.rel="stylesheet"; style.href="gamma-assist.css?v=20261208-v0422"; document.head.append(style);
+  const style = document.createElement("link"); style.rel="stylesheet"; style.href="gamma-assist.css?v=20261212-v0423"; document.head.append(style);
   const $ = key => panel.querySelector('[data-assist="'+key+'"]');
   const light2Button=document.createElement('button');light2Button.type='button';light2Button.className='assist-draft';
   light2Button.dataset.assist='light2';light2Button.disabled=true;
@@ -709,7 +709,7 @@
   async function ensureCopy() {
     if (lang() === 'ja' && !root.SHOSAI_I18N_PACKS?.ja?.text?.['assist.title']) {
       japaneseCopy ||= new Promise((resolve,reject) => {
-        const script=document.createElement('script');script.src='stage-i18n.ja.js?v=20261208-v0422';
+        const script=document.createElement('script');script.src='stage-i18n.ja.js?v=20261212-v0423';
         script.onload=resolve;script.onerror=reject;document.head.append(script);
       });
       await japaneseCopy;
@@ -1226,13 +1226,13 @@
   waitingForGrid=new MutationObserver(attachPlacement);
   waitingForGrid.observe(document.body,{childList:true,subtree:true});
   attachPlacement();
-  Promise.all([import('./gamma-assist-check.js?v=20261208-v0422'),import('./gamma-assist-check-core.js?v=20261208-v0422')]).then(([m,core])=>{batch=m.mount({panel,t,send,bridge:()=>root.SHOSAI_STAGE_SESSION_BRIDGE,...core});organizeModes();relabel();}).catch(()=>{});
-  import('./gamma-assist-docs.js?v=20261208-v0422').then(m=>{docs=m.mount({panel,t,send,bridge:()=>root.SHOSAI_STAGE_SESSION_BRIDGE});organizeModes();relabel();}).catch(()=>{});
-  import('./gamma-assist-quick.js?v=20261208-v0422').then(m=>{
+  Promise.all([import('./gamma-assist-check.js?v=20261212-v0423'),import('./gamma-assist-check-core.js?v=20261212-v0423')]).then(([m,core])=>{batch=m.mount({panel,t,send,bridge:()=>root.SHOSAI_STAGE_SESSION_BRIDGE,...core});organizeModes();relabel();}).catch(()=>{});
+  import('./gamma-assist-docs.js?v=20261212-v0423').then(m=>{docs=m.mount({panel,t,send,bridge:()=>root.SHOSAI_STAGE_SESSION_BRIDGE});organizeModes();relabel();}).catch(()=>{});
+  import('./gamma-assist-quick.js?v=20261212-v0423').then(m=>{
     quick=m.mount({panel,t,send});
     organizeModes();relabel();
   }).catch(()=>{});
-  if (!trial && !isNative() && root.GAMMA_ASSIST_PAIR) import('./gamma-assist-pair-ui.js?v=20261208-v0422').then(m=>{
+  if (!trial && !isNative() && root.GAMMA_ASSIST_PAIR) import('./gamma-assist-pair-ui.js?v=20261212-v0423').then(m=>{
     pair=m.mount({panel,t,lang,setAssistLabel,allowed:()=>pairAllowed&&!panelRemoved,
       isBusy:()=>busy,isEnded:()=>ended,organizeModes,
       reveal:()=>startGuidance(decodeDestination('stage:normal:panel:alternatives')),
@@ -1276,7 +1276,7 @@
         if (!response.ok || !eligible(identity,isNative())) {removePanel(); return;}
       }
       await ensureCopy();
-      try {archive=await (await import('./gamma-assist-history.js?v=20261208-v0422')).mount({panel,t,identity});organizeModes();} catch { /* Optional archive cannot hide the consultation. */ }
+      try {archive=await (await import('./gamma-assist-history.js?v=20261212-v0423')).mount({panel,t,identity});organizeModes();} catch { /* Optional archive cannot hide the consultation. */ }
       panel.dataset.assistAvailable='true'; panel.hidden=false;
       pairAllowed=!nativeBridge && identity.assistPair === true
         && ['studio','company'].includes(root.GAMMA_EDITIONS.normalizePlan(identity.plan));

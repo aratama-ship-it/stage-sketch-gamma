@@ -151,6 +151,8 @@
     let resolveInitial, bufferedOpen = null;
     const initialOpen = new Promise(resolve => { resolveInitial = resolve; });
     const capability = "documentSessionV1";
+    const startupNoticeCapability = "startupNoticeV1";
+    let startupNoticePermission;
     const aiDraftCapability = "openAiDraftV1";
     const aiDraftFileCapability = "pickAiDraftFileV1";
     const driveRequests = new Map();
@@ -640,7 +642,30 @@
           cancelAiDraftFilePick();
         }
         if (owner || opened) return false;
-        shellSession = {capabilities:[...payload.capabilities],pageGeneration:payload.pageGeneration}; return true;
+        if (payload.pageGeneration !== shellSession?.pageGeneration) {
+          startupNoticePermission?.resolve(false);
+          startupNoticePermission = null;
+        }
+        shellSession = {capabilities:[...payload.capabilities],pageGeneration:payload.pageGeneration,
+          startupNoticesSuppressed: payload.startupNoticesSuppressed === true};
+        return true;
+      },
+      resolveStartupNoticePermission(payload) {
+        if (!active || !shellSession?.capabilities.includes(startupNoticeCapability)
+          || payload?.pageGeneration !== shellSession.pageGeneration || typeof payload.allowed !== "boolean") return false;
+        if (!payload.allowed) {
+          shellSession.startupNoticesSuppressed = true;
+        } else if (!startupNoticePermission || startupNoticePermission.settled
+          || shellSession.startupNoticesSuppressed
+          || tentative || transition || prepared
+          || host.document?.getElementById("stage-prefs-modal")?.hidden === false) {
+          return false;
+        }
+        if (startupNoticePermission) {
+          startupNoticePermission.settled = true;
+          startupNoticePermission.resolve(payload.allowed);
+        }
+        return true;
       },
       // Explicit shell acknowledgement before slow document/provider IO. Enter the
       // native empty runtime now; never fall back to the browser shelf mid-read.
@@ -951,17 +976,32 @@
       file.text().then(text => post("openLegacyFile", {text, filename:file.name}),
         () => post("openLegacyFile", {error:"legacy-read-failed"}));
     }, true);
-    const sendReady = () => post("ready", { formatVersion:1, capabilities:[capability,"draftOwnerV2","venueVersionV1","driveBackupV1",aiDraftCapability,aiDraftFileCapability] });
+    const sendReady = () => post("ready", { formatVersion:1, capabilities:[capability,"draftOwnerV2","venueVersionV1","driveBackupV1",aiDraftCapability,aiDraftFileCapability,startupNoticeCapability] });
     // bfcache restores the installed ports without evaluating this script again.
     // Do not revive a bridge whose initial native handshake already expired.
     host.addEventListener?.("pagehide", () => {
       pendingAiDraft?.finish("failed");
       cancelAiDraftFilePick();
+      if (startupNoticePermission && !startupNoticePermission.settled) {
+        startupNoticePermission.settled = true;
+        startupNoticePermission.resolve(false);
+      }
     });
     host.addEventListener?.("pageshow", event => { if (event.persisted && active) sendReady(); });
     sendReady();
     return {
       initialOpen, store, changed, updateContractStatus, identity, matches, saveFile, createVenueVersion, cancelVenueVersion, driveBackupAvailable, driveBackupRequest,
+      waitForStartupNoticePermission() {
+        if (!shellSession?.capabilities.includes(startupNoticeCapability)) return;
+        if (shellSession.startupNoticesSuppressed) return false;
+        if (!startupNoticePermission) {
+          let resolve;
+          const result = new Promise(done => { resolve = done; });
+          startupNoticePermission = { result, resolve, settled: false };
+          ownedPost("startupNoticesReady", {pageGeneration: shellSession.pageGeneration, requestId: requestId()});
+        }
+        return startupNoticePermission.result;
+      },
       get openAiDraft() { return shellSession?.capabilities?.includes(aiDraftCapability) ? openAiDraft : undefined; },
       get pickAiDraftFile() { return shellSession?.capabilities?.includes(aiDraftFileCapability) ? pickAiDraftFile : undefined; },
       cancelAiDraftFilePick,

@@ -119,7 +119,13 @@
       return;
     }
     const withdrawn = update.kind === 'withdrawn';
-    box.append(el('p', '', tx(withdrawn ? '配布中の版: {version}' : '最新版 {version} があります').replace('{version}', version)), button('openUpdate', withdrawn ? '配布の案内を開く' : '更新の案内を開く'), button('dismissUpdate', 'あとで'));
+    const openUpdate = button('openUpdate', withdrawn ? '配布の案内を開く' : '更新の案内を開く');
+    const dismissUpdate = button('dismissUpdate', 'あとで');
+    if (box.classList?.contains?.('stage-welcome-update')) {
+      openUpdate.setAttribute('data-contract-view', '');
+      dismissUpdate.setAttribute('data-contract-view', '');
+    }
+    box.append(el('p', '', tx(withdrawn ? '配布中の版: {version}' : '最新版 {version} があります').replace('{version}', version)), openUpdate, dismissUpdate);
   }
   function renderUpdate() {
     const foot = root.querySelector('.stage-welcome-update'); if (foot) updateContents(foot);

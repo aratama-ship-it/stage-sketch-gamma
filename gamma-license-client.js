@@ -11,12 +11,15 @@
   // no device or licence storage, no Web Locks/IndexedDB, no bridge, no network.
   // Any other or missing state keeps the existing path.
   const unreadable=config.state==='unreadable';
+  const nativeLogoutGen=typeof config.loggedOut==='boolean'&&Number.isSafeInteger(config.logoutGen)?config.logoutGen:null;
+  const injectedLogout=nativeLogoutGen>0&&config.loggedOut;
   const inertState=Object.freeze({state:'unverified',error:'config-unreadable',plan:null,user:'',until:null,nextRenewalAt:null,paymentIssue:null,paymentEnded:null,device:''});
   const inertAccess=()=>Object.freeze({read:()=>inertState,device:'',accept:async()=>false,deny:()=>false,restore:async()=>inertState,
     storageChanged(){},checkpoint(){},decision:()=>({allowed:false,reason:'config-unreadable'}),remaining:()=>null,needsCheck:()=>false,networkFailure(){}});
   const store={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)};
   let access=null;
-  const makeAccess=device=>root.GAMMA_LICENSE_MODEL.createAccess({storage:store,config:device?{...config,device}:config,changed:()=>root.dispatchEvent(new Event('gamma-license-change'))});
+  const makeAccess=device=>root.GAMMA_LICENSE_MODEL.createAccess({storage:store,config:device?{...config,device}:config,
+    locks:root.navigator?.locks,changed:()=>root.dispatchEvent(new Event('gamma-license-change'))});
   // Serialize first-tab registration without hardware fingerprints. Native uses
   // its Keychain UUID. Web Locks is preferred; the dedicated IDB transaction is
   // the fallback for supported engines without that API.
@@ -137,24 +140,27 @@
     pending=(async()=>{
       // The logout mark id as this check starts: a logout during it voids the result,
       // a success and a failure alike.
-      const logoutMark=access.logoutMark?.()?.id;
+      const start=access.requestState();
+      const logoutMark=start.id;
       try{
         const nonce=crypto.randomUUID();
         const result=await request('activate',{device:access.device,nonce,label:root.STAGE_RUNTIME?.isMac?.()?'Mac':'Web'});
         if(!result?.token)throw Error(result?.error||'license-unavailable');
         lastError='';
-        const ok=await access.accept(result,{nonce,logoutMark});lastError=ok?'':access.read().error;
+        const ok=await access.accept(result,{nonce,logoutMark,start,signIn:afterLogin});lastError=ok?'':access.read().error;
         if(ok)setupIncomplete=false;
         return ok;
       }catch(error){
         // A logout since this check started: its failure is not recorded either.
-        if(logoutMark!==undefined){const now=access.logoutMark?.();if(now?.failed||now?.id!==logoutMark)return false;}
+        const now=access.logoutMark();
+        if(now.failed||now.id!==logoutMark)return false;
         // Persist the denial only on the cached grant of the same account.
         const own=error.confirmedExpiry&&(!read().user||error.account===read().user);
         if(background&&!own)return false;
+        if(own&&!await access.denyIfCurrent('renewal-required',start))return false;
         if(error.mode==='unavailable'||error.mode==='legacy')setupIncomplete=true;
         lastError=own?renewalRejected:messages[error.message]?error.message:'default';
-        if(own)access.deny('renewal-required');else access.networkFailure();return false;}
+        if(!own)await access.networkFailure(start);return false;}
       finally{pending=null;render();}
     })();return pending;
   }
@@ -164,19 +170,24 @@
     initialization=(async()=>{
       await deviceReady;
       // Mac: Swift is the source of truth. Every page load (also a reload in the same run) asks its
-      // current state once, before the Web receipt is restored. A failed request changes nothing here.
+      // current state once, before the Web receipt is restored. A document-start logout is
+      // already authoritative if the bridge or Web storage fails.
       const native=typeof root.stageSketchBridge?.licenseRequest==='function';
       let swift=null,failed=false;
+      if(injectedLogout)await access.recordNativeLogout(nativeLogoutGen);
       // Logged out when the request started: its answer is not taken as a restore, even if a new
       // sign-in closes the mark meanwhile.
-      const start=native?access.logoutMark?.():undefined;
+      const start=native?access.requestState():undefined;
       if(native){try{swift=await request('cached');}catch(_){failed=true;}}
       // Swift's logout mark stands: place the Web mark (no text), unless one is already open.
-      if(swift?.loggedOut===true){const now=access.logoutMark?.();if(!now?.open&&!now?.failed)access.clear();}
+      if(swift?.loggedOut===true&&(!injectedLogout||swift.logoutGen!==nativeLogoutGen)){
+        if(nativeLogoutGen!==null&&swift.logoutGen>0)await access.recordNativeLogout(swift.logoutGen,start);
+        else if(!start.open&&!start.failed)await access.clear(start);
+      }
       await access.restore();
       if(native){
-        if(failed)access.networkFailure();
-        else if(swift?.token){
+        if(failed)await access.networkFailure();
+        else if(swift?.token&&!injectedLogout&&(nativeLogoutGen===null||swift.logoutGen===nativeLogoutGen)){
           if(!start?.open)await access.accept(swift,{restoring:true,logoutMark:start?.id});
           // The Web mark is open but Swift says it is not logged out and holds a grant: Swift saved it
           // after this logout (a new activate). Take it through the same verified path a new online
@@ -304,11 +315,12 @@
     if(accountSettings){
       accountSettings.href=accountSettingsHref;accountSettings.target='_blank';
       accountSettings.rel=isMac?'noopener noreferrer':'noopener';
-      accountSettings.className='stage-minor-action';accountSettings.hidden=true;statusRow.append(' ',accountSettings);
+      accountSettings.className='stage-minor-action';accountSettings.hidden=true;
     }
     const date=document.createElement('p');date.id='stage-license-renewal-date';
     const operationStatus=document.createElement('p');operationStatus.id='stage-license-operation-status';operationStatus.setAttribute('role','status');
     const details=document.createElement('details'),summary=document.createElement('summary');text(summary,'端末の管理');details.append(summary);
+    summary.className='stage-minor-action';
     const explanation=document.createElement('p');text(explanation,'端末登録は既定3台です。保存領域を消去すると再ログインが必要です。端末を解除してもショーは消えません。');const releaseNote=document.createElement('p');text(releaseNote,'端末登録の解除は、30日間に3回までです。');details.append(explanation,releaseNote);
     details.append(text(document.createElement('p'),'パスワードを忘れたときのために、アカウントのページで復旧用メールを設定してください。'));
     const sharedDevice=document.createElement('ul');
@@ -370,11 +382,9 @@
         const count=document.createElement('p');count.textContent=tx('登録端末: {count} / {limit}').replace('{count}',value.devices.length).replace('{limit}',value.limit);devices.append(count);
         for(const item of value.devices){const row=document.createElement('p'),name=document.createElement('span');name.textContent=(item.label||tx('端末'))+' · '+dateAtMinute(item.registeredAt);
           const remove=button('この端末登録を解除',async()=>{try{
-            // A late answer applies only to the same logout generation and account it started with.
-            const startMark=access.logoutMark?.(),startUser=read().user;
+            const start=access.requestState();
             await request('revoke',{device:item.id});
-            const nowMark=access.logoutMark?.();
-            if(item.id===access.device&&!nowMark?.failed&&nowMark?.id===startMark?.id&&read().user===startUser){lastError='revoked';access.deny('revoked');}
+            if(item.id===access.device&&await access.denyIfCurrent('revoked',start))lastError='revoked';
             await list();render();}catch(e){lastError=messages[e.message]?e.message:'default';render();}});row.append(name,remove);devices.append(row);}
       }catch(e){lastError=messages[e.message]?e.message:'default';render();}
     }
@@ -392,11 +402,15 @@
     const signOut=button('ログアウト',async()=>{
       signOut.disabled=true;logoutFailed=false;
       try{
-        await request('logout');
-        // Logged out on this device: the receipt goes too, so the next person
-        // cannot edit with it. A check started before the logout settles first.
-        await deviceReady;if(pending)await pending;
-        const cleared=access.clear();
+        await deviceReady;
+        const start=access.requestState?.();
+        const result=await request('logout');
+        // The Mac generation fences off an older check before waiting for it.
+        // Web and older Mac replies clear the session the request started with, renewed or not.
+        const nativeClear=nativeLogoutGen!==null?await access.recordNativeLogout(result?.logoutGen):undefined;
+        if(pending)await pending;
+        const cleared=nativeClear??await access.clear(start);
+        if(cleared.superseded)return;
         // The logout mark could not be written and read back: memory is dropped
         // (view only here), but the logout is reported as failed, not signed in.
         if(cleared?.marked!==true){sessionUser='';signedOut=false;logoutFailed=true;lastError='default';return;}
@@ -410,9 +424,14 @@
     signOut.id='stage-license-signout';
     const card=text(document.createElement('a'),'カードを更新');card.setAttribute('data-contract-recovery','');
     card.className='stage-minor-action';card.target='_blank';card.rel='noopener noreferrer';
-    const actions=document.createElement('div');actions.className='stage-license-actions';actions.append(signOut,check,card);
+    const actions=document.createElement('div');actions.className='stage-license-account-actions';actions.append(signOut,check);
+    if(accountSettings)actions.append(accountSettings);
+    actions.append(details);
     details.append(button('登録端末を確認',list),devices,admin);
-    box.append(heading,statusRow,date,operationStatus,actions,details,login,alert);
+    const state=document.createElement('div');state.append(statusRow,date);
+    const frame=document.createElement('div');frame.className='stage-license-account-frame';
+    frame.append(state,actions,card,operationStatus,login,alert);
+    box.append(heading,frame);
     const languageRow=parent.querySelector('.stage-pref-row.stage-pref-lang-row');
     if(languageRow)languageRow.after(box);else parent.append(box);
     ui={status,accountSettings,date,login,actions,card,details,operationStatus,alert,eye,password:pass.el};render();

@@ -1,4 +1,4 @@
-const {DOCS_KINDS,DOCS_LANGS,collectDocs,readRunText}=await import('./gamma-assist-docs-data.js?v=20261208-v0422');
+const {DOCS_KINDS,DOCS_LANGS,collectDocs,readRunText}=await import('./gamma-assist-docs-data.js?v=20261212-v0423');
 export function draftText(d,text,t){
  const recipient=d.kind==='performer'?t('docs.cast')+' — '+d.source+'\n':'';
  return t('docs.result',{title:d.title,page:d.page,pages:d.pages})+'\n'+recipient+(d.kind==='translate'?t('docs.original')+'\n'+d.records.map(r=>r.label+'\n'+r.text).join('\n\n')+'\n\n':'')+text;
@@ -11,7 +11,7 @@ export function draftFilename(d,castNumber){
 }
 export function mount({panel,t,send,bridge}){
  const doc=panel.ownerDocument,root=doc.defaultView,input=panel.querySelector('[data-assist=input]');
- const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-docs.css?v=20261208-v0422';doc.head.append(css);
+ const css=doc.createElement('link');css.rel='stylesheet';css.href='gamma-assist-docs.css?v=20261212-v0423';doc.head.append(css);
  const details=doc.createElement('details');details.className='assist-docs';details.dataset.assistDocs='panel';
  const summary=doc.createElement('summary');summary.dataset.assistText='docs.title';details.append(summary);
  const makeSelect=(key,values)=>{const label=doc.createElement('label'),span=doc.createElement('span'),select=doc.createElement('select');span.dataset.assistText='docs.'+key;select.dataset.assistDocs=key;for(const value of values){const o=doc.createElement('option');o.value=value;o.dataset.assistText='docs.'+value;select.append(o);}label.append(span,select);details.append(label);return select;};

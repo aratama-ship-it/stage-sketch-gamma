@@ -31,7 +31,7 @@ const bar=el('div');bar.className='simple-mode-choice';bar.innerHTML='<button id
 const toolbar=document.querySelector('.figbar');toolbar.classList.add('simple-light-toolbar');toolbar.querySelector('.fb').prepend(bar);
 const panel=el('section');panel.id='simple-lighting';panel.className='simple-mode-panel';panel.innerHTML=`
 <div id="simple-unavailable"><p>${standardSetRequired}</p><label>機材配置 <select id="simple-rig-preset"></select></label><p id="simple-rig-info"></p><button type="button" id="simple-configure">プリセット配置に整える</button><button type="button" id="simple-unavailable-detail">詳細で編集</button></div>
-<div class="simple-workbench"><div class="simple-preview"><div class="simple-context-tools"><label>シーン <select id="simple-scene"></select></label><div class="simple-cue-tools"><label>対象キュー <select id="simple-cue"></select></label><button type="button" id="simple-new-cue">＋ 新規</button></div></div><div class="simple-preview-tools"><label>視点 <select id="simple-seat"></select></label><button type="button" id="simple-work-light" aria-pressed="true" aria-label="作業灯を消す" aria-keyshortcuts="G"><span><span>作業灯を消す</span><kbd class="view-key" aria-hidden="true" data-no-i18n>G</kbd></span></button></div><div class="simple-preview-figure"><canvas id="simple-front" width="1000" height="560" aria-label="組み合わせた明かりの正面図"></canvas><p id="simple-location-hint" hidden role="status"></p></div></div><div class="simple-operations"><div class="simple-actions"><button type="button" id="simple-adopt">LX キューを保存</button></div><p id="simple-warning" role="status"></p><h3 id="simple-layers-heading">レイヤー</h3><div id="simple-layers" role="group" aria-labelledby="simple-layers-heading"></div><p id="simple-layers-empty">まだレイヤーはありません。照明の種類から選んでください。</p><h3 id="simple-functions-heading">照明の種類</h3><div id="simple-pattern-tags" role="group" aria-labelledby="simple-functions-heading"></div><div id="simple-patterns" class="part-light-patterns" role="group" aria-labelledby="simple-functions-heading"></div><h3 id="simple-positions-heading">使う位置</h3><div id="simple-parts" class="part-light-list" role="group" aria-labelledby="simple-positions-heading"></div><details id="simple-adjust" hidden><summary id="simple-adjust-heading"><span id="simple-part-title">調整</span></summary><p id="simple-role-change" role="status"></p><div class="simple-controls"><label id="simple-searchlight-form-label">サーチライトの型 <select id="simple-searchlight-form"></select></label><p id="simple-searchlight-reason" hidden></p><label>色 <select id="simple-color"><option value="white">白</option><option value="warm">暖色</option><option value="blue">青</option><option value="red">赤</option></select></label><div class="simple-level-control"><label for="simple-level">強さ</label><span class="part-light-number"><input id="simple-level-range" type="range" min="0" max="100" step="1" aria-label="強さ"><input id="simple-level" type="number" min="0" max="100" step="1"><span>%</span></span></div><label id="simple-target-label">当て先 <select id="simple-target"></select></label><div id="simple-size-label"><label for="simple-size">直径</label><span class="part-light-number"><input id="simple-size-range" type="range" min=".5" max="4" step=".1" aria-label="直径"><input id="simple-size" type="number" min=".5" max="4" step=".1"><span>m</span></span></div><label id="simple-laser-span-label">レーザーの広がり（度） <input id="simple-laser-span" type="number" min="0" max="120" step="1"></label><label id="simple-moving-period-label">動きの1往復（秒） <input id="simple-moving-period" type="number" min=".2" max="120" step=".1"></label><label id="simple-flash-hz-label">発光回数（毎秒） <input id="simple-flash-hz" type="number" min=".5" max="20" step=".5"></label><label id="simple-area-label">範囲 <select id="simple-area"></select></label><p id="simple-area-reason" hidden></p><label id="simple-orientation-label">向き <select id="simple-orientation"><option value="parallel">平行</option><option value="cross">クロス</option></select></label><div id="simple-fixtures-label"><span>灯体</span> <span id="simple-count" role="status" data-no-i18n></span><div id="simple-fixtures" class="simple-fixtures"></div></div><label id="simple-canopy-pair-label">天蓋の対 <select id="simple-canopy-pair"><option value="12-6">12・6 時</option><option value="3-9">3・9 時</option></select></label><label id="simple-side-label">左右 <select id="simple-side"><option value="both">全体</option><option value="left">左だけ</option><option value="right">右だけ</option></select></label><p id="simple-side-mixed" hidden>左右で違う</p><div id="simple-spread-label"><label for="simple-spread">灯体の広がり方</label><span class="part-light-number"><input id="simple-spread-range" type="range" min="1" max="120" step="1" aria-label="灯体の広がり方"><input id="simple-spread" type="number" min="1" max="120" step="1"><span>°</span></span></div><div class="simple-strobe-control"><label><input id="simple-strobe-on" type="checkbox"> 点滅</label><div id="simple-strobe-settings" hidden><label>速さ（Hz） <input id="simple-strobe-hz" type="number" min=".1" max="20" step=".1"></label><label>点灯割合（%） <input id="simple-strobe-duty" type="number" min="5" max="95" step="1"></label></div></div></div>
+<div class="simple-workbench"><div class="simple-preview"><div class="simple-context-tools"><label>シーン <select id="simple-scene"></select></label><div class="simple-cue-tools"><label>対象キュー <select id="simple-cue"></select></label><button type="button" id="simple-new-cue">＋ 新規</button></div></div><div class="simple-preview-tools"><label>視点 <select id="simple-seat"></select></label><button type="button" id="simple-work-light" aria-pressed="true" aria-label="作業灯を消す" aria-keyshortcuts="G"><span><span>作業灯を消す</span><kbd class="view-key" aria-hidden="true" data-no-i18n>G</kbd></span></button></div><div class="simple-preview-figure"><canvas id="simple-front" width="1000" height="560" aria-label="組み合わせた明かりの正面図"></canvas><p id="simple-location-hint" hidden role="status"></p></div></div><div class="simple-operations"><div class="simple-actions"><button type="button" id="simple-adopt">LX キューを保存</button></div><p id="simple-warning" role="status"></p><h3 id="simple-layers-heading">レイヤー</h3><div id="simple-layers" role="group" aria-labelledby="simple-layers-heading"></div><p id="simple-layers-empty">まだレイヤーはありません。照明の種類から選んでください。</p><h3 id="simple-functions-heading">照明の種類</h3><div id="simple-pattern-tags" role="group" aria-labelledby="simple-functions-heading"></div><div id="simple-patterns" class="part-light-patterns" role="group" aria-labelledby="simple-functions-heading"></div><h3 id="simple-positions-heading">使う位置</h3><div id="simple-parts" class="part-light-list" role="group" aria-labelledby="simple-positions-heading"></div><details id="simple-adjust" hidden><summary id="simple-adjust-heading"><span id="simple-part-title">調整</span></summary><p id="simple-role-change" role="status"></p><div class="simple-controls"><label id="simple-searchlight-form-label">サーチライトの型 <select id="simple-searchlight-form"></select></label><p id="simple-searchlight-reason" hidden></p><label>色 <select id="simple-color"><option value="white">白</option><option value="warm">暖色</option><option value="blue">青</option><option value="red">赤</option></select></label><div class="simple-level-control"><label for="simple-level">強さ</label><span class="part-light-number"><input id="simple-level-range" type="range" min="0" max="100" step="1" aria-label="強さ"><input id="simple-level" type="number" min="0" max="100" step="1"><span>%</span></span></div><label id="simple-target-label">当て先 <select id="simple-target"></select></label><div id="simple-size-label"><label for="simple-size">直径</label><span class="part-light-number"><input id="simple-size-range" type="range" min=".5" max="4" step=".1" aria-label="直径"><input id="simple-size" type="number" min=".5" max="4" step=".1"><span>m</span></span></div><label id="simple-laser-span-label">レーザーの広がり（度） <input id="simple-laser-span" type="number" min="0" max="120" step="1"></label><label id="simple-moving-period-label">動きの1往復（秒） <input id="simple-moving-period" type="number" min=".2" max="120" step=".1"></label><label id="simple-flash-hz-label">発光回数（毎秒） <input id="simple-flash-hz" type="number" min=".5" max="20" step=".5"></label><label id="simple-area-label">範囲 <select id="simple-area"></select></label><p id="simple-area-reason" hidden></p><label id="simple-orientation-label">向き <select id="simple-orientation"><option value="parallel">平行</option><option value="cross">クロス</option></select></label><div id="simple-fixtures-label"><span>灯体</span> <span id="simple-count" role="status" data-no-i18n></span><div id="simple-fixtures" class="simple-fixtures"></div></div><label id="simple-canopy-pair-label">天蓋の対 <select id="simple-canopy-pair"><option value="12-6">12・6 時</option><option value="3-9">3・9 時</option></select></label><label id="simple-side-label">左右 <select id="simple-side"><option value="both">全体</option><option value="left">左だけ</option><option value="right">右だけ</option></select></label><p id="simple-side-mixed" hidden>左右で違う</p><div id="simple-spread-label"><label for="simple-spread">灯体の広がり方</label><span class="part-light-number"><input id="simple-spread-range" type="range" min="1" max="120" step="1" aria-label="灯体の広がり方"><input id="simple-spread" type="number" min="1" max="120" step="1"><span>°</span></span><p id="simple-spread-limit" class="hint" role="status" hidden data-no-i18n></p></div><div class="simple-strobe-control"><label><input id="simple-strobe-on" type="checkbox"> 点滅</label><div id="simple-strobe-settings" hidden><label>速さ（Hz） <input id="simple-strobe-hz" type="number" min=".1" max="20" step=".1"></label><label>点灯割合（%） <input id="simple-strobe-duty" type="number" min="5" max="95" step="1"></label></div></div></div>
 </details><p id="simple-status" role="status" aria-live="polite"></p></div></div>`;
 document.querySelector('.body').prepend(toolbar,panel);
 panel.querySelector('.simple-context-tools').hidden=true;
@@ -71,26 +71,24 @@ for(const [id,key]of [['simple-laser-span','laserSpanDeg'],['simple-moving-perio
   const divider=el('div');divider.className='simple-column-resize';divider.id='simple-column-resize';divider.tabIndex=0;
   divider.setAttribute('role','separator');divider.setAttribute('aria-orientation','vertical');divider.setAttribute('aria-label','プレビューの幅');
   workbench.insertBefore(divider,operations);
-  const layoutKey='gamma:simple-lighting-panel-layout-v1';
-  let previewShare=7/11;
-  try{const saved=JSON.parse(localStorage.getItem(layoutKey)||'null');if(Number.isFinite(saved?.previewShare))previewShare=Math.max(.1,Math.min(.9,saved.previewShare));}catch(_){}
+  const lightWidths=window.GAMMA_LIGHT_LAYOUT.widths;
   const layoutAttr=(node,key,value)=>{value=String(value);if(node.getAttribute(key)===value)return false;node.setAttribute(key,value);return true;};
   const layoutHidden=(node,value)=>{if(node.hidden===value)return false;node.hidden=value;return true;};
   const layoutStyle=(node,key,value)=>{if(node.style.getPropertyValue(key)!==value)node.style.setProperty(key,value);};
-  const operationsMin=total=>workbench.dataset.panelLayout==='split'?560:280;
-  // One denominator for both the stored share and its application, so a dragged divider lands where the pointer left it.
+  // Remove the dividers and gutters before fitting the shared desired widths.
   const availableWidth=()=>workbench.clientWidth-(parseFloat(getComputedStyle(workbench).columnGap)||0)*(workbench.dataset.panelLayout==='split'?3:2)-divider.getBoundingClientRect().width;
   const applyWidth=()=>{
     if(innerWidth<=600)return;
     const split=workbench.dataset.panelLayout==='split';
     const total=availableWidth();
     if(total<=0)return;
-    const minimum=operationsMin(total);
-    let width=Math.max(160,Math.min(total-minimum,total*previewShare));
-    // A saved desired width is never reinterpreted or written on load/resize.
-    let custom=false;
-    try{custom=Number.isFinite(JSON.parse(localStorage.getItem(layoutKey)||'null')?.previewShare);}catch(_){}
-    if(!custom){
+    const requested=lightWidths.get(innerWidth);
+    let left,right,width;
+    if(requested){
+      const gaps=split?16:8;
+      const columns=window.GAMMA_LIGHT_LAYOUT_MODEL.columns(total+gaps,innerHeight,requested,!split);
+      ({left,right,mid:width}=columns);
+    }else{
       const css=getComputedStyle(workbench),token=name=>parseFloat(css.getPropertyValue(name))||0;
       const railMin=token('--gamma-simple-rail-min'),gap=token('--simple-gap'),nameGap=token('--gamma-simple-layer-name-gap');
       const canvas=document.createElement('canvas'),measure=canvas.getContext('2d');
@@ -105,18 +103,30 @@ for(const [id,key]of [['simple-laser-span','laserSpanDeg'],['simple-moving-perio
       // These are the existing token dimensions, not a second set of UI sizes.
       const chrome=textWidth('▶',body)+2*nameGap+textWidth('100%',body)+4*gap+3*tap+token('--gamma-simple-layer-row-inset');
       const required=Math.ceil(label+chrome);
-      const rail=Math.max(railMin,required,split?(total-width)/2:total-width);
+      const rail=Math.max(railMin,required,total*(4/11)/(split?2:1));
       width=Math.max(160,total-rail*(split?2:1));
+      left=right=Math.max(280,(total-width)/(split?2:1));
     }
-    layoutStyle(workbench,'--simple-operations-min',(split?minimum/2:minimum)+'px');
-    layoutStyle(workbench,'--simple-rail-width',Math.max(280,(total-width)/2)+'px');
+    layoutStyle(workbench,'--simple-left-width',left+'px');
+    layoutStyle(workbench,'--simple-right-width',right+'px');
     layoutStyle(workbench,'--simple-preview-width',width+'px');layoutAttr(divider,'aria-valuenow',String(Math.round(width)));
-    layoutAttr(divider,'aria-valuemin','160');layoutAttr(divider,'aria-valuemax',String(Math.round(Math.max(160,total-minimum))));
+    layoutAttr(divider,'aria-valuemin',requested?'240':'160');
+    layoutAttr(divider,'aria-valuemax',String(Math.round(Math.max(requested?240:160,total-(split?left:0)-280))));
   };
-  const saveWidth=()=>{try{localStorage.setItem(layoutKey,JSON.stringify({previewShare}));}catch(_){}applyWidth();};
   window.GAMMA_LIGHT_PANEL_RESIZE(divider,{read:()=>previewPane.getBoundingClientRect().width,
-    change:width=>{const current=previewPane.getBoundingClientRect().width;if(workbench.dataset.panelLayout==='single'&&workbench.dataset.panelSide==='left')width=2*current-width;const total=availableWidth();previewShare=Math.max(160,Math.min(total-operationsMin(total),width))/total;saveWidth();},
-    reset:()=>{previewShare=7/11;saveWidth();}});
+    direction:()=>workbench.dataset.panelLayout==='single'&&workbench.dataset.panelSide==='left'?-1:1,
+    change:width=>{
+      if(innerWidth<=600)return;
+      const split=workbench.dataset.panelLayout==='split';
+      const current=previewPane.getBoundingClientRect().width;
+      const rail=operations.getBoundingClientRect().width;
+      const other=split?simpleLeft.getBoundingClientRect().width:0;
+      const max=Math.max(280,availableWidth()-other-240);
+      const next=Math.max(280,Math.min(max,rail+current-width));
+      if(next===rail)return;
+      lightWidths.change(innerWidth,split?'right':'left',next,other);applyWidth();
+    },
+    reset:()=>{lightWidths.reset();applyWidth();}});
   new ResizeObserver(applyWidth).observe(workbench);
 
 const viewKey='gamma:simple-lighting-panel-view-v1';
@@ -258,9 +268,9 @@ function layerEditor(id){
 }
 function syncLayerHeaders(){
  for(const row of $('simple-layers').children){const form=layerEditors.get(row.dataset.partId);if(!form)continue;const expanded=form.open;
-  for(const button of row.querySelectorAll('.simple-layer-name,.simple-layer-select')){button.setAttribute('aria-expanded',String(expanded));button.setAttribute('aria-controls',form.id);}
-  row.querySelector('.simple-layer-select').setAttribute('aria-pressed',String(expanded));
-  row.querySelector('.simple-layer-name>span').textContent=expanded?'▼':'▶';
+  const button=row.querySelector('.simple-layer-name');
+  button.setAttribute('aria-expanded',String(expanded));button.setAttribute('aria-controls',form.id);
+  button.firstChild.textContent=expanded?'▼':'▶';
  }
 }
 
@@ -282,20 +292,18 @@ function renderLayers(parts){
  for(const part of parts.filter(p=>occupied(p.id))){
   const id='simple-layer-'+part.id.replace(/[^a-z0-9-]/gi,'-');ids.add(id);let row=$(id);
   if(!row){row=el('div');row.id=id;row.className='simple-layer';row.dataset.partId=part.id;
-   const name=el('button');name.type='button';name.className='simple-layer-name';name.append(el('span'),el('b'),el('small'));name.onclick=()=>chooseLayer(part.id);
+   const name=el('button');name.type='button';name.className='simple-layer-name';name.append(el('span'),el('b'),el('small'));name.onclick=()=>chooseLayer(part.id);bindLocationHint(name,part.id);
    const level=el('span');level.className='simple-layer-level';level.dataset.noI18n='';
    const toggle=el('button');toggle.type='button';toggle.className='simple-layer-toggle';toggle.onclick=()=>toggleLayer(part.id);
-   const select=el('button','調整');select.type='button';select.className='simple-layer-select';select.onclick=()=>chooseLayer(part.id);
-   const remove=el('button','削除');remove.type='button';remove.className='simple-layer-remove';remove.onclick=()=>confirmRemoveLayer(part.id);const header=el('div');header.className='simple-layer-header';header.append(name,level,toggle,select,remove);row.append(header);list.append(row);
+   const remove=el('button','削除');remove.type='button';remove.className='simple-layer-remove';remove.onclick=()=>confirmRemoveLayer(part.id);const header=el('div');header.className='simple-layer-header';header.append(name,level,toggle,remove);row.append(header);list.append(row);
   }
   const value=storedMeta(part.id),enabled=layerEnabled(part);row.classList.toggle('is-selected',editingPartId===part.id);
   const editor=layerEditor(part.id),editorTitle=editor.querySelector('[data-control-base="simple-part-title"]');if(editorTitle)editorTitle.textContent=T(functionName(value.patternId))+' · '+T(part.name);if(editor.parentElement!==row)row.append(editor);
-  const expanded=editor.open,name=row.querySelector('.simple-layer-name');name.firstChild.textContent=expanded?'▼':'▶';name.setAttribute('aria-expanded',String(expanded));name.setAttribute('aria-controls','simple-adjust');
-  row.querySelector('b').textContent=T(functionName(value.patternId));row.querySelector('small').textContent=T(part.name);row.querySelector('.simple-layer-name').title=T(functionName(value.patternId))+' · '+T(part.name);
+  row.querySelector('.simple-layer-name').disabled=busy;
+  row.querySelector('b').textContent=T(part.name);row.querySelector('small').textContent=T(functionName(value.patternId));row.querySelector('.simple-layer-name').title=T(part.name)+' · '+T(functionName(value.patternId));
   row.querySelector('.simple-layer-level').textContent=F.mixed(draft,state.rig,part.id)?T(F.floorGroup(part.id)?'灯体ごとに違う':'左右で違う'):value.level+'%';
   const remove=row.querySelector('.simple-layer-remove');remove.textContent=T('削除');remove.setAttribute('aria-label',T('削除: {position}',{position:T(part.name)}));remove.disabled=busy||context.readOnly;
   const toggle=row.querySelector('.simple-layer-toggle');window.GAMMA_LIGHT_POWER.render(toggle,{on:enabled,label:T('レイヤーの点灯: {position}',{position:T(part.name)})+' · '+T(enabled?'いまオン。押すとオフ':'いまオフ。押すとオン')});toggle.disabled=busy||context.readOnly;
-  const select=row.querySelector('.simple-layer-select');select.textContent=T('調整');select.setAttribute('aria-label',T('調整: {position}',{position:T(part.name)}));select.disabled=busy;select.setAttribute('aria-expanded',String(expanded));select.setAttribute('aria-controls','simple-adjust');select.setAttribute('aria-pressed',String(expanded));
  }
  // Every layer keeps its control nodes; at most one editor is expanded. Only the active
  // form receives the canonical IDs, so existing shortcuts and integrations keep working.
@@ -344,7 +352,7 @@ function fixtureGlyph(key){
 function renderFixtures(part){
  const list=$('simple-fixtures'),states=F.fixtureStates(draft,state.rig,state.dims,part.id);
  $('simple-fixtures-label').hidden=!states.length;
- const active=states.filter(f=>draft?.lights?.[f.id]&&draft.lights[f.id].on!==false).length;
+ const active=states.filter(f=>f.currentOn).length;
  const summary=T('{total} 台中 {active} 台',{total:states.length,active});
  if($('simple-count').textContent!==summary)$('simple-count').textContent=summary;
  const mixed=F.mixed(draft,state.rig,part.id),adjusted=F.detailAdjusted(draft,state.rig,part.id);
@@ -355,20 +363,32 @@ function renderFixtures(part){
    const name=el('span');name.dataset.noI18n='';const power=el('button');power.type='button';power.dataset.fixtureId=fixture.id;
    const location=el('span');location.className='simple-fixture-power';location.append(power);
    bindFixtureHint(location,power);
-   const reason=el('small');row.append(name,location,reason);list.append(row);
+   row.append(name,location,el('small'));list.append(row);
   }
-  const number=hooks.label(fixture.id),key=fixtureTypeKey(hooks.fixtureById(fixture.id));
+  const item=hooks.fixtureById(fixture.id),number=hooks.label(fixture.id),key=fixtureTypeKey(item);
   const name=number+' · '+fixtureTypeLabel(key);
   row.firstChild.textContent=number;
-  const power=row.querySelector('button'),last=fixture.on&&states.filter(f=>f.on).length===1;
-  const reason=fixture.reason||(mixed?(F.floorGroup(part.id)?'転がしの設定が灯体ごとに違います。詳細で調整してください':'左右で違う設定です。詳細で調整してください'):adjusted?'詳細で調整済みのため、詳細画面で編集してください。':last?'最後の1台は消せません。レイヤーをOFFにしてください':'');
+  const power=row.querySelector('button'),last=fixture.currentOn&&fixture.last&&!fixture.toggleReason;
+  const reason=fixture.toggleReason||(last?F.lastFixtureReason:'');
   if(power.dataset.fixtureType!==key){power.innerHTML=fixtureGlyph(key);power.dataset.fixtureType=key;}
-  window.GAMMA_LIGHT_POWER.render(power,{on:fixture.on,label:name+' · '+T(fixture.on?'いまオン。押すとオフ':'いまオフ。押すとオン')});
+  window.GAMMA_LIGHT_POWER.render(power,{on:fixture.currentOn,label:name+' · '+T(fixture.currentOn?'いまオン。押すとオフ':'いまオフ。押すとオン')});
   power.dataset.fixtureBlocked=String(!!reason);power.dataset.disabledReason=reason;power.disabled=busy||context.readOnly||!!reason;
   const disabledReason=power.disabled?simpleDisabledReason(power):'';
   if(disabledReason)power.title=name+' · '+T(disabledReason);
   power.parentElement.title=disabledReason?power.title:'';
-  row.lastChild.textContent=T(reason);row.lastChild.hidden=!reason;
+  let detail=row.querySelector('.simple-fixture-detail');
+  if(mixed||adjusted){
+   if(!detail){
+    detail=el('button');detail.type='button';detail.className='simple-fixture-detail';detail.dataset.noI18n='';
+    detail.onclick=()=>{if(!detail.disabled)openFixtureDetail(fixture.id);};
+    row.insertBefore(detail,row.lastChild);
+   }
+   const label=T('詳細へ行く');
+   detail.textContent=label;
+   detail.setAttribute('aria-label',label+' · '+[number,item?.name].filter(Boolean).join(' '));
+  }else detail?.remove();
+  const status=[adjusted?'詳細で調整済み':'',fixture.reason||(last?F.lastFixtureReason:'')].filter(Boolean).map(key=>T(key)).join(' · ');
+  row.lastChild.textContent=status;row.lastChild.hidden=!status;
  }
  for(const row of [...list.children])if(!live.has(row.dataset.fixtureRow))row.remove();
 }
@@ -538,6 +558,36 @@ function mode(value){
  }
  clearLocationHint();wanted=value;hooks.stop();render();refreshDetail();
 }
+function openFixtureDetail(fid){
+ if(!active()||busy||task||context?.readOnly||GAMMA_LIGHT_EDITOR.status().busy)return false;
+ const latest=parent.GAMMA_LIGHT_HOST.context();
+ if(!latest||latest.readOnly)return false;
+ const scene=sc().id,cueId=q()?.id||null;
+ if(!same(context,latest)||context.basis!==latest.basis||latest.activeSceneId!==scene)
+  return navigationWarning(cueNavigationMessage);
+ if(!hooks.fixtureById(fid))return false;
+ mode(false);
+ if(active()||sc().id!==scene||(q()?.id||null)!==cueId)return false;
+ const fixture=hooks.fixtureById(fid);
+ if(!fixture)return false;
+ hooks.selectFixtureRow(fixture,false,true);
+ focusDetailFixture(fid);
+ return true;
+}
+function focusDetailFixture(fid){
+ const rows=$('list').querySelectorAll('.row[data-fixture-id]');
+ let destination=[...rows].find(row=>row.dataset.fixtureId===fid&&row.getClientRects().length);
+ if(!destination){
+  destination=$('insp');
+  if(!destination.getClientRects().length){
+   if(sharedPanels)sharedPanels.setCollapsed('selected',false);
+   else {layoutPrefs.detail.closed.selected=false;applyLayout();}
+  }
+ }
+ destination.tabIndex=-1;
+ destination.focus({preventScroll:true});
+ destination.scrollIntoView({block:'nearest',inline:'nearest'});
+}
 function enterSimple(){
  if(busy||!context||context.readOnly)return;
  if(P.canUseSimple(state.rig,state.dims,context.venueType,context.wings))return mode(true);
@@ -573,6 +623,14 @@ function paintFixtureHint(){
  if(fixtureHintCanvas.height!==view.height)fixtureHintCanvas.height=view.height;
  fixtureHintCanvas.hidden=!hooks.paintSimpleFixtureHint(fixtureHintCanvas,button.dataset.fixtureId);
 }
+function bindLocationHint(button,id){
+ button.onpointerenter=event=>{if(event.pointerType!=='touch')showLocationHint(id,'hover');else{clearLocationHint();paint();}};
+ button.onpointerleave=()=>{if(hoverPartId===id)showLocationHint('','hover');};
+ button.onpointerdown=()=>{pointerFocusPartId=id;if(focusPartId){focusPartId='';paint();}};
+ button.onpointerup=()=>{pointerFocusPartId='';};
+ button.onfocus=()=>{if(pointerFocusPartId!==id)showLocationHint(id,'focus');};
+ button.onblur=()=>{if(focusPartId===id)showLocationHint('','focus');};
+}
 function showLocationHint(id,kind){if(kind==='hover')hoverPartId=id;else focusPartId=id;paint();}
 function paint(){
  const workLight=$('simple-work-light'),workLightLabel=T('作業灯を消す');
@@ -585,6 +643,11 @@ function paint(){
  else canvas.removeAttribute('aria-describedby');
  if(!active()||!supported()||document.hidden)return;const old={show:state.show,sel:state.sel,solo:state.solo,dim:state.dim,t:state.play.t};try{state.show={...state.show,blackout:previewBlackout,beam:true,performers:true,floor:true,fixtures:false,names:true,path:false,no:false,grid:false};state.sel=new Set();state.solo=false;state.dim=100;state.play.t=state.play.on?old.t:0;const cv=$('simple-front'),source=hooks.drawSimpleFront({pixelWidth:Math.max(1000,cv.clientWidth)*(window.GAMMA_RENDER_RESOLUTION?.factor()||1),cue:draft||saved(),live:!edited&&!mirrorPending(),seat:state.frontSeats?.[previewSeat]||previewSeat,fixtureHintIds:hinted?.fixtureIds||[]});cv.width=source.width;cv.height=source.height;cv.getContext('2d').drawImage(source,0,0);}finally{state.show=old.show;state.sel=old.sel;state.solo=old.solo;state.dim=old.dim;state.play.t=old.t;}
  const marker=$('simple-fixture-hint');if(marker&&!marker.hidden)paintFixtureHint();
+}
+function positionSimpleWarning(){
+ const warning=$('simple-warning'),layers=sectionNodes.layers;
+ const anchor=layers.hidden?groups:layers.querySelector(':scope > :is(.gamma-stack-head,.light-layout-fold)');
+ if(warning.nextElementSibling!==anchor)anchor.before(warning);
 }
 function render(onSaveStatusChange=()=>GAMMA_LIGHT_EDITOR.refreshSaveStatus()){if(!context)return;refreshPending();
  const entry=$('simple-mode-on'),blocked=!P.canUseSimple(state.rig,state.dims,context.venueType,context.wings);
@@ -625,13 +688,9 @@ function render(onSaveStatusChange=()=>GAMMA_LIGHT_EDITOR.refreshSaveStatus()){i
  renderPatternFilter();
 
  const wantedIds=new Set();for(const p of parts){const id='simple-part-'+p.id.replace(/[^a-z0-9-]/gi,'-');wantedIds.add(id);let button=$(id);if(!button){button=el('button');button.id=id;button.type='button';button.append(el('b'),el('small'));button.onclick=()=>choosePosition(p.id);
- button.onpointerenter=event=>{if(event.pointerType!=='touch')showLocationHint(p.id,'hover');else{clearLocationHint();paint();}};
- button.onpointerleave=()=>{if(hoverPartId===p.id)showLocationHint('','hover');};
- button.onpointerdown=()=>{pointerFocusPartId=p.id;if(focusPartId){focusPartId='';paint();}};
- button.onpointerup=()=>{pointerFocusPartId='';};
- button.onfocus=()=>{if(pointerFocusPartId!==p.id)showLocationHint(p.id,'focus');};
- button.onblur=()=>{if(focusPartId===p.id)showLocationHint('','focus');};
+ bindLocationHint(button,p.id);
  partNodes.append(button);}button.hidden=!eligible(p);button.disabled=busy||context.readOnly||(occupied(p.id)&&p.id!==partId);button.setAttribute('aria-pressed',String(partId===p.id));const kept=storedMeta(p.id),title=T(p.name),summary=occupied(p.id)?T('使用中: {function}',{function:T(functionName(kept.patternId))}):T('未使用');button.title=occupied(p.id)?T('使用中: {function}',{function:T(functionName(kept.patternId))})+' · '+T('レイヤーの一覧から選んで編集してください'):T(title);if(button.firstChild.textContent!==title)button.firstChild.textContent=title;if(button.lastChild.textContent!==summary)button.lastChild.textContent=summary;}for(const node of [...partNodes.children])if(!wantedIds.has(node.id))node.remove();
+ let spreadLimit=null;
  const p=selectedPart(),o=p?meta():P.defaults(),adjusted=p&&F.detailAdjusted(draft,state.rig,p.id);if(p){$('simple-part-title').textContent=p?T('調整: {position}',{position:T(p.name)})+(adjusted?' · '+T('詳細で調整済み'):''):T('調整');$('simple-role-change').textContent='';
  if(![...$('simple-color').options].some(x=>x.value===o.color))$('simple-color').add(new Option(o.color,o.color));$('simple-color').value=o.color;if(document.activeElement!==$('simple-level'))$('simple-level').value=o.level;$('simple-level-range').value=o.level;if(document.activeElement!==$('simple-size'))$('simple-size').value=o.sizeM;$('simple-size-range').value=o.sizeM;$('simple-side-label').hidden=!p||p.mountType==='mirrorball'||p.mountType==='cyc'||p.fixtureIds.length<2||o.patternId==='custom';$('simple-side').value=partId===F.LASERS?F.laserSide(draft,state.rig):partId===F.SS?({shimote:'left',kamite:'right'}[F.direction(draft,state.rig)]||'both'):(o.side||'both');$('simple-side-mixed').hidden=!F.mixed(draft,state.rig,partId);$('simple-side-mixed').textContent=T(F.floorGroup(partId)?'転がしの設定が灯体ごとに違います。詳細で調整してください':'左右で違う');if(F.floorGroup(partId))$('simple-side-label').hidden=true;
  for(const [label,input,key,type]of [['simple-laser-span-label','simple-laser-span','laserSpanDeg','laser'],['simple-moving-period-label','simple-moving-period','periodSec','moving'],['simple-flash-hz-label','simple-flash-hz','flashHz','flash']]){const show=o.patternId===type;$(label).hidden=!show;if(show&&document.activeElement!==$(input))$(input).value=o[key];}
@@ -651,7 +710,17 @@ function render(onSaveStatusChange=()=>GAMMA_LIGHT_EDITOR.refreshSaveStatus()){i
  const movable=p?.fixtureIds.map(id=>state.rig.fixtures.find(f=>f.id===id)).filter(f=>f&&f.kind==='moving'&&!RIG_ENGINE.isMirrorBall(f)&&(o.lampCount!=null||f.opticalType===(['spot','gobo','follow','moving','mirrorball'].includes(o.patternId)?'spot':'wash')))||[];
  $('simple-spread-label').hidden=P.isSearchlight(o)||p.mountType==='mirrorball'||!movable.length;
  const spread=Math.round(P.displayedSpread(draft,state.rig,state.dims,countId));
- for(const id of ['simple-spread','simple-spread-range'])if(document.activeElement!==$(id))$(id).value=spread;
+ spreadLimit=$('simple-spread-label').hidden?null:P.spreadLimitStatus(draft,state.rig,F.ids(state.rig,partId));
+ const spreadHint=$('simple-spread-limit');
+ const spreadText=spreadLimit?T(spreadLimit.count?'上限に達した灯体 {count}台':'入力{input}°／反映{applied}°（この灯体の上限）',spreadLimit):'';
+ if(spreadHint.textContent!==spreadText)spreadHint.textContent=spreadText;
+ spreadHint.hidden=!spreadLimit;
+ for(const id of ['simple-spread','simple-spread-range']){
+  const input=$(id);
+  if(document.activeElement!==input)input.value=spread;
+  if(spreadLimit)input.setAttribute('aria-describedby',spreadHint.id);
+  else input.removeAttribute('aria-describedby');
+ }
  const isBall=p.mountType==='mirrorball';$('simple-mirror-controls').hidden=!isBall;
  $('simple-strobe-on').closest('.simple-strobe-control').hidden=isBall;
  if(isBall){const ball=mirrorBallFixture();if(ball){
@@ -664,11 +733,12 @@ function render(onSaveStatusChange=()=>GAMMA_LIGHT_EDITOR.refreshSaveStatus()){i
  for(const [id,value] of [['simple-strobe-hz',strobe.hz],['simple-strobe-duty',strobe.duty]])if(document.activeElement!==$(id))$(id).value=value;
  }
  renderDescription();renderCueFades();renderFade();
- $('simple-warning').textContent=(P.centerClearance(state.rig,state.dims).length?T('中心の空きに灯体があります（直径0.35Ø）。')+' ': '')+(error||(meta().warnings||[]).join(' ／ ')||P.targetStatus(draft,sc().pieces||[]).join(' ／ ')||(draft?.migrationState?'このキューの明かりは要再設定です。':'')|| (adjusted?'この位置の型を選び直すと、詳細の調整を置き換えます。':''));
+ const visibleWarnings=warnings=>warnings.filter(warning=>!spreadLimit||warning!=='広がり方を機材の照射角の範囲に収めました').join(' ／ ');
+ $('simple-warning').textContent=(P.centerClearance(state.rig,state.dims).length?T('中心の空きに灯体があります（直径0.35Ø）。')+' ': '')+(visibleWarnings(error.split(' ／ '))||visibleWarnings(meta().warnings||[])||P.targetStatus(draft,sc().pieces||[]).join(' ／ ')||(draft?.migrationState?'このキューの明かりは要再設定です。':'')|| (adjusted?'この位置の型を選び直すと、詳細の調整を置き換えます。':''));
  $('simple-status').textContent=busy?'適用しています…':edited||timeEdited?'':draft?.simplePreset?'旧かんたん照明を表示中。操作した位置だけを変更します。':state.dirty||mirrorPending()?'':'適用済みの明かりを表示中';
- for(const control of panel.querySelectorAll('.simple-controls input,.simple-controls select,.simple-controls button')){const layer=control.closest('.simple-layer-adjust')?.dataset.layerPart,role=layer?storedMeta(layer).patternId:functionId;control.disabled=busy||context.readOnly||control.dataset.fixtureBlocked==='true'||(layer&&!occupied(layer))||(role==='custom'&&!control.closest('.part-light-number,.simple-strobe-control,.simple-mirror-controls'));}
+ for(const control of panel.querySelectorAll('.simple-controls input,.simple-controls select,.simple-controls button')){const layer=control.closest('.simple-layer-adjust')?.dataset.layerPart,role=layer?storedMeta(layer).patternId:functionId;control.disabled=busy||context.readOnly||control.dataset.fixtureBlocked==='true'||(layer&&!occupied(layer))||(role==='custom'&&!control.closest('.part-light-number,.simple-strobe-control,.simple-mirror-controls,.simple-fixture-row'));}
  const adoptButton=$('simple-adopt'),adoptLabel=T(assistCueId===null?'適用する':'LX キューを保存');if(adoptButton.textContent!==adoptLabel)adoptButton.textContent=adoptLabel;
- $('simple-adopt').disabled=busy||context.readOnly||(!edited&&!timeEdited&&!state.dirty&&!(mayAdjust()&&roleChange())&&!needsReaim());$('simple-new-cue').disabled=busy||context.readOnly;$('simple-scene').disabled=busy;$('simple-cue').disabled=busy;sharedPanels?.refresh();paint();}
+ $('simple-adopt').disabled=busy||context.readOnly||(!edited&&!timeEdited&&!state.dirty&&!(mayAdjust()&&roleChange())&&!needsReaim());$('simple-new-cue').disabled=busy||context.readOnly;$('simple-scene').disabled=busy;$('simple-cue').disabled=busy;sharedPanels?.refresh();positionSimpleWarning();paint();}
 async function change(patch,gesture=null){if(busy||context.readOnly||!supported()||!mayAdjust())return false;if(!roleChange()&&!('patternId' in patch)&&Object.keys(patch).every(key=>(key==='side'&&partId===F.SS?F.direction(draft,state.rig):key==='side'&&partId===F.LASERS?F.laserSide(draft,state.rig):meta()[key])===patch[key]))return false;const identity=owner(context),id=partId,chosenFunction=functionId,gainOnly='level' in patch&&!roleChange()&&F.detailAdjusted(draft,state.rig,id);if(!gainOnly&&!Object.keys(patch).every(key=>['spreadDeg','strobe'].includes(key))&&F.detailAdjusted(draft,state.rig,id)&&!await parent.GAMMA_SURFACE_DIALOG.confirm(T('この位置の詳細編集を、選んだ明かりの型で置き換えます。続けますか？')))return false;if(identity!==owner(parent.GAMMA_LIGHT_HOST.context())||id!==partId||chosenFunction!==functionId)return false;try{const result=gainOnly?F.gain(draft,state.rig,id,patch.level):F.patch(draft,state.rig,P.searchlightDims(state.dims,state.venueMask),sc().pieces||[],id,patch);if(!gesture||!gesture.recorded){undoDrafts.push(draftSnapshot());redoDrafts=[];if(gesture)gesture.recorded=true;}draft=result.cue;provisional=null;editingPartId=id;edited=true;error=result.warnings.join(' ／ ');}catch(e){error=e.message;render();return false;}render();GAMMA_LIGHT_EDITOR.saveDraft();return true;}
 function track(fn){if(busy||task)return task||Promise.resolve();const next=fn();task=next;next.finally(()=>{if(task===next)task=null;});return next;}
 function adopt(){return track(async()=>{
@@ -688,19 +758,22 @@ async function saveForLeave(){
  }
 }
 const originScene=()=>draftOrigin&&state.scenes.find(row=>row.id===draftOrigin.sceneId);
-function currentOrigin(){
+function currentOrigin(nextCueId){
  const origin=draftOrigin, latest=parent.GAMMA_LIGHT_HOST.context();
  const row=originScene();
+ const stored=latest.design?.scenes.find(row=>row.id===origin?.sceneId);
  if(!origin||!row||owner(latest)!==origin.owner||
     latest.basis!==origin.basis||latest.baseBasis!==origin.baseBasis||
     sc().id!==origin.sceneId||latest.activeSceneId!==origin.sceneId||
     (origin.cueId&&!row.lxq.some(q=>q.id===origin.cueId))||
-    (origin.hostCue&&!latest.design?.scenes.find(row=>row.id===origin.sceneId)?.lxq?.some(cue=>cue.id===origin.cueId)))throw Error('ショーが更新されています。下書きを確認してから適用してください');
+    (origin.hostCue&&!stored?.lxq?.some(cue=>cue.id===origin.cueId))||
+    (nextCueId&&(q()?.id!==origin.cueId||!row.lxq.some(cue=>cue.id===nextCueId)||
+      !stored?.lxq?.some(cue=>cue.id===nextCueId))))throw Error('ショーが更新されています。下書きを確認してから適用してください');
  return {...origin,revision:latest.contextRevision};
 }
-async function saveCandidate(detail){
+async function saveCandidate(detail,nextCueId){
  const token={context:{...context}};operation=token;busy=true;
- const unlockDetail=detail?GAMMA_LIGHT_EDITOR.lockDetail(token):null;
+ const unlockDetail=detail||nextCueId?GAMMA_LIGHT_EDITOR.lockDetail(token):null;
  try{
   if(detail){
    const warnings=P.targetStatus(edited?draft:hooks.cue(),sc().pieces||[]);
@@ -710,10 +783,14 @@ async function saveCandidate(detail){
     return;
    }
   }
-  const origin=detail?currentOrigin():null;
+  const origin=detail||nextCueId?currentOrigin(nextCueId):null;
+  if(nextCueId){
+   if(detail)detailPreview.prepareCandidate();
+   else render();
+  }
   const id=assistCueId, currentSceneId=sc().id, currentTargetId=targetId, selected=detail?[...state.sel]:null;
   const candidate=detail?GAMMA_LIGHT_EDITOR.buildDetail():GAMMA_LIGHT_EDITOR.build();
-  const receipt=!detail&&!edited&&!timeEdited&&state.dirty
+  const receipt=!origin&&!edited&&!timeEdited&&state.dirty
    ? await GAMMA_LIGHT_EDITOR.apply()
    : await GAMMA_LIGHT_EDITOR.applyCandidate(candidate,origin);
   if(!owned(token))return;
@@ -732,7 +809,7 @@ async function saveCandidate(detail){
    if(detail){
     detailPreview.markSaveRejected();
     GAMMA_LIGHT_EDITOR.detailError(error);
-   }
+   }else if(nextCueId)GAMMA_LIGHT_EDITOR.detailError(error);
   }
   return {persisted:false,error:e.message};
  }finally{
@@ -743,6 +820,29 @@ async function saveCandidate(detail){
    else render();
   }
  }
+}
+function saveBeforeCueSelection(nextCueId){
+ const origin=draftOrigin;
+ if(!origin?.hostCue||assistCueId!==undefined||state.play.on||
+    sc().id!==origin.sceneId||!nextCueId||nextCueId===origin.cueId||
+    !context?.design?.scenes.find(row=>row.id===origin.sceneId)?.lxq?.some(cue=>cue.id===nextCueId))return false;
+ if(busy||task)return true;
+ const detail=detailPreview.active();
+ if(!detail&&detailHasEdits()){
+  navigationWarning('未適用の編集を先に適用してください');
+  return true;
+ }
+ track(async()=>{
+  finishLevelGesture();
+  const receipt=await saveCandidate(detail,nextCueId);
+  if(!receipt?.persisted||!same(context,receipt.context)||sc().id!==origin.sceneId||
+     q()?.id!==origin.cueId||refreshPending())return;
+  const latest=parent.GAMMA_LIGHT_HOST.context();
+  if(!same(latest,receipt.context)||latest.basis!==receipt.context.basis||
+     latest.activeSceneId!==origin.sceneId||!sc().lxq.some(cue=>cue.id===nextCueId))return;
+  hooks.lxEnterCue(state.sceneIndex,nextCueId);
+ });
+ return true;
 }
 function decorateDesign(design,detail=false){
  if(!detail)refreshPending();
@@ -798,12 +898,19 @@ function levelInput(e){
 $('simple-color').onchange=e=>{finishLevelGesture();change({color:e.target.value});};
 $('simple-area').onchange=e=>{finishLevelGesture();change({area:e.target.value});};
 $('simple-orientation').onchange=e=>{finishLevelGesture();change({orientation:e.target.value});};
-$('simple-fixtures').onclick=e=>{
- const button=e.target.closest('button[data-fixture-id]');if(!button||button.disabled||busy||context.readOnly)return;
+function toggleFixture(fid){
+ if(!active()||busy||context?.readOnly||!supported()||parent.GAMMA_LIGHT_HOST.context()?.readOnly)return false;
  finishLevelGesture();
- try{const fixture=F.fixtureStates(draft,state.rig,state.dims,partId).find(f=>f.id===button.dataset.fixtureId);if(!fixture)return;
-  const result=F.setFixtureEnabled(draft,state.rig,state.dims,sc().pieces||[],partId,fixture.id,!fixture.on);remember();provisional=null;setDraft(result);
- }catch(errorValue){error=errorValue.message;render();}
+ try{
+  const fixture=F.fixtureStates(draft,state.rig,state.dims,partId).find(f=>f.id===fid);if(!fixture)return false;
+  const result=F.setFixtureEnabled(draft,state.rig,state.dims,sc().pieces||[],partId,fid,!fixture.currentOn);
+  remember();provisional=null;setDraft(result);
+  return true;
+ }catch(errorValue){error=errorValue.message;render();return false;}
+}
+$('simple-fixtures').onclick=e=>{
+ const button=e.target.closest('button[data-fixture-id]');
+ if(button&&!button.disabled)toggleFixture(button.dataset.fixtureId);
 };
 for(const id of ['simple-level','simple-level-range']){const node=$(id);node.oninput=levelInput;node.onchange=e=>{levelInput(e);finishLevelGesture();};node.onblur=finishLevelGesture;}
 function sizeInput(e){
@@ -829,13 +936,20 @@ function pendingNavigation(e){
   if(!e.target.closest('#scenerow,#lx-new,.lxbetween,.lxstep')&&(!card||card.dataset.lxId===draftOrigin?.cueId))return;
  }
  e.preventDefault();e.stopImmediatePropagation();
+ if(e.type==='click'&&!busy){
+  const arrow=e.target.closest('#q-prev,#q-next');
+  const card=e.target.closest('.lxcard[data-lx-id]');
+  const nextCueId=arrow?hooks.lxNeighbors()[arrow.id==='q-prev'?'prev':'next']?.id
+   :card?.dataset.lxSceneId===sc().id&&!e.target.closest('input, textarea, select, button')?card.dataset.lxId:null;
+  if(nextCueId&&saveBeforeCueSelection(nextCueId))return;
+ }
  navigationWarning(e.target.closest('#scenenav,#place-scene')?sceneNavigationMessage:cueNavigationMessage);
 }
 for(const event of ['click','change','dragstart'])document.addEventListener(event,pendingNavigation,true);
 function lightingKey(e){
  if(state.mode!=='move'||e.defaultPrevented||e.isComposing||e.keyCode===229||e.repeat||e.metaKey||e.ctrlKey||e.altKey||!$('dialog').hidden||e.target?.isContentEditable||e.target?.closest?.('input,textarea,select,[contenteditable=true],[role=combobox],[role=listbox],[role=option],.gamma-short-select'))return;
  const key=e.key.toLowerCase();
- if(key===' '&&e.target?.closest?.('.simple-layer-name,.simple-layer-select,.simple-layer-remove,#simple-adjust-heading')){e.stopImmediatePropagation();return;}
+ if(key===' '&&e.target?.closest?.('.simple-layer-name,.simple-layer-remove,#simple-adjust-heading')){e.stopImmediatePropagation();return;}
  if(key==='g'){e.preventDefault();e.stopImmediatePropagation();if(active())$('simple-work-light').click();else $('lighttoggles').querySelector('[data-show=blackout]').click();}
  if(key==='c'){e.preventDefault();e.stopImmediatePropagation();clearTimeout(keyNoticeTimer);keyNotice.textContent=T('照明タブでは照明を消すことはできません');keyNotice.hidden=false;keyNoticeTimer=setTimeout(()=>{keyNotice.hidden=true;},3000);}
  if((active()||detailPreview.active())&&(refreshPending()||busy)&&['arrowup','arrowdown','arrowleft','arrowright'].includes(key)){
@@ -845,6 +959,10 @@ function lightingKey(e){
    ? !e.shiftKey&&!e.target?.closest?.('[role="menu"],[role="listbox"],.lxbody')
    : (e.key==='ArrowLeft'||e.key==='ArrowRight')&&state.soloFigure);
   const parentSceneStep=e.currentTarget===parent&&vertical;
+  if(!busy&&!vertical&&!state.soloFigure){
+   const next=hooks.lxNeighbors()[key==='arrowleft'?'prev':'next'];
+   if(next&&saveBeforeCueSelection(next.id))return;
+  }
   navigationWarning(frameSceneStep||parentSceneStep?sceneNavigationMessage:cueNavigationMessage);
  }
 }
@@ -1033,7 +1151,11 @@ function panelDescriptor(){return {document,namespace:'lighting',mode:active()?'
  groups:{simple:groups,detail:leftColumn},
  order:{simple:['functions','positions','layers','lxq'],detail:['fixtures','lxq','selected']},
  panels:{...sectionNodes,...detailNodes},labels,legacy:legacyLayout,toolbar:bar,
- defaults:{simple:{mode:'split',right:['layers','lxq']},detail:{mode:'split',right:['lxq','selected']}},
+ // Saved split placements take precedence; the single-column order is independent.
+ defaults:{
+  simple:{mode:'split',right:['layers','lxq']},
+  detail:{mode:'split',right:['fixtures','selected']}
+ },
  columns:{minimum:1520,width:()=>parent.innerWidth,legacySides:{simple:'right',detail:'left'},enabled:()=>!state.soloFigure,
  hosts:{simple:{left:simpleLeft,right:groups},detail:{left:leftColumn,right:detailRight}},
  onLayout:({group,mode,side,active:enabled})=>{
@@ -1056,7 +1178,7 @@ function panelDescriptor(){return {document,namespace:'lighting',mode:active()?'
  enabled:()=>state.mode==='move',motion:()=>parent.document.getElementById('stage-anim-scenes')?.checked!==false,
  scrollHost:host=>groups.contains(host)?operations:leftColumn.contains(host)?leftColumn:host,
  onStorageError:()=>{clearTimeout(keyNoticeTimer);keyNotice.textContent=parent.SHOSAI_STAGE_I18N_MODEL.text(parent.document.documentElement.lang,'パネルの設定を保存できませんでした。');keyNotice.hidden=false;},
- onChange:()=>{applyWidth();window.GAMMA_LIGHT_LAYOUT.refresh();}};}
+ onChange:()=>{positionSimpleWarning();applyWidth();window.GAMMA_LIGHT_LAYOUT.refresh();}};}
 window.addEventListener('gamma-panel-stack-ready',connectSharedPanels);
 window.GAMMA_LIGHT_PANEL_BRIDGE=Object.freeze({connect:connectSharedPanels,status:()=>({connected:!!sharedPanels}),descriptor:panelDescriptor});
 new MutationObserver(()=>{applyLayout();connectSharedPanels();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-gamma-light-mode','class']});

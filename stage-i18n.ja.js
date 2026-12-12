@@ -45,6 +45,10 @@ window.SHOSAI_DOWNLOAD["ja"] = {
   "subscriberStep": "ログインしたStudio・Company契約者向けのリンクから最新のzipをダウンロードします。",
   "subscriberAuthenticity": "ダウンロード先が舞台スケッチの公式サイト（app.stagesketch.app）であることを確認してください。",
   "subscriberVersionFallback": "契約者向けリンクから最新版をダウンロードできます。",
+  "anonymousDownload": "Mac 版をダウンロード",
+  "anonymousNote": "編集には、期限内の Studio・Company 契約または関係者ライセンスが要ります。",
+  "anonymousStep": "リンクから最新のzipをダウンロードします。",
+  "anonymousVersionFallback": "リンクから最新版をダウンロードできます。",
 
   "title": "舞台スケッチγ Mac版をダウンロード",
   "versionFallback": "最新版は GitHub Releases でご確認ください。",
@@ -290,6 +294,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["ja"].text,{
   "詳細で編集": "詳細で編集",
   "詳細で調整": "詳細で調整",
   "詳細で調整済み": "詳細で調整済み",
+  "詳細へ行く": "詳細へ行く",
   "かんたん照明は、対応プリセットの機材配置で使えます。現在の配置は対応していません。": "かんたん照明は、対応プリセットの機材配置で使えます。現在の配置は対応していません。",
   "このキューの明かりは要再設定です。": "このキューの明かりは要再設定です。",
   "この位置の型を選び直すと、詳細の調整を置き換えます。": "この位置の型を選び直すと、詳細の調整を置き換えます。",
@@ -1582,6 +1587,8 @@ Object.assign(window.SHOSAI_I18N_PACKS["ja"].text, {
 Object.assign(window.SHOSAI_I18N_PACKS["ja"].text, {
   "ショー一覧…": "ショー一覧…",
   "新規": "新規",
+  "新しいショーを作る": "新しいショーを作る",
+  "AI を使わずに一から組む": "AI を使わずに一から組む",
   "書き出す": "書き出す",
   "ファイルから読み込む": "ファイルから読み込む",
 });
@@ -1596,4 +1603,10 @@ Object.assign(window.SHOSAI_I18N_PACKS["ja"].text, {
   "発表用にする": "発表用にする",
   "通常に戻す": "通常に戻す",
   "全画面で発表用に切り替える": "全画面で発表用に切り替える",
+});
+
+Object.assign(window.SHOSAI_I18N_PACKS["ja"].text, {
+  "この劇場を使う全部のシーンに反映します": "この劇場を使う全部のシーンに反映します",
+  "錠が掛かった機構も動きます": "錠が掛かった機構も動きます",
+  "シーンごとの前の位置は控えに残り、元に戻せます": "シーンごとの前の位置は控えに残り、元に戻せます",
 });

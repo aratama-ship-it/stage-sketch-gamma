@@ -15,20 +15,29 @@ const FILES = JSON.parse(document.getElementById("manual-chapter-files").textCon
   window.MANUAL_SUBSCRIBER_DOWNLOADS = window.GAMMA_MAC_GUIDANCE ? await window.GAMMA_MAC_GUIDANCE.load() : false;
   const base = window.MANUAL_LANG === "en" ? "content/en/" : "content/";
   const list = ["content/_img-sizes.js", "content/_helpers.js"].concat(FILES.map((f) => base + f + ".js"));
-  let i = 0;
-  const next = () => {
-    if (i >= list.length) { window.dispatchEvent(new Event("manual-ready")); return; }
-    const file = list[i++];
-    const sc = document.createElement("script"); sc.src = file + "?v=20261020-b47"; sc.onload = next;
-    sc.onerror = () => { console.error("読み込めません: " + sc.src); next(); };
+  const results = await Promise.all(list.map((file) => new Promise((resolve) => {
+    const sc = document.createElement("script");
+    // Ordered classic scripts can fetch together but evaluate in insertion order.
+    sc.async = false;
+    sc.src = file + "?v=20261020-b47";
+    sc.onload = () => resolve(null);
+    sc.onerror = () => resolve(file);
     document.body.appendChild(sc);
-  };
-  next();
+  })));
+  const failedFiles = results.filter(Boolean);
+  const chapterCount = window.MANUAL?.chapters?.length ?? 0;
+  const expectedChapters = FILES.length + 1; // 15-appendix registers two chapters.
+  const helpersReady = Boolean(window.IMG_SIZES && window.IMG_SIZES_EN && window.H);
+  const complete = !failedFiles.length && helpersReady && chapterCount === expectedChapters;
+  const detail = { complete, failedFiles, helpersReady, chapterCount, expectedChapters };
+  if (!complete) console.error("Incomplete booklet content", detail);
+  window.dispatchEvent(new CustomEvent("manual-ready", { detail }));
 })();
 
 /* 器のふるまい: 目次・検索・深いリンク・図の拡大。文章は content/*.js から。 */
 window.addEventListener("manual-ready", function () {
   "use strict";
+  if (!window.MANUAL?.chapters?.length) return;
   const edition = window.GAMMA_MANUAL_SCOPE.normalize(new URLSearchParams(location.search).get('edition'));
   const M = { ...window.MANUAL, chapters: window.GAMMA_MANUAL_SCOPE.chaptersFor(window.MANUAL.chapters, edition) };
   const LANG = window.MANUAL_LANG === "en" ? "en" : "ja";
@@ -153,7 +162,8 @@ window.addEventListener("manual-ready", function () {
     if (!li.classList.contains("is-open")) setOpen(li, true);
     const side = $("#side"); const r = a.getBoundingClientRect(); const sr = side.getBoundingClientRect();
     // 目次の欄だけを送る（scrollIntoView はページ全体も動かしてしまうので使わない）
-    if (r.top < sr.top + 40 || r.bottom > sr.bottom - 40) side.scrollTop += (r.top - sr.top) - side.clientHeight / 2;
+    const visibleTop = Math.max(sr.top + 40, $("#finder").getBoundingClientRect().bottom);
+    if (r.top < visibleTop || r.bottom > sr.bottom - 40) side.scrollTop += (r.top - sr.top) - side.clientHeight / 2;
   }
 
   /* ---- 節へ飛ぶ ---- */
@@ -241,15 +251,32 @@ window.addEventListener("manual-ready", function () {
     const items = resultsEl.querySelectorAll("li[role=option]");
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { if (!items.length) return; if (!resultsEl.classList.contains("show")) { resultsEl.classList.add("show"); findEl.setAttribute("aria-expanded", "true"); } e.preventDefault(); cursor = e.key === "ArrowDown" ? Math.min(items.length - 1, cursor + 1) : Math.max(0, cursor - 1); items.forEach((li, i) => { li.classList.toggle("is-cursor", i === cursor); li.setAttribute("aria-selected", String(i === cursor)); }); items[cursor].scrollIntoView({ block: "nearest" }); findEl.setAttribute("aria-activedescendant", "res-" + cursor); }
     else if (e.key === "Enter") { if (!hits.length) return; e.preventDefault(); const it = hits[Math.max(0, cursor)]; openSearchResult(it.id); }
-    else if (e.key === "Escape") { if (resultsEl.classList.contains("show")) { closeResults(); } else { findEl.value = ""; renderResults(""); clearHighlights(); } }
+    else if (e.key === "Escape") {
+      if (resultsEl.classList.contains("show")) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeResults();
+      } else if (findEl.value) {
+        e.preventDefault();
+        e.stopPropagation();
+        findEl.value = "";
+        renderResults("");
+        clearHighlights();
+      }
+    }
   });
-  function openSearchResult(id) { closeResults(); go(id, { focus: true }); }
+  function openSearchResult(id) { closeResults(); closeSide(); go(id, { focus: true }); }
   resultsEl.addEventListener("click", (e) => { const a = e.target.closest("a[data-sec]"); if (!a) return; e.preventDefault(); openSearchResult(a.dataset.sec); });
   document.addEventListener("click", (e) => { if (!e.target.closest(".finder")) { closeResults(); } });
   clearEl.addEventListener("click", () => { findEl.value = ""; renderResults(""); clearHighlights(); findEl.focus(); });
   filterEl.addEventListener("change", applyFilter);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "/" && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); findEl.focus(); findEl.select(); }
+    if (e.key === "/" && !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      if (toggle.getClientRects().length) openSide();
+      findEl.focus();
+      findEl.select();
+    }
   });
 
   /* 本文の中の当たりを塗る（節の中だけ。前回の塗りは外す） */
@@ -288,7 +315,14 @@ window.addEventListener("manual-ready", function () {
   function closeSide() { side.classList.remove("is-open"); toggle.setAttribute("aria-expanded", "false"); }
   toggle.addEventListener("click", () => (side.classList.contains("is-open") ? closeSide() : openSide()));
   $("#side-close").addEventListener("click", closeSide);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && side.classList.contains("is-open")) closeSide(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !side.classList.contains("is-open")) return;
+    if (side.contains(e.target)) {
+      e.preventDefault();
+      toggle.focus({ preventScroll: true });
+    }
+    closeSide();
+  });
 
   /* ---- 起動 ---- */
   const first = tocEl.querySelector(":scope > li"); if (first) setOpen(first, true);

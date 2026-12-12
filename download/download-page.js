@@ -69,7 +69,8 @@ fetch('../native-latest.json', { cache: 'no-store' })
     return response.json();
   })
   .then((latest) => {
-    if (window.GAMMA_MAC_GUIDANCE?.enabled(latest)) window.GAMMA_MAC_GUIDANCE.apply(document, downloadText);
+    const guidance = window.GAMMA_MAC_GUIDANCE;
+    if (guidance?.enabled(latest)) guidance.apply(document, downloadText, guidance.anonymousEnabled(latest));
     if (typeof latest.version !== 'string' || !/^\d+(?:\.\d+)*$/.test(latest.version)) return;
     document.getElementById('native-version').textContent = downloadText.version.replace("{version}", latest.version);
   })

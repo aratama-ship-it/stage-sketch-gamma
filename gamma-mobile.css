@@ -196,6 +196,12 @@ html.stage-pwa-tablet.gm-tablet .gm-top-nav {
 }
 html.stage-pwa-tablet.gm-tablet .gm-top-right { justify-content: flex-end; }
 html.stage-pwa-tablet.gm-tablet .gm-top .stage-header-app-identity { --stage-header-logo-width: 132px; flex: 0 0 auto; display: flex; align-items: center; gap: 6px; }
+html.stage-pwa-tablet.gm-tablet .gm-top .stage-header-app-identity:has(> #gamma-browser-preview-label) {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 var(--gm-gap); top: auto;
+}
+html.stage-pwa-tablet.gm-tablet .gm-top .stage-header-app-identity > #gamma-browser-preview-label {
+  grid-column: 1 / -1; justify-self: start;
+}
 html.stage-pwa-tablet.gm-tablet .gm-top .stage-header-app-kicker { display: none; }
 html.stage-pwa-tablet.gm-tablet .gm-top .stage-app-version { font-size: var(--fs-1, 9px); }
 html.stage-pwa-tablet.gm-tablet .gm-show-name {
@@ -605,6 +611,51 @@ html.stage-pwa-tablet.gm-tablet .stage-board-frame { width: min(100%, calc((100d
   html.stage-pwa-tablet.gm-tablet .gm-top #stage-share-open { width: var(--gm-hit); min-width: var(--gm-hit); height: var(--gm-hit); }
 }
 
+/* Compact iPad viewports. Keep the full-size iPad header and the two-row
+   shell below 681px on their existing layouts. */
+@media (min-width: 681px) and (max-width: 800px) and (max-aspect-ratio: 7/10),
+       (min-width: 681px) and (max-width: 1150px) and (min-aspect-ratio: 3/2) {
+  html.stage-pwa-tablet.gm-tablet .gm-top {
+    grid-template-columns: minmax(144px, 1fr) minmax(176px, 1fr) max-content;
+  }
+  html.stage-pwa-tablet.gm-tablet .gm-top .gm-version-full { display: none; }
+  html.stage-pwa-tablet.gm-tablet .gm-top .stage-app-version[data-compact-version]::after {
+    content: attr(data-compact-version);
+  }
+  html.stage-pwa-tablet.gm-tablet .gm-top .stage-header-app-kicker-row { min-width: 0; }
+  html.stage-pwa-tablet.gm-tablet .gm-top #stage-session-whoami {
+    max-width: 13em;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  html.stage-pwa-tablet.gm-tablet .gm-top .stage-session-whoami-name { max-width: 5em; }
+}
+
+/* Keep the account below the version and contract within the existing
+   header height in portrait. The show button stays beside the identity. */
+@media (min-width: 681px) and (max-width: 800px) and (max-aspect-ratio: 7/10) {
+  html.stage-pwa-tablet.gm-tablet .gm-top-right { column-gap: 4px; }
+  html.stage-pwa-tablet.gm-tablet .gm-top .gm-scene-current { text-align: start; }
+  html.stage-pwa-tablet.gm-tablet .gm-top .stage-header-app-identity {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 0;
+    top: auto;
+  }
+  html.stage-pwa-tablet.gm-tablet .gm-top .stage-header-app-copy { max-width: 100%; }
+  html.stage-pwa-tablet.gm-tablet .gm-top .stage-header-app-kicker-row {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    width: 100%;
+    gap: 2px 4px;
+  }
+  html.stage-pwa-tablet.gm-tablet .gm-top .stage-header-app-kicker-row #stage-session-whoami {
+    grid-column: 1 / -1;
+  }
+}
+
 /* B62 A1-10: below the minimum one-row width, keep show/scene navigation
    together. Only the secondary actions scroll, so focusing preferences never
    scrolls the show name and scene arrows out of the header. */
@@ -688,9 +739,37 @@ html.stage-phone-viewer.gm-phone .gm-phone-bar {
   display: flex; align-items: center; gap: 4px; height: 100%; min-width: 0;
   padding: 0 4px 0 12px; background: var(--gm-phone-identity); color: var(--gm-phone-strong);
 }
+html.stage-phone-viewer.gm-phone .gm-phone-bar:has(.gm-phone-preview-identity) {
+  gap: calc(var(--gm-gap) / 2); padding-inline: var(--gm-gap);
+}
+html.stage-phone-viewer.gm-phone .gm-phone-preview-identity {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; min-width: 0;
+}
+html.stage-phone-viewer.gm-phone .gm-phone-preview-app-line {
+  display: flex; align-items: baseline; gap: calc(var(--gm-gap) / 2); max-width: 100%;
+}
+html.stage-phone-viewer.gm-phone .gm-phone-preview-app-line > .stage-phone-title-name {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  color: inherit; font-size: var(--fs-3); letter-spacing: normal;
+}
+html:is(.gm-phone, .gm-tablet) :where(.gm-phone-preview-identity, .gm-phone-nav, .gm-top .stage-header-app-identity) > #gamma-browser-preview-label {
+  font: var(--fs-3)/1.25 var(--sans); white-space: nowrap; pointer-events: none;
+  color: var(--milk); background: var(--desk-2); padding: calc(var(--gm-gap) / 2);
+}
+html.gm-phone .gm-phone-preview-identity > #gamma-browser-preview-label,
+html.gm-tablet .gm-top .stage-header-app-identity > #gamma-browser-preview-label {
+  box-sizing: border-box; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+}
 html.stage-phone-viewer.gm-phone .gm-phone-bar :is(.stage-phone-title-version, .stage-phone-title-beta, .stage-phone-title-viewonly) {
   flex: 0 0 auto;
   color: var(--gm-phone-strong);
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  html.stage-phone-viewer.gm-phone .gm-phone-preview-identity > #gamma-browser-preview-label {
+    font-size: var(--fs-2); line-height: 1.2;
+    padding-block: calc(var(--gm-gap) / 3);
+    white-space: nowrap; overflow-wrap: normal;
+  }
 }
 html.stage-phone-viewer.gm-phone .gm-show-name {
   flex: 1 1 0; min-width: var(--gm-hit); min-height: var(--gm-hit); display: flex; align-items: center;
@@ -791,11 +870,48 @@ html.stage-phone-viewer.gm-phone .gm-seats .stage-seat-list[hidden] { display: n
 html.stage-phone-viewer.gm-phone .gm-seats .stage-seat { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 8px; background: var(--gm-phone-identity); color: var(--gm-phone-strong); font-size: 10px; }
 @keyframes gm-phone-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { html.stage-phone-viewer.gm-phone .gm-phone-panel { animation: none; } }
+
+@media (orientation: portrait) {
+  html.stage-phone-viewer.gm-phone .stage-board-column:has(> .stage-phone-memo:not([hidden])) {
+    grid-template-rows: var(--gm-phone-header) var(--gm-phone-scenes) auto minmax(min-content, 1fr) var(--gm-phone-tools);
+  }
+  html.stage-phone-viewer.gm-phone .stage-board-column:has(> .stage-phone-memo:not([hidden])) > .gm-phone-tools {
+    grid-row: 5;
+  }
+  html.stage-phone-viewer.gm-phone .stage-board-column:has(> .stage-phone-memo:not([hidden])) > .stage-phone-memo {
+    position: static; grid-row: 4; grid-column: 1; width: 100%; max-height: none;
+    animation: none;
+  }
+  html.stage-phone-viewer.gm-phone .stage-phone-memo.gm-phone-panel:not([hidden]) > .gm-phone-panel-head {
+    align-self: stretch;
+  }
+  html.stage-phone-viewer.gm-phone .stage-phone-memo.gm-phone-panel .stage-phone-memo-input {
+    flex-grow: 1; overflow-y: auto; overscroll-behavior: contain;
+  }
+  /* Keep the stack at the frames' height and give the rest of the row space to the memo. */
+  html.stage-phone-viewer.gm-phone .stage-board-column:has(> .stage-phone-memo:not([hidden])) > .stage-work-area > .stage-canvas-stack {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    height: var(--gm-memo-stack-h, 8px);
+  }
+  html.stage-phone-viewer.gm-phone .stage-board-column:has(> .stage-phone-memo:not([hidden])) > .stage-work-area > .stage-canvas-stack > .stage-board-frame {
+    flex: 0 0 auto;
+  }
+  html.stage-phone-viewer.gm-phone .stage-board-column:has(> .stage-phone-memo:not([hidden])) > .stage-work-area > .stage-canvas-stack.gm-memo-plan-only > #stage-front-cell {
+    display: none;
+  }
+}
+
 /* Landscape keeps the scene bar above the diagrams, beside the tools rail. */
 @media (orientation: landscape) {
   html.stage-phone-viewer.gm-phone .stage-board-column { grid-template-columns: minmax(0, 1fr) var(--gm-phone-rail); grid-template-rows: var(--gm-phone-scenes) minmax(0, 1fr); }
   html.stage-phone-viewer.gm-phone .stage-phone-title { display: none !important; }
   html.stage-phone-viewer.gm-phone .gm-phone-nav { grid-row: 1; }
+  html.stage-phone-viewer.gm-phone .gm-phone-nav:has(> #gamma-browser-preview-label) {
+    grid-template-columns: var(--gm-hit) minmax(var(--gm-hit), 1fr) var(--gm-hit) auto;
+  }
+  html.stage-phone-viewer.gm-phone .gm-phone-nav > #gamma-browser-preview-label {
+    align-self: center; margin-inline: calc(var(--gm-gap) / 2);
+  }
   html.stage-phone-viewer.gm-phone .stage-canvas-stack { grid-row: 2; grid-column: 1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
   html.stage-phone-viewer.gm-phone .stage-canvas-stack.is-single-view { grid-template-columns: minmax(0, 1fr); }
   html.stage-phone-viewer.gm-phone .stage-board-frame { aspect-ratio: 16 / 9; }

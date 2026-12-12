@@ -1019,7 +1019,7 @@
     };
   };
 
-  const describeMount = (fixture, rig) => {
+  const describeMount = (fixture, rig, { heightInBrackets = true } = {}) => {
     if(rig.simpleLighting?.presetId==="round44"){const p=rig.positions?.find(p=>p.id===fixture.positionRef);if(p)return p.name;}
     const m = fixture.mount || {};
     const mm = (metres) => `${Math.round(finite(metres, 0) * 1000)}mm`;
@@ -1027,12 +1027,12 @@
     if (m.type === "truss") {
       const t = trussById(rig, m.trussId);
       const row = trussRow(rig, m.trussId);
-      return t ? `吊り・奥から${row}列目のバトン（高さ約${mm(t.h)}）・${lr(m.u)}` : "吊り（バトン不明）";
+      return t ? `吊り・奥から${row}列目のバトン${heightInBrackets ? `（高さ約${mm(t.h)}）` : ""}・${lr(m.u)}` : "吊り（バトン不明）";
     }
     if(m.type === "position"){const p=root.GAMMA_LIGHT_MODEL?.positionNames?.record(rig,m.positionId);return p?`${root.GAMMA_LIGHT_MODEL.positionNames.caption(p)}・区間内${Math.round(m.t*100)}%`:"設置区間（参照先不明）";}
     if (m.type === "floor") return `転がし・${lr(m.u)}・${m.v < 0.4 ? "奥" : m.v > 0.6 ? "手前" : "中ほど"}`;
     if (m.type === "front") return `前明かり・${lr(m.u)}・舞台前から約${mm(finite(m.ahead, 5))}・高さ約${mm(finite(m.h, 7))}`;
-    if (m.type === "side") return `SS・${m.side === "shimote" ? "下手" : "上手"}の袖（高さ約${mm(m.h)}）・${m.v < 0.4 ? "奥寄り" : m.v > 0.6 ? "手前寄り" : "中ほど"}`;
+    if (m.type === "side") return `SS・${m.side === "shimote" ? "下手" : "上手"}の袖${heightInBrackets ? `（高さ約${mm(m.h)}）` : ""}・${m.v < 0.4 ? "奥寄り" : m.v > 0.6 ? "手前寄り" : "中ほど"}`;
     if (m.type === "cyc") return `ホリゾントライト（${m.rung === "top" ? "上" : "床"}）・舞台幅100%`;
     if (m.type === "legacy-panel") {
       if (![m.u, m.v, m.h].every(Number.isFinite)) return "旧ベータの照明位置（未設定）";

@@ -2,7 +2,7 @@
   "use strict";
   if (window.GAMMA_BROWSER_PREVIEW?.active) {
     // No reads, migration, export or cleanup of the pre-existing device store.
-    for (const href of ['style.css?v=20261208-v0422', 'gamma.css?v=20261208-v0422']) {
+    for (const href of ['style.css?v=20261212-v0423', 'gamma.css?v=20261212-v0423']) {
       const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href;
       document.head.append(link);
     }
