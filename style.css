@@ -14322,6 +14322,21 @@ body.stage-modal-open .stage-tour { display: none !important; }
   align-items: center;
   gap: 4px;
 }
+#stage-license-settings .stage-license-remember-password {
+  display: flex;
+  align-items: center;
+  gap: var(--gamma-gap);
+  min-height: var(--ctrl-lg, 44px);
+  cursor: pointer;
+}
+#stage-license-settings .stage-license-remember-password input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
+#stage-license-settings .stage-license-account-frame > #stage-license-forget-password {
+  align-self: flex-start;
+}
 #stage-license-settings .stage-license-actions { display: flex; flex-wrap: wrap; gap: var(--gamma-gap); }
 #stage-license-settings .stage-license-account-frame {
   display: flex;
@@ -17676,6 +17691,25 @@ body.stage-session-guest #stage-scene-list {
 .stage-pref-skin .stage-pref-name { font-weight: 400; }
 .stage-pref-skin-hint { margin: 0 0 8px; color: var(--milk-dim); font-size: 12px; }
 .stage-pref-skin-options { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.stage-pref-tool-themes { padding: 12px 2px; border-bottom: 1px solid var(--line-dark); color: var(--milk); }
+.stage-pref-tool-themes .stage-pref-name { font-size: max(14px, 1em); font-weight: 400; white-space: normal; color: inherit; }
+.stage-tool-theme-row, .stage-tool-theme-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; }
+.stage-tool-theme-row { justify-content: space-between; }
+.stage-tool-theme-options { max-width: 100%; }
+.stage-tool-theme-options > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding-inline: 4px;
+  cursor: pointer;
+}
+.stage-tool-theme-options input { flex: 0 0 auto; margin: 0; accent-color: var(--brass); }
+.stage-tool-theme-options label > span { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+.stage-tool-theme-options label:focus-within { outline: 2px solid var(--rust-ink); outline-offset: -2px; }
+
 .stage-pref-skin-option {
   flex: 1 1 170px;
   display: flex;
@@ -19740,3 +19774,24 @@ html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-his
 /* 解像度は端末共通の設定。既存の選択行・説明開閉を一行の幅で使う。 */
 .stage-pref-grid.stage-pref-resolution { grid-template-columns: minmax(0, 1fr); }
 .stage-pref-resolution .stage-pref-row.is-help-open > .stage-pref-hint { margin-left: 0; }
+
+/* Prompt-book trim stays outside the drawing pipeline and preserves figure geometry. */
+@media screen {
+  html[data-stage-tool-theme="stage-script"] #view-stage .stage-front2-canvas-wrap {
+    position: relative;
+  }
+  html[data-stage-tool-theme="stage-script"] #view-stage :is(#stage-front-inner > .stage-canvas-wrap, #stage-plan-inner > .stage-canvas-wrap, .stage-front2-canvas-wrap)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px double color-mix(in srgb, var(--milk-dim) 48%, transparent);
+    pointer-events: none;
+    z-index: 1;
+  }
+  html[data-stage-tool-theme="stage-script"] #stage-scene-now {
+    font-variant-numeric: tabular-nums;
+    text-decoration: underline;
+    text-decoration-color: var(--line-dark);
+    text-underline-offset: 0.25em;
+  }
+}

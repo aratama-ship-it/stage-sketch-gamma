@@ -8,6 +8,7 @@
   const currentKey='gamma:scene-alternatives-v1:shosai-stage-sketch-v1';
   const shelfKeys=['gamma:scene-alternatives-v1:shosai-stage-shows-v1','gamma:shosai-stage-shows-v1','shosai-stage-shows-v1'];
   const audioDBs=['gamma:scene-alternatives-audio-v1','gamma:shosai-stage-audio'];
+  const sampleSignIn='見本の入手にはログインが必要です。ログインしてから、もう一度『入手して開く』を押してください。';
   const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
   function fail(code){throw Object.assign(new Error(code),{code});}
   function validateIndex(index){
@@ -107,12 +108,21 @@
   function libraryProgress(host,stage) {
     try{host.webkit?.messageHandlers?.gammaProject?.postMessage({type:'libraryProgress',stage,at:Date.now()});}catch(_){}
   }
+  function checkSampleResponse(response){
+    if(response.status===401&&!response.redirected)fail('library-authentication');
+    if(!response.ok||response.redirected)fail('library-fetch');
+  }
+  async function loadIndex(host,signal){
+    const response=await host.fetch('./stage-samples/library/index.json',{credentials:'same-origin',signal});
+    checkSampleResponse(response);
+    return visibleSamples(validateIndex(await response.json()));
+  }
   async function prepareSample(entry, host, signal, check) {
     libraryProgress(host,'fetch');
     let response;
     try { response=await host.fetch('./stage-samples/library/'+entry.file,{credentials:'same-origin',signal}); }
     catch(error) { check();fail('library-fetch'); }
-    if(!response.ok||response.redirected)fail('library-fetch');
+    checkSampleResponse(response);
     let zip;try{zip=await response.blob();}catch(_){check();fail('library-fetch');}check();libraryProgress(host,'hash');
     if(zip.size!==entry.bytes||await host.STAGE_PROJECT_FILE.hash(zip)!==entry.sha256)fail('invalid-library');check();
     libraryProgress(host,'unpack');
@@ -150,7 +160,22 @@
       }
     });
   }
-  const model={visibleSamples,prepareSample,createAcquirer,validateIndex,readRecord,readLegacy,legacyEntries,legacyAudio,legacyDocument,packLegacy};
+  function acquisitionFailureMessage(reason,source,host,tx){
+    if(source==='samples'){
+      if(reason==='library-authentication')return tx(sampleSignIn);
+      if(reason==='contract-read-only'){
+        if(host.GAMMA_LICENSE?.signInRequired?.())return tx(sampleSignIn);
+        const message=host.GAMMA_CONTRACT?.message?.('edit',false);
+        if(message)return message;
+      }
+    }
+    if(reason==='busy')return tx('別の処理が続いています。完了してから、もう一度お試しください。');
+    if(['library-timeout','shell-timeout','timeout'].includes(reason))return tx('入手の待ち時間を超えました。保存先を確認してから、もう一度お試しください。');
+    if(reason==='library-fetch')return tx('見本をダウンロードできませんでした。接続を確認してから、もう一度お試しください。');
+    if(reason==='invalid-library')return tx('見本のデータを確認できませんでした。アプリを更新してから、もう一度お試しください。');
+    return tx(source==='samples'?'見本を入手して開けませんでした。もう一度お試しください。':'プロジェクトを保存できませんでした。元のショーと音源は保持しています。');
+  }
+  const model={visibleSamples,loadIndex,prepareSample,acquisitionFailureMessage,createAcquirer,validateIndex,readRecord,readLegacy,legacyEntries,legacyAudio,legacyDocument,packLegacy};
   if(!root.document)return Object.freeze(model);
   const document=root.document;
   let host=null,mode='samples',entries=[],dialog=null,list=null,status=null,errorBox=null,count=null,previous=null,loadGeneration=0,busy=false,requestedFeature=false,closeRequested=false;
@@ -237,9 +262,11 @@
     }
     relabel();
   }
-  async function fetchLocal(url,signal){const response=await root.fetch(url,{credentials:'same-origin',signal});if(!response.ok||response.redirected)fail('library-fetch');return response;}
   function base64(bytes){let out='';for(let i=0;i<bytes.length;i+=32768)out+=String.fromCharCode(...bytes.subarray(i,i+32768));return root.btoa(out);}
   async function sendZip(zip,metadata,signal){
+    if(metadata.source==='sample'&&root.GAMMA_CONTRACT?.decision?.('edit')?.allowed===false&&
+       root.GAMMA_LICENSE?.signInRequired?.(undefined,{confirmedLogoutOnly:true})===true)
+      fail('contract-read-only');
     if(zip.size>300*1024*1024)fail('invalid-library'); // Same bound as ProjectLibraryRequest, before base64 allocation.
     libraryProgress(root,'encode');
     const requestId=root.crypto.randomUUID(),zipBase64=base64(new Uint8Array(await zip.arrayBuffer()));
@@ -287,15 +314,15 @@
     }catch(error){
       if(error.code!=='library-cancelled'){
         const reason=error.code||error.message;
-        const detail=tx(reason==='busy'?'別の処理が続いています。完了してから、もう一度お試しください。':['library-timeout','shell-timeout','timeout'].includes(reason)?'入手の待ち時間を超えました。保存先を確認してから、もう一度お試しください。':reason==='library-fetch'?'見本をダウンロードできませんでした。接続を確認してから、もう一度お試しください。':reason==='invalid-library'?'見本のデータを確認できませんでした。アプリを更新してから、もう一度お試しください。':source==='samples'?'見本を入手して開けませんでした。もう一度お試しください。':'プロジェクトを保存できませんでした。元のショーと音源は保持しています。');
+        const detail=acquisitionFailureMessage(reason,source,root,tx);
         if(dialog.open)showError(detail);
       }
     }
     finally{busy=false;render();if(closeRequested){closeRequested=false;dialog.close();}}
   }
-  async function loadIndex(){
+  async function loadIndexWithTimeout(){
     const controller=new root.AbortController(),timer=root.setTimeout(()=>controller.abort(),30000);
-    try{return visibleSamples(validateIndex(await(await fetchLocal('./stage-samples/library/index.json',controller.signal)).json()));}
+    try{return await loadIndex(root,controller.signal);}
     finally{root.clearTimeout(timer);}
   }
   async function open(nextMode='samples', {returnFocus} = {}){
@@ -303,14 +330,21 @@
     if(busy)return;
     host?.closeShows?.();makeDialog();previous=returnFocus || document.activeElement;closeRequested=false;mode=nextMode;entries=[];errorBox.hidden=true;
     if(!dialog.open){dialog.hidden=false;dialog.showModal();}render();setStatus('読み込んでいます…');const token=++loadGeneration;
-    try{const data=nextMode==='samples'?await loadIndex():await readLegacy(root);if(token!==loadGeneration)return;entries=data;render();
+    try{const data=nextMode==='samples'?await loadIndexWithTimeout():await readLegacy(root);if(token!==loadGeneration)return;entries=data;render();
       if(requestedFeature&&nextMode==='samples'&&native()){
         requestedFeature=false;const sample=entries.find(e=>e.id==='feature-test');
         if(!sample)fail('invalid-library');
         await acquire(sample,list.querySelector('[data-sample-id="feature-test"] button'));
       }
     }
-    catch(_){if(token===loadGeneration){setStatus('');showError(tx(nextMode==='samples'?'見本を入手して開けませんでした。もう一度お試しください。':'以前のショーを読み取れませんでした。保存領域は変更していません。'));}}
+    catch(error){
+      if(token===loadGeneration){
+        setStatus('');
+        showError(nextMode==='samples'
+          ? acquisitionFailureMessage(error?.code==='library-authentication'?error.code:'operation',nextMode,root,tx)
+          : tx('以前のショーを読み取れませんでした。保存領域は変更していません。'));
+      }
+    }
   }
   root.addEventListener('pagehide',()=>acquirer.cancel());
   root.addEventListener('stageSketchProject:requestSamples',event=>{requestedFeature ||= event.detail?.featureTest===true;open('samples');});

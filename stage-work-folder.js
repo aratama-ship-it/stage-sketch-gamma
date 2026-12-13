@@ -98,7 +98,9 @@
       finally{if(!committed)try{await stream.abort();}catch(_) {}}
       const hash=await fileApi.hash(blob);if(await fileApi.hash(await read(handle))!==hash)throw fault('verification-failed');
       expected=hash;lastText=nextText;currentCarry=nextCarry;dirty=dirtyVersion!==version;stopped=null;return true;
-     }).catch(error=>{stopped=error.code||error.name||'write-failed';dirty=true;throw error;}).finally(()=>{jobs--;publish(stopped?'stopped':jobs?'saving':'saved');});
+     }).catch(error=>{stopped=error.code||error.name||'write-failed';dirty=true;throw error;}).finally(()=>{
+      jobs--;publish(stopped?'stopped':jobs?'saving':dirty?'pending':'saved');
+     });
      tail=task;publish('pending');return task;
     },
     async idle(){await tail;return !stopped;},
@@ -120,7 +122,7 @@
      return selected.handle.requestPermission({mode:'readwrite'}).then(async result=>{
       if(result!=='granted')throw fault('permission-required');assert();await tail.catch(()=>{});
       if(handle && await fileApi.hash(await read(handle))!==expected)throw fault('destination-changed');
-      stopped=null;publish('pending');return true;
+      stopped=null;publish(jobs?'saving':dirty?'pending':'saved');return true;
      });
     },
    };return Object.freeze(api);

@@ -32,6 +32,60 @@
 
   const TEXT = {
 
+    "広がりの欄の上限を灯体の種類に合わせました（スポット 50°・ウォッシュ 60°・混ざった時は両方を表示）。": "The maximum beam spread now depends on the fixture type: 50° for spots and 60° for washes. Both limits are shown when the two types are mixed.",
+
+    "正面図で、光が灯体のレンズから出るようにしました。": "In Front view, light now comes from the fixture’s lens.",
+
+    "灯体の行に「詳細へ行く」を常に表示します。": "The fixture row now always shows “Edit in Details”.",
+
+    "狭い画面でも、全体表の操作欄と紙面を別々にスクロールできます。": "On narrow screens, you can scroll the Master sheet’s controls and pages independently.",
+
+    "Qシートの長い部門別メモは、A4の次のページへ続けて印刷できます。": "Long department notes in the Q sheet can now continue onto the next A4 page when printed.",
+
+    "Qシートの印刷用の表示を読み込めないときは、理由を知らせます。": "If the Q sheet’s print view can’t load, the app tells you why.",
+
+    "ひな型の舞台寸法を変えても、対応する左右の袖が舞台に沿うようにしました。": "When you resize the stage in a template, the left and right wings now follow the edges of the stage.",
+
+    "劇場設計の平面図で、客席と前一文字幕の文字が重なりにくくなりました。": "In Theatre design’s Plan view, the labels for the house and the front border curtain are less likely to overlap.",
+
+    "紗幕などの常設物を同じシーン内で動かすと、注意を表示します。": "A warning appears if you move theatre fixtures such as scrims within the same scene.",
+
+    "ショーをファイルで置き換えると、置き換え前の版もショー一覧に残ります。": "When you replace a show with a file, the previous version stays in All shows.",
+
+    "ショーを置き換える前に、片方にだけあるシーンを確認できます。": "Before replacing a show, you can see which scenes appear only in the current show or only in the replacement file.",
+
+    "ブラウザで照明を適用したとき、自動保存と重なっても変更を保存できるようにしました。": "When you apply lighting in the browser, your changes are now saved even if autosave is already running.",
+
+    "ブラウザで作業フォルダのショーを開くとき、一覧にある同じショーの編集内容を保全します。": "When you open a show from the Work folder in the browser, edits to the same show in the list are preserved.",
+
+    "ブラウザの自動保存が一時的に失敗したときは、もう一度試します。": "If browser autosave fails temporarily, the app retries it.",
+
+    "タッチ操作で、一覧の削除や鍵、ヘルプを押しやすくしました。": "The delete and lock controls and the Help button in the list are easier to tap.",
+
+    "照明の画面を「照明卓」の見た目に切り替えられます。": "You can switch the look of the Lights screen to “Lighting console”.",
+
+    "舞台の画面を「台本（舞台）」の見た目に切り替えられます。": "You can switch the look of the Stage screen to “Stage prompt book”.",
+
+    "セリフの画面を「セリフ台本」の見た目に切り替えられます。": "You can switch the look of the Dialogue screen to “Dialogue script”.",
+
+    "進行表の画面の見た目を切り替えられます。": "You can change the look of the Run of show screen.",
+
+    "説明書の目次の幅をドラッグで変えられます。": "You can drag to resize the manual’s table of contents.",
+
+    "Liteの契約で編集画面を開くと、Liteの画面へ進みます。": "When you open the editor with a Lite plan, you’re taken to the Lite screen.",
+
+    "Liteの契約が切れたあとも、Liteで閲覧し、進行表やQシートを出力できます。": "After your Lite plan expires, you can still use Lite to view your shows and export the Run of show and Q sheet.",
+
+    "月額契約の更新確認が遅れた場合、条件を満たせば最大24時間続けて使えます。": "If confirmation of your monthly plan renewal is delayed, you can keep using the app for up to 24 hours, provided you meet the conditions.",
+
+    "解約で利用が止まったとき、画面に停止のお知らせと契約への案内を表示します。": "If cancellation ends your access, the app displays a notice and shows you how to subscribe.",
+
+    "ログインのパスワードをMacに保存し、本人確認後に入力できます。": "On your Mac, you can save the password you use to sign in, then enter it after you verify your identity.",
+
+    "ログアウト後の閲覧画面でも、⌘Qでアプリを終了できます。": "After you sign out, you can still quit the app with ⌘Q from the viewing screen.",
+
+    "ログアウト中に保存や見本の取り込みができないときは、ログインを案内します。": "If you can’t save or import a sample while signed out, the app prompts you to sign in.",
+
     "照明の詳細で、灯体の広がりの上限が見えるようになりました。": "In lighting Details, you can now see the maximum beam spread for each fixture.",
 
     "照明キューを手動で切り替える前に、今の照明を保存します。": "The current lighting settings are saved before you switch lighting cues manually.",
@@ -6013,6 +6067,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 // B39: acquisition failure reasons.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "入手の待ち時間を超えました。保存先を確認してから、もう一度お試しください。": "The sample acquisition timed out. Check the save location before trying again.",
+  "見本の入手にはログインが必要です。ログインしてから、もう一度『入手して開く』を押してください。": "Sign in to get the sample. Once you’re signed in, choose ‘Get and open’ again.",
   "見本をダウンロードできませんでした。接続を確認してから、もう一度お試しください。": "Could not download the sample. Check the connection and try again.",
   "見本のデータを確認できませんでした。アプリを更新してから、もう一度お試しください。": "Could not verify the sample data. Update the app and try again."
 });
@@ -7954,6 +8009,15 @@ Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
   "端末登録の解除は、30日間に3回までです。": "You can unregister devices up to three times every 30 days.",
   "お名前": "Name",
   "パスワード": "Password",
+  "この Mac にパスワードを保存する": "Save the password on this Mac",
+  "保存したパスワードを使う": "Use saved password",
+  "保存したパスワードを使います": "Use the saved password",
+  "保存したパスワードを消す": "Delete saved password",
+  "保存したパスワードでログインできませんでした。保存を消しました。": "Could not sign in with the saved password. The saved password was deleted.",
+  "保存したパスワードを読み出せませんでした。パスワードを入力してログインしてください。": "Could not read the saved password. Enter your password to sign in.",
+  "ログインしましたが、この Mac にパスワードを保存できませんでした。次回はパスワードを入力してください。": "You signed in, but your password could not be saved on this Mac. Enter your password next time.",
+  "保存したパスワードを消せませんでした。設定の「保存したパスワードを消す」から、もう一度お試しください。": "Could not delete the saved password. Try again using ‘Delete saved password’ in Settings.",
+  "保存したパスワードでログインできず、保存も消せませんでした。現在のパスワードを入力してください。": "Could not sign in with the saved password, and it could not be deleted. Enter your current password.",
   "ログイン": "Sign in",
   "ログインしていません": "You are signed out.",
   "ログアウトしました。この端末では閲覧と書き出しだけ使えます。編集や相談を使うときは、もう一度ログインしてください。": "You signed out. Only viewing and export are available on this device. Sign in again to edit or use the assistant.",
@@ -8159,6 +8223,9 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "ファイル側にだけあるシーン": "Scenes only in the file",
   "いまのショーにだけあるシーン": "Only in the current show",
   "いまのショーにだけあるシーン（置き換えると消える）": "Only in the current show (lost if replaced)",
+  "いまのショーにだけあるシーン（置き換え前の版はショー一覧に残ります）": "Scenes only in the current show (the previous version will remain in All shows)",
+  "{name}（置き換え前）": "{name} (before replacement)",
+  "{name}（置き換え前 {stamp}）": "{name} (before replacement {stamp})",
   "変換したコピーを開く": "Open converted copy",
   "舞台外・舞台高を超える座標をそのまま保持しました。図の範囲を確認してください": "Coordinates beyond the stage or above its height were retained. Check the drawing bounds.",
   "色と座標を保持し、旧強さを0〜100へ比例換算します。光だまり・明るさの描き方が違うため、旧パネルとの見た目の比較が必要です": "Colours and coordinates are retained, and legacy intensity is scaled to 0–100. Compare with the legacy panel because light pools and brightness render differently.",

@@ -96,12 +96,19 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 (async function () {
   "use strict";
 
-  const GAMMA_APP_VERSION = "v0.4.23";
+  const GAMMA_APP_VERSION = "v0.4.24";
   const GAMMA_EDITION = window.GAMMA_EDITION || "studio";
-  const editionAllows = (key) => GAMMA_EDITION === "lite"
-    ? window.GAMMA_EDITION_FEATURES?.[key] === true
-    : (window.GAMMA_EDITION_FEATURES || {})[key] !== false;
-  const editionHidesPanel = (panel) => (window.GAMMA_EDITIONS?.EDITIONS?.[GAMMA_EDITION]?.hiddenPanels || []).includes(panel);
+  function editionAllows(key) {
+    const model = window.GAMMA_EDITIONS, features = window.GAMMA_EDITION_FEATURES;
+    const contract = STUDY_READ_ONLY ? null : window.GAMMA_CONTRACT?.read();
+    return model?.editionAllows?.(key, GAMMA_EDITION, features, contract)
+      ?? (GAMMA_EDITION === "lite" ? features?.[key] === true : features?.[key] !== false);
+  }
+  function editionHidesPanel(panel) {
+    const model = window.GAMMA_EDITIONS;
+    return Boolean(model?.EDITIONS[GAMMA_EDITION]?.hiddenPanels.includes(panel)
+      || model?.contractEdition?.(window.GAMMA_CONTRACT?.read())?.hiddenPanels.includes(panel));
+  }
   window.STAGE_SKETCH_GAMMA_VERSION = GAMMA_APP_VERSION;
   // Keep the public readiness signal unset while layout changes must defer reloads.
   window.GAMMA_STAGE_UI_READY = null;
@@ -367,7 +374,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       return writePair({ ...previous, serializedCurrent: serializedState, serializedShelf: JSON.stringify(previous.shelf), guard });
     };
     const methods = {
-      async commit({ projectId, serializedState, expectedRevision = null, intent, guard = () => true, discardFailedCandidate = false } = {}) {
+      async commit({ projectId, serializedState, expectedRevision = null, intent, guard = () => true, discardFailedCandidate = false, previousVersion = null } = {}) {
         if (!guard()) return fail("CANCELLED");
         if (halted) return fail("PARTIAL_WRITE", { halted: true });
         if (expectedRevision !== null) return fail("REVISION_UNSUPPORTED");
@@ -376,6 +383,14 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         const previous = before();
         if (previous.error) return fail(previous.error);
         const savedAt = now();
+        if (previousVersion) {
+          const { id, serializedState: serializedPrevious } = previousVersion;
+          const version = snapshot(id, serializedPrevious);
+          if (!version || id === projectId) return fail("INVALID_SNAPSHOT");
+          if (Object.hasOwn(previous.shelf, id)) return fail("CONCURRENT_EDIT");
+          // writePair writes and verifies the shelf with the replacement.
+          putShelf(previous.shelf, id, version, savedAt);
+        }
         const backupResult = await preserveBackup(previous, projectId, serializedState);
         const reject = async result => {
           if (discardFailedCandidate && Object.hasOwn(backupResult, "beforeBackup")) {
@@ -733,7 +748,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       : dismissible ? "payment-issue" : value.licenseState ? value.error || value.licenseState : legacyReason;
     contractNotice.startupCopy = !box.hidden && copy ? { reason, source: copy.source, text: copy.text } : null;
     date.textContent = payment?.date || ""; date.hidden = !payment?.date;
-    recovery.textContent = tx("ライセンスを確認"); recovery.hidden = !expired || payment?.stopped === true;
+    recovery.textContent = tx(expired && licenseEnforced() && window.GAMMA_LICENSE.signInRequired?.()
+      ? "ログインして契約を確認" : "ライセンスを確認");
+    recovery.hidden = !expired || payment?.stopped === true;
     card.textContent = tx(payment?.label || "カードを更新"); card.hidden = !payment?.href;
     if (payment?.href) card.href = payment.href;
     close.setAttribute("aria-label", tx("この知らせを閉じる")); close.hidden = !dismissible;
@@ -751,7 +768,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       }
     }
     const preview = value.source === "browser-preview";
-    const label = (window.GAMMA_EDITION || "studio").replace(/^./, c => c.toUpperCase());
+    const pageEdition = window.GAMMA_EDITION || "studio";
+    const label = pageEdition.replace(/^./, c => c.toUpperCase());
     const planLabel = value.plan ? tx("契約: {plan}").replace("{plan}", value.plan.replace(/^./, c => c.toUpperCase())) : "";
     let edition = document.getElementById("stage-contract-edition");
     if (!edition && badge?.parentElement) {
@@ -764,6 +782,16 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       syncLicenseBadge(edition);
     }
     refreshContractNotice(value, contractReadOnly(false));
+    const editionScope = window.GAMMA_EDITIONS?.contractEdition?.(value)?.file === "run.html"
+      ? "lite" : pageEdition;
+    const editionChanged = (document.documentElement.dataset.gammaEdition ?? pageEdition) !== editionScope;
+    document.documentElement.dataset.gammaEdition = editionScope;
+    if (editionChanged) {
+      if (!allowsStageTool(tool)) setTool("select");
+      if (!editionAllows("memoTool")) closeNoteEditor();
+      applyPanelVisibility();
+      render(true);
+    }
     document.documentElement.dataset.gammaContractState = value.state;
     document.documentElement.toggleAttribute("data-contract-cue-view",
       Boolean(window.SHOSAI_STAGE_CUE_SHEET_HOST?.contractViewing?.()));
@@ -781,6 +809,12 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     window.stageSketchBridge?.contractStatus?.({label:titleParts.filter(Boolean).join(" · "), readOnly:expired});
     syncStartupLicenseNotice();
   }
+  function expiredLiteRunOfShow() {
+    if (STUDY_READ_ONLY || guestSessionActive() || phoneViewLock) return false;
+    const contract = readContract();
+    return contract.state === "expired" && window.GAMMA_EDITIONS?.contractEdition?.(contract)?.file === "run.html"
+      && (!contract.licenseState || contract.error === "renewal-required");
+  }
   // Fail closed for editing UI, with explicit viewing/export/recovery paths.
   // This also covers dynamically created controls and native text Undo events.
   function contractViewingTarget(target) {
@@ -789,6 +823,11 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     // field. Rich editors (including empty/plaintext-only and inherited ones)
     // always remain read-only; leave their current text and editable flag intact.
     if (target?.isContentEditable) return false;
+    if (target?.closest?.('#band-output-button, #ros-csv, button#band-heading-output, #band-output > summary')
+      && !target.closest('.ros-panel-grip')
+      && target.ownerDocument
+      && target.ownerDocument === document.getElementById('gamma-run-of-show-frame')?.contentDocument
+      && expiredLiteRunOfShow()) return true;
     // The narrow Show drawer allows opening the shelf and exporting. Its
     // import and editing controls stay locked after expiry.
     if (target?.closest?.('html.gm-tablet .stage-project-panel')
@@ -895,6 +934,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (event.type === "keydown" || event.type === "keyup") {
       const key = event.key.toLowerCase();
       if (["tab", "escape", "shift", "control", "meta", "alt"].includes(key)) return;
+      // Leave Command-Q to AppKit or the browser even while the show is view-only.
+      if (key === "q" && event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) return;
       if ((event.ctrlKey || event.metaKey) && ["c", "a", "f", "p"].includes(key)) return;
       if (licenseField && (event.ctrlKey || event.metaKey) && !event.altKey && ["v", "x", "z", "y"].includes(key)) return;
       // Enter/Space on a known read control still uses its existing click route.
@@ -3027,7 +3068,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const PREFS_KEY = "gamma:shosai-stage-prefs-v1";
   const TOUR_KEY = "gamma:shosai-stage-tour-v1";
   const RELEASE_HISTORY_SEEN_KEY = "gamma:shosai-stage-release-history-seen-v1";
-  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-12-12`;
+  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-12-13`;
   const LAST_USER_KEY = "gamma:shosai-stage-last-user-v1";
   /* ★利用者が替わったときに消すのは、端末の見た目に関するこの2つだけ。
      ショー・棚・モデル・言語の鍵はここへ足さない。 */
@@ -5376,6 +5417,29 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const planCallGridToggle = document.getElementById("stage-plan-call-grid");
   let prefs = {};
   try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") || {}; } catch (_) { prefs = {}; }
+  const toolThemes = window.SHOSAI_STAGE_TOOL_THEMES;
+  const toolThemeSection = document.getElementById("stage-pref-tool-themes");
+  const toolThemeRows = toolThemeSection?.querySelectorAll("[data-tool-theme-screen]") || [];
+  function syncToolThemePreference() {
+    for (const row of toolThemeRows) {
+      const screen = row.dataset.toolThemeScreen;
+      const selected = toolThemes?.read(prefs, screen) || "standard";
+      row.querySelectorAll('input[type="radio"]').forEach(radio => { radio.checked = radio.value === selected; });
+      const attribute = screen + "ToolTheme";
+      if (selected === "standard") delete document.documentElement.dataset[attribute];
+      else document.documentElement.dataset[attribute] = selected;
+    }
+  }
+  syncToolThemePreference();
+  for (const row of toolThemeRows) {
+    row.addEventListener("change", event => {
+      const radio = event.target;
+      if (radio.type !== "radio" || !radio.checked || !toolThemes) return;
+      prefs = toolThemes.withTheme(prefs, row.dataset.toolThemeScreen, radio.value);
+      savePrefs();
+      syncToolThemePreference();
+    });
+  }
   // Store the skin as a device preference; venue surface colors adapt during drawing.
   function applyUiSkin() {
     const skin = ["warm-black", "blue-black", "paper-light"].includes(prefs.uiSkin) ? prefs.uiSkin : "warm-black";
@@ -8943,7 +9007,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     formationModalSectionId = section.id;
     els.formationBackdrop.hidden = false; els.formationModal.hidden = false;
     setFormationStatus("セクションの演者・舞台・セットを読み込んでいます。", "Loading the section cast, stage and sets.");
-    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261212-v0423&embed=1&cast=locked";
+    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261213-v0424&embed=1&cast=locked";
     document.body.classList.add("stage-modal-open");
   }
 
@@ -11357,7 +11421,11 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   function snapshot(preserveSceneData = false) {
     // An array marks a trusted, in-memory machinery history entry. Keep its
     // JSON deep copy out of the load-time migrations used by ordinary history.
-    if (preserveSceneData) return JSON.stringify([alternativesState(projectIoClone(state))]);
+    if (preserveSceneData) {
+      const copy = projectIoClone(state);
+      sceneAlternatives?.transferViews(state.project, copy.project);
+      return JSON.stringify([alternativesState(copy)]);
+    }
     syncRunOfShow();
     /* 2026-09-17: セクション時間はシーンの秒数の合計の控え。
        シーンパネルの入力欄は scene.rehearsal を直に書くので、
@@ -11779,6 +11847,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   let autosaveInFlight = null;
   let autosaveRequested = false;
   let lastPersistedSnapshot = null;
+  let failedAutosaveSnapshot = null;
+  let autosaveRetryUsed = false;
   function saveProtectionCode() {
     return largeProjectStorage?.status().blocked
       || (alternativesStorageBlocked ? "WRITE_FAILED" : shelfCorrupt ? "CORRUPT_COLLECTION" : null);
@@ -11804,7 +11874,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     }
     if (saveProtectionCode()) return failed(saveProtectionCode());
     if (owner && !isCurrent()) return stale;
-    persistSoon();
+    persistSoon({manualSave:true});
     const sent = await flushAutosave(owner);
     await ProjectStore.whenIdle();
     if (owner && !isCurrent()) return stale;
@@ -11825,32 +11895,62 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     }
     return {ok:true};
   }
-  async function commitBrowserAutosave(savingState, serializedState) {
+  async function commitBrowserAutosave(savingState, serializedState, {owner = savingState, guard, intent = "autosave"} = {}) {
     let workError = null;
     const work = activeWorkFolder();
-    if (work) try { await saveWorkFolderSnapshot(savingState, work); }
-    catch (error) { workError = error; workFolderUi?.failed(error); }
-    const finish = result => result.ok && workError ? {ok:false,error:{code:"WORK_FOLDER_FAILED"}} : result;
-    if (contractViewStates.has(savingState)) {
-      // A view never replaced the durable current key. On the first paid edit,
-      // preserve that actual outgoing show with the existing two-key switch.
-      const currentSerializedState = localStorage.getItem(BETA_STORAGE_KEY);
-      if (currentSerializedState !== null) {
-        const currentProjectId = JSON.parse(currentSerializedState)?.project?.id;
-        if (!currentProjectId) return {ok:false, error:{code:"INVALID_SNAPSHOT"}};
-        if (currentProjectId !== savingState.project.id) {
-          const result = await ProjectStore.switch({currentProjectId, currentSerializedState,
-            nextProjectId:savingState.project.id, nextSerializedState:serializedState,
-            expectedRevision:null, intent:"edit-viewed-show"});
-          if (result.ok) contractViewStates.delete(savingState);
-          return finish(result);
-        }
+    const beforeWork = guard && work ? {text:work.text, carry:work.carry} : null;
+    if (work) try { await saveWorkFolderSnapshot(guard ? JSON.parse(serializedState) : savingState, work); }
+    catch (error) {
+      workError = error;
+      workFolderUi?.failed(error);
+      // A rejected lighting draft must not become the current browser show.
+      if (guard) return {ok:false,error:{code:"WORK_FOLDER_FAILED"}};
+    }
+    let result;
+    try {
+      result = await commit();
+    } finally {
+      // Ordinary edits are already live. For a rejected draft restore the
+      // folder's previous document before queued edits are allowed to save.
+      if (beforeWork && !result?.ok && activeWorkFolder() === work && work.text !== beforeWork.text) {
+        try { await work.save(beforeWork.text, {carry:beforeWork.carry,
+          guard:() => activeWorkFolder() === work && workFolderEligible()}); }
+        catch (error) { workFolderUi?.failed(error); }
       }
     }
-    const result = await ProjectStore.commit({projectId:savingState.project.id,
-      serializedState, expectedRevision:null, intent:"autosave"});
-    if (result.ok) contractViewStates.delete(savingState);
-    return finish(result);
+    if (result.ok) contractViewStates.delete(owner);
+    return result.ok && workError ? {ok:false,error:{code:"WORK_FOLDER_FAILED"}} : result;
+
+    async function commit() {
+      if (guard) {
+        if (!guard()) return {ok:false,error:{code:"CANCELLED"}};
+        // A lighting candidate needs the commit transaction's recovery rollback.
+        return ProjectStore.commit({projectId:savingState.project.id, serializedState, expectedRevision:null,
+          intent, guard, discardFailedCandidate:true});
+      }
+      if (contractViewStates.has(owner)) {
+        // A view never replaced the durable current key. On the first paid edit,
+        // preserve that actual outgoing show with the existing two-key switch.
+        const currentSerializedState = localStorage.getItem(BETA_STORAGE_KEY);
+        if (currentSerializedState !== null) {
+          const currentProjectId = JSON.parse(currentSerializedState)?.project?.id;
+          if (!currentProjectId) return {ok:false, error:{code:"INVALID_SNAPSHOT"}};
+          if (currentProjectId !== savingState.project.id) {
+            return ProjectStore.switch({currentProjectId, currentSerializedState,
+              nextProjectId:savingState.project.id, nextSerializedState:serializedState,
+              expectedRevision:null, intent:"edit-viewed-show"});
+          }
+        }
+      }
+      return ProjectStore.commit({projectId:savingState.project.id, serializedState, expectedRevision:null, intent});
+    }
+  }
+  function finishBrowserAutosave(serializedState, fileReceipt) {
+    storagePressure?.saved("show");
+    lastPersistedSnapshot = serializedState;
+    // Only a verified successful browser commit can enter the file queue.
+    fileAutosaveUi?.persisted(fileReceipt);
+    if (typeof notifyDriveBackup === "function") notifyDriveBackup(serializedState);
   }
   async function flushAutosave(expectedOwner = null) {
     if (browserPreview) { clearTimeout(saveTimer); clearTimeout(saveMaxTimer); saveTimer = null; saveMaxTimer = null; autosaveRequested = false; return; }
@@ -11876,8 +11976,25 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         const previousSavedAt = savingState.lastSavedAt;
         let savedAt = null;
         try {
+          const draft = snapshot();
+          const shouldRetry = draft !== failedAutosaveSnapshot && !autosaveRetryUsed
+            && largeProjectStorage?.status().retryable && !alternativesStorageBlocked && !shelfCorrupt;
+          if (shouldRetry) {
+            // Spend the automatic retry before yielding. Only a successful save rearms it.
+            autosaveRetryUsed = true;
+            try {
+              await ProjectStore.whenIdle();
+              await largeProjectStorage.retry();
+            } catch (error) {
+              shelfFailed = autosaveFailed = true;
+              syncSaveStamps();
+              reportProjectStoreFailure({error:{code:error?.code || "WRITE_FAILED"}});
+              break;
+            }
+          }
           // UI-only repeat notifications must not rewrite the whole show and backup.
-          if (fileAutosaveSnapshotRequested || snapshot() !== lastPersistedSnapshot || localStorage.getItem(BETA_STORAGE_KEY) !== lastPersistedSnapshot) {
+          if (state === savingState && (shouldRetry || fileAutosaveSnapshotRequested || draft !== lastPersistedSnapshot
+              || localStorage.getItem(BETA_STORAGE_KEY) !== lastPersistedSnapshot || activeWorkFolder()?.dirty)) {
             savedAt = nowIso();
             savingState.lastSavedAt = savedAt;
             const serializedState = snapshot();
@@ -11887,17 +12004,18 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
             shelfFailed = !result.ok;
             if (!result.ok) {
               autosaveFailed = true;
+              failedAutosaveSnapshot = draft;
+              if (result.error.code === "WORK_FOLDER_FAILED") autosaveRetryUsed = false;
               if (savingState.lastSavedAt === savedAt) {
                 savingState.lastSavedAt = previousSavedAt;
                 savingState.projectPackageCarry = window.STAGE_PROJECT_FILE.bindCarry(savingState.projectPackageCarry, savingState.project, previousSavedAt);
               }
               syncSaveStamps(); reportProjectStoreFailure(result); break;
             }
-            storagePressure?.saved("show");
-            lastPersistedSnapshot = serializedState;
-            // Only a verified successful browser commit can enter the file queue.
-            fileAutosaveUi?.persisted(fileReceipt);
-      if(typeof notifyDriveBackup === "function")notifyDriveBackup(serializedState);
+            failedAutosaveSnapshot = null;
+            autosaveRetryUsed = false;
+            autosaveFailed = false;
+            finishBrowserAutosave(serializedState, fileReceipt);
           }
           if (state !== savingState) {
             // Undo/Redo replaces state while an older save may still be pending.
@@ -11940,7 +12058,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   }
   function persistSoon(options = {}) {
     if (contractReadOnly()) return;
-    activeWorkFolder()?.markDirty();
+    if (!options.manualSave) activeWorkFolder()?.markDirty();
     loadedStateGeneration++;
     fileAutosaveUi?.refresh();
     notifyDiscardedPackageCarry(state);
@@ -11957,7 +12075,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (alternativesStorageBlocked) {
       setSaveStatus("保存データを読み取れないため自動保存を停止しています。元のデータは保持しています。", "warn"); return;
     }
-    if (!options.deferTimecodeAnchors) window.STAGE_TIME_DOMAIN?.refreshCueAnchors(state.project, {
+    if (!options.deferTimecodeAnchors && window.STAGE_TIME_DOMAIN && editionAllows("cues")) window.STAGE_TIME_DOMAIN.refreshCueAnchors(state.project, {
       preservePositions: options.preserveTimecodeCuePositions,
     });
     if (typeof nativeProject !== "undefined" && nativeProject) {
@@ -16889,6 +17007,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       if (status.textContent !== message) status.textContent = message;
     };
     const applyInput = () => {
+      if (!editionAllows("memoTool")) return;
       const current = resolveNote();
       if (!current) { closeNoteEditor(); return; }
       if (area.value.length > 200) {
@@ -25566,9 +25685,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         ? `${item.name}をOFFにしました。`
         : `${item ? item.name : "これ"}を舞台から下げました。`);
     } else if (item) {
-      // 固定が効く環境では登録位置を優先する。初回の配置は placeSetPiece に任せる。
+      // 出し直しはシーンの控えを使う。登録位置は初回の配置に使う。
       const shape = { setId, type: item.kind, color: item.color,
-        ...venueMachineryPlacementFields(item, usesVenueMachineryPin()) };
+        ...venueMachineryPlacementFields(item, false) };
       if (!restoreStashed(scene, setId, shape)) placeSetPiece(item);
       announce(light ? `${item.name}をONにしました。` : `${item.name}を舞台へ出しました。`);
     }
@@ -25624,7 +25743,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   /* 状態を書き換える前に、いまのショーを棚へ移し、次のショーを現行キーへ
      一度の二鍵トランザクションで入れ替える。次のショーは棚と現行キーへ
      二重保存しないので、大きなショーでもSafariの容量を無駄にしない。 */
-  async function prepareLoadedState(next, guard = () => true, beforeSave) {
+  async function prepareLoadedState(next, guard = () => true, beforeSave, preservePrevious = false) {
     const callerGuard = guard;
     guard = () => !contractReadOnly() && callerGuard();
     if (!guard()) return false;
@@ -25655,12 +25774,25 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       clearTimeout(saveTimer);
       autosaveRequested = false;
       if (next.project.id === state.project.id) {
+        const previousVersion = preservePrevious ? previousImportVersion(next) : null;
+        const project = state.project;
+        const generation = previousVersion ? loadedStateGeneration : null;
+        const replaceGuard = previousVersion
+          ? () => guard() && state.project === project && loadedStateGeneration === generation
+          : guard;
+        if (previousVersion && packageOfflineTracks.has(project.id)
+            && !packageOfflineTracks.copy(project.id, previousVersion.id)) {
+          showSwitchFailure("current");
+          return false;
+        }
         const result = await ProjectStore.commit({ projectId: next.project.id,
-          serializedState: JSON.stringify(alternativesState(next)), expectedRevision: null, intent: "replace-open-show", guard });
+          serializedState: JSON.stringify(alternativesState(next)), expectedRevision: null, intent: "replace-open-show",
+          guard: replaceGuard, previousVersion, discardFailedCandidate: Boolean(previousVersion) });
         if (result.error?.code === "CANCELLED") return false;
         shelfFailed = !result.ok;
         autosaveFailed = !result.ok;
         if (!result.ok) reportProjectStoreFailure(result);
+        if (!result.ok && previousVersion) showSwitchFailure("current");
         return result.ok;
       }
       const result = await ProjectStore.switch({ currentProjectId: state.project.id,
@@ -33495,6 +33627,9 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
   function openPrefs() {
     closePanelVisibilityMenu();
     closePanelLayoutMenu();
+    if (toolThemeSection) {
+      toolThemeSection.hidden = STUDY_READ_ONLY || document.documentElement.dataset.gammaEdition === "lite" || !toolThemes;
+    }
     syncPrefsGuideColumn();
     renderPrefs();
     showPrefsSection("settings");
@@ -36516,7 +36651,7 @@ ${stagePrintWindowScriptTag()}
       const timer = setTimeout(() => finish(false), 30000);
       script.onload = () => finish(Boolean(rehearsalExporter()));
       script.onerror = () => finish(false);
-      script.src = "stage-rehearsal-export.js?v=20261212-v0423";
+      script.src = "stage-rehearsal-export.js?v=20261213-v0424";
       document.head.append(script);
     }).finally(() => { rehearsalExporterLoad = null; });
     return rehearsalExporterLoad;
@@ -37228,6 +37363,8 @@ ${stagePrintWindowScriptTag()}
       // External backups use the same in-memory viewing transition as shelf shows.
       // Never offer a replacement or write a shelf/current-show transaction here.
       if (viewing) return openContractBackup(next, packageData);
+      const mcpPlacementNotice = appliedRevision !== null && next.project.id === state.project.id
+        ? mcpStandingSceneryNotice(state.project, next.project) : "";
       if (hasPreviewVenues) pendingImportVenues.set(next, {
         incoming: incoming.venues, source: incoming.project, registration: null,
       });
@@ -37236,7 +37373,7 @@ ${stagePrintWindowScriptTag()}
       pendingImportLightingMigration = lightingMigration;
       pendingImportMatchesLatestExport = matchesLatestProjectExport;
       if (librarySample) return next; // Candidate stays read-only until the selected open path commits it.
-      openImportPreview(next, editSummary, lightingMigration, packageData, aiDraftFile);
+      openImportPreview(next, editSummary, lightingMigration, packageData, aiDraftFile, mcpPlacementNotice);
       if (noticeAiDraft) void inspectOpenedAiDraft(next, file, originalDocument, text);
   }
 
@@ -37279,7 +37416,7 @@ ${stagePrintWindowScriptTag()}
       await new Promise(resolve => window.requestAnimationFrame(resolve));
       await new Promise(resolve => setTimeout(resolve, 0));
       if (!isCurrent()) return;
-      await loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261212-v0423",
+      await loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261213-v0424",
         () => Boolean(window.ShodaiAiJsonCheck));
       if (!isCurrent()) return;
       await new Promise(resolve => {
@@ -37322,9 +37459,33 @@ ${stagePrintWindowScriptTag()}
     };
   }
 
-  function openImportPreview(next, editSummary, lightingMigration, packageData, aiDraftFile = false) {
+  function previousImportVersion(next) {
+    if (exportedProjectComparisonJson(next.project) === exportedProjectComparisonJson(state.project)) return null;
+    const copy = projectIoClone(state);
+    const { project } = copy;
+    let title = tx("{name}（置き換え前）").replace("{name}", () => project.title);
+    if (Object.values(availableShows()).some(entry => entry?.state?.project?.title === title)) {
+      const now = new Date();
+      const pad = value => String(value).padStart(2, "0");
+      const part = lang === "ja" ? String : pad;
+      const stamp = `${part(now.getMonth() + 1)}/${part(now.getDate())} ${part(now.getHours())}:${pad(now.getMinutes())}`;
+      title = tx("{name}（置き換え前 {stamp}）")
+        .replace(/\{(name|stamp)\}/g, (_, field) => field === "name" ? project.title : stamp);
+    }
+    project.id = rid("show");
+    project.title = title;
+    return { id: project.id, serializedState: JSON.stringify(alternativesState(copy)) };
+  }
+
+  function openImportPreview(next, editSummary, lightingMigration, packageData, aiDraftFile = false, mcpPlacementNotice = "") {
     clearImportAiDraftNotice();
     renderImportSummary(next, editSummary, lightingMigration, aiDraftFile);
+    if (mcpPlacementNotice) {
+      const notice = document.createElement("p");
+      notice.className = "stage-profile-hint";
+      notice.textContent = mcpPlacementNotice;
+      els.importSummary.append(notice);
+    }
     if (packageData) appendPackageWarnings(packageData);
     if (els.importModal) {
       els.importModal.hidden = false;
@@ -37433,14 +37594,13 @@ ${stagePrintWindowScriptTag()}
       }
       host.append(section);
     }
-    // シーン名の見比べ: ファイルに新しく入っている名前と、置き換えると消える名前
+    // シーン名の見比べ: ファイルといまのショーの片側にだけある名前
     const mine = new Set(a.titles);
     const theirs = new Set(b.titles);
     const added = b.titles.filter((t2) => !mine.has(t2));
     const lost = a.titles.filter((t2) => !theirs.has(t2));
-    const appendSceneList = (items, key) => {
+    const appendSceneList = (items, label) => {
       if (!items.length) return;
-      const label = tx(key);
       const line = document.createElement("p");
       line.className = "stage-profile-hint";
       line.textContent = label;
@@ -37448,10 +37608,14 @@ ${stagePrintWindowScriptTag()}
       list.className = "stage-profile-hint";
       host.append(line, list);
     };
-    appendSceneList(added, "ファイル側にだけあるシーン");
-    appendSceneList(lost, lightingMigration
-      ? "いまのショーにだけあるシーン"
-      : "いまのショーにだけあるシーン（置き換えると消える）");
+    appendSceneList(added, tx("ファイル側にだけあるシーン"));
+    if (lost.length) {
+      const preservesCurrent = !lightingMigration && !nativeProject && next.mcpRevision === null && !workFolderImports.has(next);
+      const heading = preservesCurrent
+        ? "いまのショーにだけあるシーン（置き換え前の版はショー一覧に残ります）"
+        : !lightingMigration ? "いまのショーにだけあるシーン（置き換えると消える）" : "いまのショーにだけあるシーン";
+      appendSceneList(lost, tx(heading));
+    }
     const editDetails = normalizeImportEditSummary(
       editSummary,
       languageValue(() => true, () => false),
@@ -37703,7 +37867,12 @@ ${stagePrintWindowScriptTag()}
     if(driveRestore)asNew=true;
     const work = workFolderImports.get(next);
     if (work && (asNew || audioFileOperationPending || showSaveTransitionsPending)) return false;
-    if(work)try{await preserveBrowserBeforeWorkOpen(work,next);}catch(error){workFolderUi?.failed(error);return false;}
+    let browserCopy;
+    if (work) {
+      try { browserCopy = await preserveBrowserBeforeWorkOpen(work, next); }
+      catch (error) { workFolderUi?.failed(error); return false; }
+      if (pendingImport !== next) return false;
+    }
     const sourceId = next.project.id;
     const packageData = pendingProjectPackage;
     if (pendingImportLightingMigration && !asNew) {
@@ -37772,18 +37941,22 @@ ${stagePrintWindowScriptTag()}
       showPackageOutcome(restoreData, packageResult);
       return true;
     }
-    // 「置き換える」場合も、直前に開いていたショーを先に棚へ残す。
-    // 取り込み元と同じIDでも、内容が違えば新しいIDを割り当てて共存させる。
-    // MCP編集結果だけは同じ正本IDを保ち、appliedRevisionと対応させる。
+    // 通常の同じIDの置き換えでは、取り込み先のIDを保ち、開いていた版を別IDで棚へ残す。
+    // 作業フォルダとMCP編集結果は従来どおり正本IDを保つ。
     const replacement = pendingVenues ? { ...next, project: { ...next.project } } : next;
+    const preservePrevious = !nativeProject && !work && replacement.mcpRevision === null
+      && replacement.project.id === state.project.id;
+    const currentProject = state.project;
+    const replaceGuard = preservePrevious ? () => pendingImport === next && state.project === currentProject : undefined;
     const reserveId = () => {
-      if (!work && replacement.mcpRevision === null
+      if (!work && !preservePrevious && replacement.mcpRevision === null
           && !(pendingImportMatchesLatestExport && replacement.project.id === state.project.id)) {
         reserveImportedShowId(replacement);
       }
     };
     if (!pendingVenues) reserveId();
-    const packageResult = await installProjectPackage(replacement, packageData, Boolean(pendingVenues));
+    const deferOfflineStatus = Boolean(pendingVenues) || preservePrevious;
+    const packageResult = await installProjectPackage(replacement, packageData, deferOfflineStatus);
     if (packageData && !packageResult) return;
     let draftScope=null,prepared=false;
     try {
@@ -37791,18 +37964,27 @@ ${stagePrintWindowScriptTag()}
         if (!nativeProject && replacement.mcpRevision === null) draftScope = prepareBrowserDraftScope(replacement.project.id);
       };
       if (!pendingVenues) prepareDraftScope();
-      prepared = await prepareLoadedState(replacement, undefined, pendingVenues ? () => registerVenues(replacement, () => {
-        reserveId();
-        prepareDraftScope();
-      }) : undefined);
+      const beforeSave = browserCopy || pendingVenues ? () => {
+        if (browserCopy && !browserCopy.isCurrent()) {
+          workFolderUi?.failed({code: "context-changed"});
+          return false;
+        }
+        return !pendingVenues || registerVenues(replacement, () => {
+          reserveId();
+          prepareDraftScope();
+        });
+      } : undefined;
+      prepared = await prepareLoadedState(replacement, work ? () => pendingImport === next : replaceGuard, beforeSave, preservePrevious);
       if(!prepared)return;
       draftScope?.commit();
     } catch(error) {importFailureNotice(error.message);return;}
     finally {
       if(!prepared)try {draftScope?.rollback();}catch(error){importFailureNotice(error.message);}
     }
+    if (deferOfflineStatus && packageResult) {
+      packageResult.offlineStatusSaved = packageOfflineTracks.set(replacement.project.id, packageResult.offline.map(a => a.trackId));
+    }
     if (pendingVenues) {
-      if (packageResult) packageResult.offlineStatusSaved = packageOfflineTracks.set(replacement.project.id, packageResult.offline.map(a => a.trackId));
       const duplicateIds = loadedDuplicateCueIds.get(next.project);
       if (duplicateIds) loadedDuplicateCueIds.set(replacement.project, duplicateIds);
     }
@@ -37827,7 +38009,9 @@ ${stagePrintWindowScriptTag()}
     render();
     renderShows();
     persistSoon();
-    announce(`${state.project.title}（${state.project.versionLabel}）を読み込み、ショー一覧へ保存しました。`);
+    const loadedMessage = `${state.project.title}（${state.project.versionLabel}）を読み込み、ショー一覧へ保存しました。`;
+    const backupName = browserCopy?.name;
+    announce(backupName ? `${sx(loadedMessage)} ${driveText("work.currentFile").replace("{file}", () => backupName)}` : loadedMessage);
     // Package/library replacement bypasses applyLoadedState's gate refresh.
     // Re-evaluate UI restrictions from the imported show, without changing it.
     window.GAMMA_WORKSPACE?.syncGate?.();
@@ -38138,6 +38322,7 @@ ${stagePrintWindowScriptTag()}
     diagnoseStageAskAdopt("adopt-started", { planId: plan.planId, token });
     beginStageAskRun();
     try {
+      const origin = state.project;
       let reportAgentErrors = true;
       let agentFinished = false;
       let agentResult = null;
@@ -38205,23 +38390,25 @@ ${stagePrintWindowScriptTag()}
         castCount: Array.isArray(exported.project.cast) ? exported.project.cast.length : null,
         sceneCount: exported.project.scenes.length,
       });
+      if (state.project !== origin || token !== stageAskRunToken) return;
+      const prepared = prepareProjectImportDocument(exported);
+      const retired = new Set(["seri", "revolve", "deck", "curtain", "pool"]);
+      const existingSets = new Set((state.project.sets || []).filter(item => retired.has(item.kind)).map(item => item.id));
+      const existingByScene = new Map((state.project.scenes || []).map(scene => [scene.id,
+        new Set((scene.pieces || []).filter(piece => retired.has(piece.type)).map(piece => piece.id))]));
+      if ((prepared.project.sets || []).some(item => retired.has(item.kind) && !existingSets.has(item.id))
+        || (prepared.project.scenes || []).some(scene => (scene.pieces || []).some(piece => retired.has(piece.type)
+          && !existingByScene.get(scene.id)?.has(piece.id)))) {
+        throw new Error("γ・δでは舞台機構を生成・使用できません。舞台機構を含まない案を作成してください。");
+      }
+      if (prepared.project.lightingDesign) prepared.project.lightingDesign = window.GAMMA_LIGHT_MODEL.normalizeFixedSetup(prepared.project.lightingDesign);
+      const notice = mcpStandingSceneryNotice(origin, prepared.project);
+      if (notice && !await surfaceProjectConfirm(notice)) return;
+      if (state.project !== origin || token !== stageAskRunToken) return;
       const next = await STAGE_AI_PANEL_MODEL.commitAppliedExport({
         currentState: state,
         exported,
-        prepareImportDocument: document => {
-          const prepared = prepareProjectImportDocument(document);
-          const retired = new Set(["seri", "revolve", "deck", "curtain", "pool"]);
-          const existingSets = new Set((state.project.sets || []).filter(item => retired.has(item.kind)).map(item => item.id));
-          const existingByScene = new Map((state.project.scenes || []).map(scene => [scene.id,
-            new Set((scene.pieces || []).filter(piece => retired.has(piece.type)).map(piece => piece.id))]));
-          if ((prepared.project.sets || []).some(item => retired.has(item.kind) && !existingSets.has(item.id))
-            || (prepared.project.scenes || []).some(scene => (scene.pieces || []).some(piece => retired.has(piece.type)
-              && !existingByScene.get(scene.id)?.has(piece.id)))) {
-            throw new Error("γ・δでは舞台機構を生成・使用できません。舞台機構を含まない案を作成してください。");
-          }
-          if (prepared.project.lightingDesign) prepared.project.lightingDesign = window.GAMMA_LIGHT_MODEL.normalizeFixedSetup(prepared.project.lightingDesign);
-          return prepared;
-        },
+        prepareImportDocument: () => prepared,
         normalizeState,
         shelveCurrent: async () => {
           const didShelve = await shelveCurrent();
@@ -39223,7 +39410,7 @@ ${stagePrintWindowScriptTag()}
     if (!partsLoading) {
       partsLoading = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'light-design/part-lighting-model.js?v=20261212-v0423';
+        script.src = 'light-design/part-lighting-model.js?v=20261213-v0424';
         script.onload = () => {
           script.remove();
           if (window.GAMMA_PART_LIGHTING) resolve(window.GAMMA_PART_LIGHTING);
@@ -40267,6 +40454,7 @@ ${stagePrintWindowScriptTag()}
     const pieces = selectedPieces();
     if (pieces.length > 1) return selectedPerformerPieces();
     const piece = pieces[0];
+    if (window.SHOSAI_STAGE_MACHINERY.isVenuePiece(piece) && isLocked(piece)) return [];
     return piece && (piece.type === "performer" || SOLID_TYPES[piece.type]) ? [piece] : [];
   }
 
@@ -40508,14 +40696,14 @@ ${stagePrintWindowScriptTag()}
     });target.restore();
   }
   window.addEventListener("stage-scene-change", () => { selectedIdleArea = null; idleFrameStamp = ""; });
+  function allowsStageTool(nextTool) {
+    if (nextTool === "idleArea") return editionAllows("idleAreas") && featureOn("actAreas");
+    const feature = {arrow:"arrowTool", paint:"penTool", erase:"penTool", note:"memoTool", route:"routeTool", light:"lightRender"}[nextTool];
+    return !feature || editionAllows(feature);
+  }
   function setTool(nextTool) {
-    if ((!editionAllows("idleAreas") || !featureOn("actAreas")) && nextTool === "idleArea") return;
+    if (!allowsStageTool(nextTool)) return;
     if (nextTool !== "idleArea") selectedIdleArea = null;
-    if (!editionAllows("arrowTool") && nextTool === "arrow") return;
-    if (!editionAllows("penTool") && ["paint","erase"].includes(nextTool)) return;
-    if (!editionAllows("memoTool") && nextTool === "note") return;
-    if (!editionAllows("routeTool") && nextTool === "route") return;
-    if (!editionAllows("lightRender") && nextTool === "light") return;
     // スマホ閲覧版は見るための選択状態に固定する。
     if (phoneViewerActive) nextTool = "select";
     if (guestSessionActive() && nextTool !== "arrow") return;
@@ -42153,7 +42341,7 @@ ${stagePrintWindowScriptTag()}
     const drewRoute = pointerAction.kind === "route";
     const dragSync = pointerAction.kind === "drag" && pointerAction.moved
       ? (pointerAction.groupStart || [
-        { id: pointerAction.id, u: pointerAction.startU, v: pointerAction.startV },
+        { id: pointerAction.id, u: pointerAction.startU, v: pointerAction.startV, facing: pointerAction.startFacing },
       ]) : null;
     // 動線は一本引けば用が済む。引いたらそのまま動かす手に戻す
     const backToSelect = Boolean(pointerAction.fromRouteTool);
@@ -42165,10 +42353,12 @@ ${stagePrintWindowScriptTag()}
     if (changed) persistSoon();
     if (dragSync) {
       let lockedSeri = false;
+      let placementNotice = false;
       dragSync.forEach((start) => {
         const piece = sc().pieces.find((candidate) => candidate.id === start.id);
         if (!piece) return;
         syncRouteFromPrev(piece, start.u, start.v);
+        placementNotice ||= Boolean(scenePlacementNotice(piece, start));
         if (piece.type === "seri") {
           setLocked(piece, true);
           lockedSeri = true;
@@ -42181,6 +42371,8 @@ ${stagePrintWindowScriptTag()}
         persistSoon();
         announce("せりを置きました。錠を掛けました（せりの位置は動きません）。動かすには一覧の🔒を外します。");
       }
+      if (placementNotice) announce(window.SHOSAI_STAGE_MACHINERY.STANDING_SCENERY_NOTICE);
+      if (!lockedSeri && window.SHOSAI_STAGE_MACHINERY.isVenuePiece(selectedPiece())) updateInspector();
     }
     // 動線を引き終えたら、次のシーン作成モーダルの一覧へ行き先ありの表示を反映する
     if (drewRoute) renderScenes();
@@ -42427,7 +42619,7 @@ ${stagePrintWindowScriptTag()}
   }
 
   function onPointerDown(event) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !allowsStageTool(tool)) return;
     if(measureMode && tool !== "pan" && event.currentTarget===planCanvas){
       event.preventDefault();const p=pointFromEvent(event),L=layout('plan');
       if(p.x<0||p.y<0||p.x>W||p.y>H)return;
@@ -42715,10 +42907,8 @@ ${stagePrintWindowScriptTag()}
         render();
         return;
       }
-      if (pieceVenuePlacement(hit)) {
-        announce(tx("劇場設定"));
-        return;
-      }
+      const isStanding = window.SHOSAI_STAGE_MACHINERY.isVenuePiece;
+      if (keepGroup && isStanding(hit)) return;
       /* 錠が掛かっているものは hitTest がもう返さない（当たり判定ごと素通し、
          本人の指定）。外す口は「演者・舞台セット」の一覧にある。 */
       const held = hit.heldBy && !L.plan ? heldFrontPlacement(hit, L) : null;
@@ -42730,8 +42920,8 @@ ${stagePrintWindowScriptTag()}
         kind: "drag", pointerId: event.pointerId, id: hit.id, el, view,
         offsetX: point.x - pos.x, offsetY: point.y - pos.y,
         before: snapshot(), moved: false,
-        startU: hit.u, startV: hit.v,
-        groupStart: keepGroup ? selectedPieces().filter(item => !pieceVenuePlacement(item))
+        startU: hit.u, startV: hit.v, startFacing: hit.facing,
+        groupStart: keepGroup ? selectedPieces().filter(item => !isStanding(item) && !isLocked(item))
           .map((item) => ({ id: item.id, u: item.u, v: item.v })) : null,
         originalHold: hit.heldBy ? {
           heldBy: hit.heldBy, holdSide: hit.holdSide === "L" ? "L" : "R", holdMode: hit.holdMode || "hand",
@@ -42960,6 +43150,7 @@ ${stagePrintWindowScriptTag()}
     }
 
     if (pointerAction.kind === "route") {
+      if (!editionAllows("routeTool")) return;
       const piece = sc().pieces.find((candidate) => candidate.id === pointerAction.id);
       if (!piece || !piece.route) return;
       const next = fromScreen(point.x, point.y, L);
@@ -42985,6 +43176,7 @@ ${stagePrintWindowScriptTag()}
     }
 
     if (pointerAction.kind === "note") {
+      if (!editionAllows("memoTool")) return;
       const note = (sc().notes || []).find((candidate) => candidate.id === pointerAction.id);
       if (!note) return;
       if (!pointerAction.moved) {
@@ -43021,6 +43213,7 @@ ${stagePrintWindowScriptTag()}
     }
 
     if (pointerAction.kind === "beam") {
+      if (!editionAllows("lightRender")) return;
       const piece = sc().pieces.find((candidate) => candidate.id === pointerAction.id);
       if (!piece) return;
       if (!pointerAction.moved) {
@@ -43056,6 +43249,7 @@ ${stagePrintWindowScriptTag()}
 
     if (pointerAction.kind === "drag") {
       const piece = sc().pieces.find((candidate) => candidate.id === pointerAction.id);
+      if (piece?.type === "light" && !editionAllows("lightRender")) return;
       if (!piece) return;
       if (!pointerAction.moved) {
         recordBefore(pointerAction.before);
@@ -43126,6 +43320,7 @@ ${stagePrintWindowScriptTag()}
       return;
     }
 
+    if (!editionAllows("penTool")) return;
     const rect = backdropRect(L);
     if (!rect) return;
     const bounded = {
@@ -43164,10 +43359,7 @@ ${stagePrintWindowScriptTag()}
     const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (!moves[event.key]) return;
     event.preventDefault();
-    if (pieceVenuePlacement(piece)) {
-      announce(tx("劇場設定"));
-      return;
-    }
+    if (window.SHOSAI_STAGE_MACHINERY.isVenuePiece(piece) && normalizeSelectedIds().size > 1) return;
     if (isLocked(piece)) {
       announce(`${pieceLabel(piece)}には錠が掛かっています。`);
       return;
@@ -43187,6 +43379,9 @@ ${stagePrintWindowScriptTag()}
     piece.v = moved.v;
     moveMountedLoad(sc().pieces, new Map([[piece.id, { u: wasU, v: wasV }]]));
     syncRouteFromPrev(piece, wasU, wasV);
+    const notice = scenePlacementNotice(piece, {u:wasU, v:wasV, facing:piece.facing});
+    if (notice) announce(notice);
+    if (window.SHOSAI_STAGE_MACHINERY.isVenuePiece(piece)) updateInspector();
     render();
     persistSoon();
   }
@@ -43272,7 +43467,10 @@ ${stagePrintWindowScriptTag()}
     const amount = event.shiftKey ? 5 : 15;
     // 平面図は向きを負角で描くため、下スクロールは値を引くと見た目が時計回りになる
     facingPieces.forEach((item) => {
+      const before = {u:item.u, v:item.v, facing:item.facing};
       item.facing = (((Number(item.facing) || 0) - notches * amount) % 360 + 360) % 360;
+      const notice = scenePlacementNotice(item, before);
+      if (notice) announce(notice);
     });
     updateInspector();
     render();
@@ -44011,10 +44209,15 @@ ${stagePrintWindowScriptTag()}
       announce(gait === "jog" ? "このシーンへの移動を小走りにしました。" : "このシーンへの移動を歩行にしました。");
     });
   }
+  let facingEditStart = null;
   if (els.pieceFacing) {
     els.pieceFacing.addEventListener("input", (e) => {
       const pieces = selectedFacingPieces();
       if (!pieces.length) return;
+      const piece = pieces[0];
+      if (window.SHOSAI_STAGE_MACHINERY.isVenuePiece(piece) && facingEditStart?.piece !== piece) {
+        facingEditStart = {piece, before:{u:piece.u, v:piece.v, facing:piece.facing}};
+      }
       const facing = ((Number(e.target.value) % 360) + 360) % 360;   // フェーダーは-180〜180
       pieces.forEach((piece) => { piece.facing = facing; });
       if (els.facingValue) els.facingValue.textContent = facingLabel(facing);
@@ -45308,6 +45511,13 @@ ${stagePrintWindowScriptTag()}
   function finishControlEdit() {
     if (controlBefore !== null && controlBefore !== snapshot()) recordBefore(controlBefore);
     controlBefore = null;
+    const edit = facingEditStart;
+    facingEditStart = null;
+    if (edit && edit.piece === selectedPiece()) {
+      const notice = scenePlacementNotice(edit.piece, edit.before);
+      if (notice) announce(notice);
+      updateInspector();
+    }
     persistSoon();
   }
 
@@ -45428,10 +45638,21 @@ ${stagePrintWindowScriptTag()}
     const specs = MACHINERY_STATES[piece && piece.type];
     const previous = previousSceneOf(sc());
     const priorPiece = previous && matchingPieceInScene(piece, previous);
-    if (!specs || !previous || !priorPiece) return "";
-    const before = specs.map((spec) => `${tm("machineryState", spec.key, spec.label)}${machineryStateText(machineryStateValue(priorPiece, spec), spec.format)}`).join("・");
-    const after = specs.map((spec) => `${tm("machineryState", spec.key, spec.label)}${machineryStateText(machineryStateValue(piece, spec), spec.format)}`).join("・");
-    return sx(`前のシーン: ${before} → このシーン: ${after}`, `Previous scene: ${before} → this scene: ${after}`);
+    const model = window.SHOSAI_STAGE_MACHINERY;
+    const differences = model.standingSceneryDifference(state.project, sc(), piece, row => sceneAlternatives?.current(row));
+    const lines = [];
+    if (specs && previous && priorPiece) {
+      const before = specs.map((spec) => `${tm("machineryState", spec.key, spec.label)}${machineryStateText(machineryStateValue(priorPiece, spec), spec.format)}`).join("・");
+      const after = specs.map((spec) => `${tm("machineryState", spec.key, spec.label)}${machineryStateText(machineryStateValue(piece, spec), spec.format)}`).join("・");
+      lines.push(sx(`前のシーン: ${before} → このシーン: ${after}`, `Previous scene: ${before} → this scene: ${after}`));
+    }
+    if (differences) {
+      const numbers = sceneNumberMap(state.project.scenes);
+      const affected = new Set(differences.map(({scene, plan}) => [numbers.get(scene.id), plan?.label].filter(Boolean).join(" · ")));
+      affected.add(numbers.get(sc().id));
+      lines.push(model.STANDING_SCENERY_NOTICE, [...affected].filter(Boolean).join("、"));
+    }
+    return lines.join(" ");
   }
 
   function deckHasFloorPiece(piece) {
@@ -45968,6 +46189,13 @@ ${stagePrintWindowScriptTag()}
     roots.forEach((root) => {
       window.GAMMA_UI.translateDOM(root, { language: lang, lookup: key => packValue("text", text => text[key]) });
     });
+    const themeCopy = window.SHOSAI_STAGE_TOOL_THEMES;
+    if (themeCopy) {
+      document.querySelectorAll("#stage-pref-tool-themes [data-tool-theme-copy]").forEach(node => {
+        const key = node.dataset.toolThemeCopy;
+        node.textContent = packValue("text", text => text[`toolTheme.${key}`]) || themeCopy.draftText(key);
+      });
+    }
     const feedbackNotice = document.getElementById("stage-feedback-notice");
     if (feedbackNotice) {
       feedbackNotice.textContent = lang === "ja" ? window.STAGE_PRIVACY_COPY_JA?.feedback || "" : "";
@@ -47555,9 +47783,22 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     announce(tx("Qシートを印刷用の窓で開きました。"));
   }
 
+  // Lite (run.html) omits stage-cue-sheet.js. A run-of-show sheet carries no Q
+  // marks, so this writes the same bytes as SHOSAI_CUE_SHEET.sheetToCsv for it.
+  function plainTableCsv(sheet) {
+    const cell = value => {
+      const text = window.STAGE_DATA_SAFETY.csvSafeText(value === null || value === undefined ? "" : String(value));
+      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const columns = Array.isArray(sheet?.columns) ? sheet.columns : [];
+    const rows = Array.isArray(sheet?.rows) ? sheet.rows : [];
+    const lines = [columns.map(column => cell(column.label)).join(",")]
+      .concat(rows.map(row => columns.map(column => cell(row?.[column.key])).join(",")));
+    return `﻿${lines.join("\r\n")}`;
+  }
   async function downloadTableCsv(sheet, filename) {
     try {
-      const csv = window.SHOSAI_CUE_SHEET.sheetToCsv(sheet);
+      const csv = window.SHOSAI_CUE_SHEET ? window.SHOSAI_CUE_SHEET.sheetToCsv(sheet) : plainTableCsv(sheet);
       const didChooseDestination = await downloadBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), filename);
       if (!didChooseDestination) { announce(tx("書き出しをやめました。")); return false; }
       announce(tx("CSVを書き出しました。")); return true;
@@ -48274,6 +48515,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         /* ショー本体・棚・モデル・言語は触らず、画面の持ち方だけを新しい人向けへ戻す。 */
         prefs = {};
         applyUiSkin();
+        syncToolThemePreference();
         selectedPitchStyle = "theatre";
         selectedPitchSize = "2";
         selectedPitchLangs = null;
@@ -48935,10 +49177,14 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   }
   function stageEditOps2Preview(expected, operations) {
     if (!stageEditMatches(expected,"current")) return stageEditFailure("stale-or-blocked");
-    try { return {ok:true,diff:stageEditOps2Plan(projectIoClone(state).project,operations)}; }
+    try {
+      const project = projectIoClone(state).project;
+      const diff = stageEditOps2Plan(project, operations);
+      return {ok:true, diff, placementNotice:diff.kind === "formation" ? stageEditPlacementDifference(project, sc()) : ""};
+    }
     catch(error) {return stageEditFailure(error.code || "ops2-conditions");}
   }
-  function stageEditCandidate(next, operations, label, mode = "newAlternative") {
+  function stageEditCandidate(next, operations, label, mode = "newAlternative", makePieceId = () => nextId()) {
     const fail = code => { throw Object.assign(new Error(code), {code}); };
     if (Array.isArray(operations) && operations.some(op => ["formation","scene"].includes(op?.op))) {
       if(mode !== "current") fail("unsupported");
@@ -48992,7 +49238,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         position(op);
         const kept = row.stashed?.[id] || {};
         if (kept.route) fail("unsupported");
-        piece = normalizePiece({...projectIoClone(kept), id:nextId(), type, ...(cast ? {castId:id} : {setId:id,curtainKind:registration.curtainKind}),
+        piece = normalizePiece({...projectIoClone(kept), id:makePieceId(), type, ...(cast ? {castId:id} : {setId:id,curtainKind:registration.curtainKind}),
           color:registration.color || state.pieceColor, size:kept.size || 100, u:op.u,v:op.v},0);
         row.pieces.push(piece);
         if (row.stashed) delete row.stashed[id];
@@ -49033,6 +49279,30 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     sceneAlternatives?.validate(row);
     if (mode === "current" && JSON.stringify(source) === JSON.stringify(row.pieces)) fail("no-change");
     return {alternativeId:item?.id || null, alternativeLabel:item?.label || null, changed:operations.length};
+  }
+  function stageEditPlacementNotice(expected, operations, mode) {
+    const model = window.SHOSAI_STAGE_MACHINERY;
+    const scene = sc();
+    const existing = new Map(scene.pieces.filter(model.isVenuePiece).map(piece => [piece.id, piece]));
+    const placements = new Set(state.project.sets.filter(set =>
+      model.isVenuePiece({type:set.kind, curtainKind:set.curtainKind})).map(set => set.id));
+    if (!operations.some(op => (op.op === "move" || op.op === "face") && existing.has(op.pieceId)
+        || op.op === "place" && placements.has(op.ref.setId))) return "";
+    if (!stageEditMatches(expected, mode)) return "";
+    const next = projectIoClone(state);
+    try { stageEditCandidate(next, operations, undefined, mode, () => rid("stage-piece")); }
+    catch { return ""; } // The apply path continues to own validation and error reporting.
+    return stageEditPlacementDifference(next.project, scene);
+  }
+  function stageEditPlacementDifference(project, beforeScene) {
+    const model = window.SHOSAI_STAGE_MACHINERY;
+    const row = project.scenes.find(scene => scene.id === beforeScene.id);
+    const existing = new Map(beforeScene.pieces.map(piece => [piece.id, piece]));
+    return row.pieces.some(piece => {
+      const before = existing.get(piece.id);
+      return model.isVenuePiece(piece) && (!before || model.placementDiffers(before, piece))
+        && model.standingSceneryDifference(project, row, piece, scene => sceneAlternatives?.current(scene)) !== null;
+    }) ? model.STANDING_SCENERY_NOTICE : "";
   }
   async function applyStageEdit(request) {
     const mode = request?.target?.mode;
@@ -49095,7 +49365,8 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   }
   window.GAMMA_STAGE_EDIT = Object.freeze({context:() => stageEditContext(), currentContext:() => ({...stageEditContext(false,"current"), dimensions:{width:venueSize().width,depth:venueSize().depth},
     selectionBasis:JSON.stringify(typeof selectedPieces === "function" ? selectedPieces().map(p=>p.id).sort() : []),
-    stashedFacing:Object.fromEntries(Object.entries(sc().stashed || {}).map(([id,p]) => [id,p.facing ?? 0]))}), previewDirections:stageEditDirectionPreview, previewOperations:stageEditOps2Preview, apply:applyStageEdit});
+    stashedFacing:Object.fromEntries(Object.entries(sc().stashed || {}).map(([id,p]) => [id,p.facing ?? 0]))}),
+    placementNotice:stageEditPlacementNotice, previewDirections:stageEditDirectionPreview, previewOperations:stageEditOps2Preview, apply:applyStageEdit});
 
   window.STAGE_SCENE_ALTERNATIVES_HOST = Object.freeze({
     context() {
@@ -49840,6 +50111,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     readPlaybackPreview: readLightingPlaybackPreview,
     async beginSimpleCopy(design, basis, options = {}) {
       await ensurePartLightingModel();
+      if (!editionAllows("lightRender")) throw Error("閲覧中は照明を変更できません");
       const current=gammaLightingContext();
       if(current.design?.format==="shosai.light-design" && !window.GAMMA_LIGHT_MODEL.supportedDesign(current.design))throw Error("対応していない照明デザイン形式です。原本は変更していません");
       if(current.readOnly || gammaStorageChanged || current.basis!==basis) throw Error("ショーが更新されています。元のショーを開き直して最新の内容を確かめてから、もう一度『プリセット配置に整える』を押してください。");
@@ -49885,6 +50157,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       return gammaLightingContext();
     },
     async apply(design, basis, options = {}) {
+      if (!editionAllows("lightRender")) throw Error("閲覧中は照明を変更できません");
       const sourceProject = state.project;
       if(sourceProject.lightingDesign?.format==="shosai.light-design"&&!window.GAMMA_LIGHT_MODEL.supportedDesign(sourceProject.lightingDesign))throw Error("対応していない照明デザイン形式です。原本は変更していません");
       const sourceContext = gammaLightingContext(), sourceEditGeneration=loadedStateGeneration;
@@ -49895,8 +50168,9 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
           && (!detailTarget.hostCue || current.design?.scenes.find(row=>row.id===detailTarget.sceneId)
             ?.lxq?.some(cue=>cue.id===detailTarget.cueId)));
       const validOwner = () => {
-        if(contractReadOnly() || (detailTarget && gammaStorageChanged) || state.project!==sourceProject || loadedStateGeneration!==sourceEditGeneration
+        if(!editionAllows("lightRender") || contractReadOnly() || gammaStorageChanged || state.project!==sourceProject || loadedStateGeneration!==sourceEditGeneration
            || (nativeProject && !nativeProject.matches(options.owner)))return false;
+        if (!nativeProject && showSaveTransitionsPending) return false;
         const live=gammaLightingContext();
         return matchesDetailTarget(live)
           && live.contextRevision===sourceContext.contextRevision && live.baseBasis===sourceContext.baseBasis
@@ -49908,66 +50182,99 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         if (!request || !validOwner() || nativeLightingApplyRequests.has(request)) throw Error("Stale lighting document request");
         nativeLightingApplyRequests.add(request);
       }
-      const current = gammaLightingContext();
+      let current = gammaLightingContext();
       if (gammaStorageChanged) throw new Error("別のタブでショーが更新されました。編集中の照明を控えてから読み直してください");
       if (current.readOnly) throw new Error("閲覧中は照明を変更できません");
       if (!matchesDetailTarget(current) || basis !== current.basis || (options.baseBasis && options.baseBasis!==current.baseBasis)) throw new Error("ショーが更新されています。編集中の照明をファイルへ控えてから開き直してください");
-      const next = projectIoClone(state);
-      const nextDesign = window.GAMMA_LIGHT_MODEL.validate(design, current.scenes.map(row => row.id));
-      sceneAlternatives?.capture(next.project);
-      let designExpanded = false;
-      if (options.assistFixture) {
-        if (options.placement) throw Error('単灯の適用とQの配置は同時にできません');
-        // The existing editor builds a normalized design. A single-fixture review
-        // commits only its fields, without using Apply to synchronize the whole LX list.
-        next.project.lightingDesign = applyAssistFixture(current.design, nextDesign, options.assistFixture);
-      } else {
-        // A shared rig change must not strand lights referenced only by another alternative.
-        const alternativeEdits = options.fixtureAlternatives || window.GAMMA_LIGHT_MODEL.fixtureAlternativeEdits(
-          current.fixtureAlternatives, current.design, nextDesign);
-        for (const edit of alternativeEdits) {
-          const scene = next.project.scenes.find(row => row.id === edit.sceneId);
-          const item = scene?.sceneAlternatives?.items.find(row => row.id === edit.itemId);
-          if (!item || item.id === sceneAlternatives.current(scene)?.id) throw Error("ショーが更新されています。編集中の照明をファイルへ控えてから開き直してください");
-          item.lighting.native = projectIoClone(edit.native);
-        }
-        for (const scene of next.project.scenes) for (const item of scene.sceneAlternatives?.items || []) {
-          if (item.id === sceneAlternatives.current(scene)?.id || !item.lighting.native) continue;
-          const candidate = projectIoClone(nextDesign);
-          candidate.scenes = candidate.scenes.map(row => row.id === scene.id ? { ...projectIoClone(item.lighting.native), id: row.id } : row);
-          try { window.GAMMA_LIGHT_MODEL.validate(candidate, current.scenes.map(row => row.id)); }
-          catch (_) { throw Error(`${scene.title}の${item.label}で使用中の灯体があります。別案の照明も調整してから仕込みを変更してください。`); }
-        }
-        if (JSON.stringify(nextDesign.stage) !== JSON.stringify(current.stage)) throw new Error("舞台寸法が一致しません。劇場の寸法は通常モードで設定してください");
-        const oldIds = new Set((current.design?.scenes || []).flatMap(s => (s.lxq || []).map(q => q.id)));
-        const nextIds = new Set(nextDesign.scenes.flatMap(s => (s.lxq || []).map(q => q.id)));
-        const synced = synchronizedLightingProject(state.project, nextDesign, [...oldIds].filter(id => !nextIds.has(id)));
-        next.project.lightingDesign = window.GAMMA_LIGHT_MODEL.validate(synced.design, current.scenes.map(row => row.id));
-        next.project.cues = synced.cues;
-        designExpanded = synced.added.lighting.length > 0;
+      let releaseAutosave;
+      if (!nativeProject) {
+        await flushAutosave();
+        if (!validOwner() || autosaveInFlight) throw Error("Stale lighting document request");
+        const blocked = saveProtectionCode();
+        if (autosaveFailed || blocked) throw Error(reportProjectStoreFailure({error:{code:blocked || "WRITE_FAILED"}}));
+        current = gammaLightingContext();
+        if (current.readOnly) throw Error("閲覧中は照明を変更できません");
+        // Join the same save barrier used by timers and explicit saves.
+        // They keep their request until there is a current state to snapshot.
+        autosaveInFlight = new Promise(resolve => { releaseAutosave = resolve; });
       }
-      if(options.placement) {
-        const at=options.placement;
-        const placed=window.SHOSAI_CUE_SHEET.placeLightCue(next.project,at.lxId,at.sectionId,at.atSeconds,at.timelineId,
-          { confirmed: at.confirmed });
-        if(!placed)throw Error("このQを配置できません。固定状態と配置先を確認してください");
-        if (placed.moveConfirmation) return placed;
-        next.project.cues=placed.cues;next.project.lightingDesign=placed.design;
-        if (placed.scenes) next.project.scenes = placed.scenes;
+      try {
+        const next = projectIoClone(state);
+        const nextDesign = window.GAMMA_LIGHT_MODEL.validate(design, current.scenes.map(row => row.id));
+        sceneAlternatives?.capture(next.project);
+        let designExpanded = false;
+        if (options.assistFixture) {
+          if (options.placement) throw Error('単灯の適用とQの配置は同時にできません');
+          // The existing editor builds a normalized design. A single-fixture review
+          // commits only its fields, without using Apply to synchronize the whole LX list.
+          next.project.lightingDesign = applyAssistFixture(current.design, nextDesign, options.assistFixture);
+        } else {
+          // A shared rig change must not strand lights referenced only by another alternative.
+          const alternativeEdits = options.fixtureAlternatives || window.GAMMA_LIGHT_MODEL.fixtureAlternativeEdits(
+            current.fixtureAlternatives, current.design, nextDesign);
+          for (const edit of alternativeEdits) {
+            const scene = next.project.scenes.find(row => row.id === edit.sceneId);
+            const item = scene?.sceneAlternatives?.items.find(row => row.id === edit.itemId);
+            if (!item || item.id === sceneAlternatives.current(scene)?.id) throw Error("ショーが更新されています。編集中の照明をファイルへ控えてから開き直してください");
+            item.lighting.native = projectIoClone(edit.native);
+          }
+          for (const scene of next.project.scenes) for (const item of scene.sceneAlternatives?.items || []) {
+            if (item.id === sceneAlternatives.current(scene)?.id || !item.lighting.native) continue;
+            const candidate = projectIoClone(nextDesign);
+            candidate.scenes = candidate.scenes.map(row => row.id === scene.id ? { ...projectIoClone(item.lighting.native), id: row.id } : row);
+            try { window.GAMMA_LIGHT_MODEL.validate(candidate, current.scenes.map(row => row.id)); }
+            catch (_) { throw Error(`${scene.title}の${item.label}で使用中の灯体があります。別案の照明も調整してから仕込みを変更してください。`); }
+          }
+          if (JSON.stringify(nextDesign.stage) !== JSON.stringify(current.stage)) throw new Error("舞台寸法が一致しません。劇場の寸法は通常モードで設定してください");
+          const oldIds = new Set((current.design?.scenes || []).flatMap(s => (s.lxq || []).map(q => q.id)));
+          const nextIds = new Set(nextDesign.scenes.flatMap(s => (s.lxq || []).map(q => q.id)));
+          const synced = synchronizedLightingProject(state.project, nextDesign, [...oldIds].filter(id => !nextIds.has(id)));
+          next.project.lightingDesign = window.GAMMA_LIGHT_MODEL.validate(synced.design, current.scenes.map(row => row.id));
+          next.project.cues = synced.cues;
+          designExpanded = synced.added.lighting.length > 0;
+        }
+        if(options.placement) {
+          const at=options.placement;
+          const placed=window.SHOSAI_CUE_SHEET.placeLightCue(next.project,at.lxId,at.sectionId,at.atSeconds,at.timelineId,
+            { confirmed: at.confirmed });
+          if(!placed)throw Error("このQを配置できません。固定状態と配置先を確認してください");
+          if (placed.moveConfirmation) return placed;
+          next.project.cues=placed.cues;next.project.lightingDesign=placed.design;
+          if (placed.scenes) next.project.scenes = placed.scenes;
+        }
+        // Persist and verify both copies BEFORE accepting the candidate in memory/history.
+        // A quota/disabled-storage exception leaves host state and the editor draft untouched.
+        if (!validOwner()) throw Error("Stale lighting document request");
+        if (!nativeProject) {
+          next.lastSavedAt = nowIso();
+          next.editsSinceExport = (state.editsSinceExport || 0) + 1;
+        }
+        const serializedState = JSON.stringify(alternativesState(next));
+        const fileReceipt = nativeProject ? null : captureFileAutosave(serializedState);
+        if (!nativeProject) fileAutosaveSnapshotRequested = false;
+        const result = nativeProject
+          ? await ProjectStore.commit({projectId:next.project.id, serializedState, expectedRevision:null,
+            intent:"gamma-lighting", guard:validOwner, discardFailedCandidate:true})
+          : await commitBrowserAutosave(next, serializedState, {owner:state, guard:validOwner, intent:"gamma-lighting"});
+        if (!validOwner()) throw Error("Stale lighting document request");
+        if (!result.ok) throw new Error(reportProjectStoreFailure(result));
+        if (nativeProject) clearTimeout(saveTimer);
+        checkpoint(); state = next;
+        if (nativeProject) nativeProject.changed();
+        else {
+          shelfFailed = false;
+          finishBrowserAutosave(serializedState, fileReceipt);
+        }
+        render(true);
+        setSaveStatus("照明デザインをショーへ保存しました。");
+        window.SHOSAI_STAGE_SESSION_HOOKS?.onLocalChange?.();
+        return { persisted: true, shelfPersisted: true, designExpanded, context: gammaLightingContext() };
+      } finally {
+        if (releaseAutosave) {
+          autosaveInFlight = null;
+          releaseAutosave(autosaveRequested ? flushAutosave() : undefined);
+        }
       }
-      // Persist and verify both copies BEFORE accepting the candidate in memory/history.
-      // A quota/disabled-storage exception leaves host state and the editor draft untouched.
-      if (!validOwner()) throw Error("Stale lighting document request");
-      const result = await ProjectStore.commit({ projectId: next.project.id,
-        serializedState: JSON.stringify(alternativesState(next)), expectedRevision: null, intent: "gamma-lighting", guard:validOwner });
-      if (!validOwner()) throw Error("Stale lighting document request");
-      if (!result.ok) throw new Error(reportProjectStoreFailure(result));
-      clearTimeout(saveTimer); checkpoint(); state = next;
-      if (nativeProject) nativeProject.changed();
-      render(true);
-      setSaveStatus("照明デザインをショーへ保存しました。");
-      window.SHOSAI_STAGE_SESSION_HOOKS?.onLocalChange?.();
-      return { persisted: true, shelfPersisted: true, designExpanded, context: gammaLightingContext() };
     },
     selectCue(lxId, design) {
       window.dispatchEvent(new CustomEvent("stage-lx-panel-seek",{detail:{showId:state.project.id,lxId,design}}));
@@ -49991,14 +50298,22 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       && !gammaStorageChanged && !saveProtectionCode();
   }
 
-  function usesVenueMachineryPin() {
-    return !nativeProject && !browserPreview && !activeWorkFolder();
+  function scenePlacementNotice(piece, before) {
+    const model = window.SHOSAI_STAGE_MACHINERY;
+    if (before && model.isVenuePiece(piece) && model.placementDiffers(before, piece)
+        && model.standingSceneryDifference(state.project, sc(), piece, row => sceneAlternatives?.current(row)) !== null) {
+      return model.STANDING_SCENERY_NOTICE;
+    }
+    return "";
   }
 
-  function pieceVenuePlacement(piece) {
-    const owner = pieceSet(piece);
-    return usesVenueMachineryPin() && owner?.kind === piece?.type
-      && window.SHOSAI_STAGE_MACHINERY.venuePlacement(owner);
+  function mcpStandingSceneryNotice(origin, candidate) {
+    if (origin.id !== candidate.id) return "";
+    const model = window.SHOSAI_STAGE_MACHINERY;
+    const copy = projectIoClone(origin);
+    sceneAlternatives?.transferViews(origin, copy);
+    const source = sceneAlternatives?.projectCopy(copy) || copy;
+    return model.inheritMcpPlacement(source, candidate) ? model.STANDING_SCENERY_NOTICE : "";
   }
 
   function venueMachineryPlacementFields(item, useRegisteredPosition = true) {
@@ -50015,6 +50330,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     const model = window.SHOSAI_STAGE_MACHINERY;
     const size = venueSize();
     const copy = projectIoClone(state);
+    sceneAlternatives?.transferViews(state.project, copy.project);
     const view = scene => sceneAlternatives?.current(scene);
     const groups = model.venueGroups(copy.project, view);
     const select = key => groups.find(group => group.key === key);
@@ -50065,7 +50381,10 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         const patches = edit.targets.filter(({scene, content, stashed}) => scene.id === sceneId && content === scene && !stashed)
           .map(({piece}) => ({id:piece.id, ...edit.placement, facingDeg:edit.placement.facing,
             widthM:edit.dims.w, depthM:edit.dims.d ?? .12}));
-        return {count: edit.count, patches};
+        const numbers = sceneNumberMap(copy.project.scenes);
+        const changedPositions = [...new Set(edit.targets.filter(({piece}) => model.placementDiffers(piece, edit.placement))
+          .map(({scene, plan}) => [numbers.get(scene.id), plan?.label].filter(Boolean).join(" · ")))];
+        return {count: edit.count, patches, changedPositions};
       },
       async commit(key, tokens, values) {
         if (!plan(key, tokens, values) || !canCommitVenueMachinery()) return false;
@@ -50076,6 +50395,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
           if (!valid() || autosaveFailed || showSaveTransitionsPending) return false;
           before = snapshot(true);
           next = projectIoClone(state);
+          sceneAlternatives?.transferViews(state.project, next.project);
           const group = model.venueGroups(next.project, view).find(group => group.key === key);
           const edit = group && model.planVenueEdit(group, tokens, values, size, dimMeta);
           if (!edit || (edit.split && !canAddSets())) return false;
@@ -50261,6 +50581,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       return {valid:domain.valid,origin:domain.origin,scenes:Object.fromEntries(domain.scenes.map(s=>[s.sceneId,{start:s.start,tc:D.timecodeText(D.effectiveTimecode(domain,s.start))}]))};
     },
     cues() {
+      if (!editionAllows("cueSheet")) return [];
       const S=window.SHOSAI_CUE_SHEET,D=window.STAGE_TIME_DOMAIN;if(!S||!D)return [];
       const domain=D.resolve(state.project);
       return S.cuePresentations(state.project, { tx }).filter(c=>c.cueType!=="dialogue" || c.rangeText).map(c=>{
@@ -50274,6 +50595,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     },
     uiLanguage: () => lang,
     edition: () => document.querySelector('meta[name=gamma-edition]')?.content || 'studio',
+    expiredLite: () => expiredLiteRunOfShow(),
     canEdit(token) { requireRunOfShowEdit(token); return true; },
     read() {
       const doc = runOfShowModel.projectDocument(state.project, true, {language:runOfShowDefaultLanguage()});
@@ -50587,6 +50909,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       return jsonClone(next);
     },
     setSectionTimelineDurationSeconds(id, value, options = {}) {
+      if (!editionAllows("timeline")) return false;
       const section = state.project.scenes.find((row) => row.kind === "section" && row.id === id);
       const seconds = timelineSeconds(value);
       if (!section || seconds === null) return false;
@@ -50653,6 +50976,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       return true;
     },
     setTimelineScenePartDuration(sectionId, sceneId, part, value, sectionDurationValue, options = {}) {
+      if (!editionAllows("timeline")) return false;
       const sectionIndex = state.project.scenes.findIndex((row) => row.kind === "section" && row.id === sectionId);
       if (sectionIndex < 0 || (part !== "hold" && part !== "transition")) return false;
       const section = state.project.scenes[sectionIndex];
@@ -51273,7 +51597,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   window.GAMMA_STAGE_EDIT = contractBridge(window.GAMMA_STAGE_EDIT, ["context","currentContext","previewDirections","previewOperations"]);
   window.GAMMA_FORMATION_HOST = contractBridge(window.GAMMA_FORMATION_HOST, ["availability", "context"]);
   window.GAMMA_LIGHT_HOST = contractBridge(window.GAMMA_LIGHT_HOST, ["context", "assistReasons", "recoveryDrafts", "readRecoveryDraft", "retainDraft", "readSceneStepPrevious", "readPlaybackPreview", "openScene", "selectCue", "draftChanged", "placementChoices"]);
-  window.SHOSAI_STAGE_RUN_OF_SHOW_HOST = contractBridge(window.SHOSAI_STAGE_RUN_OF_SHOW_HOST, ["overview", "renderSceneImages", "sceneStamps", "timing", "cues", "cueTimingCount", "uiLanguage", "edition", "read", "export", "exportCsv", "openScene", "save", "historyStatus"]);
+  window.SHOSAI_STAGE_RUN_OF_SHOW_HOST = contractBridge(window.SHOSAI_STAGE_RUN_OF_SHOW_HOST, ["overview", "renderSceneImages", "sceneStamps", "timing", "cues", "cueTimingCount", "uiLanguage", "edition", "expiredLite", "read", "export", "exportCsv", "openScene", "save", "historyStatus"]);
   window.SHOSAI_STAGE_SESSION_BRIDGE = contractBridge(window.SHOSAI_STAGE_SESSION_BRIDGE, ["ensureMusicCueMigration", "arrowKeysVoxOnly", "historyStatus", "performerTransitionPaths", "transitionGeometry", "exportDocumentString", "renderCueTimingReview", "cueTimingDetail", "resetVisibleStageViews", "sceneOverviewById", "sceneThumbnailById", "openSceneById", "focusTimelineScene", "setTimelineLightSchedule", "applyTimelineLightClock", "refreshTimelineLightClock", "applyTimelineLightCue", "suspendSceneDetailsForSearch", "openSceneDetailsById", "hasTimelineAudioFile", "activateTimelineAudio", "getActiveSceneId", "getTimelineAudioTrackId", "isTimelineAudioActive", "getTimelineAudioBlob", "getTimelineAudioAssignments", "pauseTimelineAudio", "getProjectScript", "syncTimelineSceneTransition", "finishTimelineSceneTransition", "finishSceneTransition", "replaySceneTransition", "isEnglish"]);
   if (!STUDY_READ_ONLY) {
     window.STAGE_SAVE_LIFECYCLE.install({
@@ -52046,7 +52370,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
 
     function open(entry) {
       if (!aiDraftAvailable() || !dialog.hidden) return false;
-      checkerLoad = loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261212-v0423",
+      checkerLoad = loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261213-v0424",
         () => Boolean(window.ShodaiAiJsonCheck)).then(() => window.ShodaiAiJsonCheck, () => null);
       part("preview-note").hidden = !browserPreview;
       setInputMode(aiDraftFileAvailable() ? "empty" : "paste");
@@ -52183,7 +52507,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       renderManualButtons();
       const current = session, revision = basicsRevision;
       const chosen = { ...basics };
-      const manual = fetch("./public/ai-json/AI_MANUAL_ja.md?v=20261212-v0423").then(response => {
+      const manual = fetch("./public/ai-json/AI_MANUAL_ja.md?v=20261213-v0424").then(response => {
         if (!response.ok || response.redirected) throw new Error("Manual unavailable");
         return response.text();
       });
@@ -52286,7 +52610,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if (fileAutosaveUi) return Promise.resolve(fileAutosaveUi);
     if (fileAutosaveLoad) return fileAutosaveLoad;
     fileAutosaveLoad = (async () => {
-      await loadDeferredScript("stage-file-autosave.js?v=20261212-v0423", () => Boolean(window.STAGE_FILE_AUTOSAVE && window.STAGE_FILE_AUTOSAVE_UI));
+      await loadDeferredScript("stage-file-autosave.js?v=20261213-v0424", () => Boolean(window.STAGE_FILE_AUTOSAVE && window.STAGE_FILE_AUTOSAVE_UI));
       if (!fileAutosaveUi) {
         const container = document.getElementById("stage-file-autosave");
         if (!container || !window.STAGE_FILE_AUTOSAVE || !window.STAGE_FILE_AUTOSAVE_UI) return null;
@@ -52343,21 +52667,38 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   if (!restoreSceneLocation(initialSceneLocation) && !initialSceneLocation.sceneId) syncSceneLocation();
   setupGuestViewHints();
   const driveText=key=>key === "drive.title" ? tx("フォルダにバックアップ（Google Drive・Dropbox など）") : window.SHOSAI_I18N_PACKS?.[loadedStageLanguage(lang)]?.text?.[key] || window.SHOSAI_I18N_PACKS?.en?.text?.[key] || key;
-  async function captureWorkFolderProject(){
-    const project=state.project,generation=loadedStateGeneration;
-    const text=JSON.stringify(makeProjectExportDocument(project,true,state.projectFileEnvelope));
-    const carry=activeWorkFolder()?.carry || await window.STAGE_PROJECT_FILE.carryStore().get(state.projectPackageCarry);
-    const audio=[];for(const track of project.audioTracks||[]){const blob=await audioStore?.get(track.id);if(!blob || (!activeWorkFolder() && packageOfflineTracks.get(project.id)?.has(track.id)))continue;audio.push({trackId:track.id,blob,originalName:blob.name||track.originalName||track.title,durationSeconds:track.durationSeconds});}
-    if(project!==state.project || generation!==loadedStateGeneration)throw Object.assign(Error('context-changed'),{code:'context-changed'});
-    return {text,audio,carry,title:project.title};
+  async function captureWorkFolderProject(value = state, text = JSON.stringify(makeProjectExportDocument(value.project, true, value.projectFileEnvelope))) {
+    const owner = state.project, generation = loadedStateGeneration;
+    const project = value.project, source = value === state ? activeWorkFolder() : null;
+    const carry = source?.carry || await window.STAGE_PROJECT_FILE.carryStore().get(value.projectPackageCarry);
+    const audio = [];
+    for (const track of project.audioTracks || []) {
+      const blob = await (source ? source.getAudio(track.id) : ordinaryAudioStore?.get(track.id));
+      if (!blob || (!source && packageOfflineTracks.get(project.id)?.has(track.id))) continue;
+      audio.push({trackId: track.id, blob, originalName: blob.name || track.originalName || track.title, durationSeconds: track.durationSeconds});
+    }
+    if (owner !== state.project || generation !== loadedStateGeneration) throw Object.assign(Error('context-changed'), {code: 'context-changed'});
+    return {text, audio, carry, title: project.title};
   }
-  async function preserveBrowserBeforeWorkOpen(work,next){
-    if(activeWorkFolder() || next.project.id!==state.project.id)return;
-    const project=state.project,generation=loadedStateGeneration,capture=await captureWorkFolderProject();
-    if(comparableProjectJson(JSON.parse(capture.text))===comparableProjectJson(JSON.parse(work.text)))return;
-    // Preserve the divergent browser copy before keeping the disk file's ID.
-    // This runs only after the user confirms Open, never while previewing.
-    await work.preserveCopy(capture,{guard:()=>state.project===project && loadedStateGeneration===generation && workFolderEligible()});
+  async function preserveBrowserBeforeWorkOpen(work, next) {
+    const owner = state.project, generation = loadedStateGeneration, id = next.project.id;
+    const isOpen = id === owner.id;
+    if (isOpen && activeWorkFolder()) return;
+    const readShelf = () => localStorage.getItem(SHOWS_KEY) ?? localStorage.getItem(LEGACY_SHOWS_KEY);
+    const shelf = isOpen ? null : readShelf();
+    const browser = isOpen ? state : JSON.parse(shelf)?.[id]?.state;
+    const exportText = value => JSON.stringify(makeProjectExportDocument(value.project, true, value.projectFileEnvelope));
+    const text = browser ? exportText(browser) : null;
+    const guard = () => pendingImport === next && state.project === owner && loadedStateGeneration === generation
+      && workFolderEligible() && (isOpen || readShelf() === shelf);
+    const isCurrent = () => guard() && (!isOpen || exportText(state) === text);
+    let name;
+    if (text && comparableProjectJson(JSON.parse(text)) !== comparableProjectJson(JSON.parse(work.text))) {
+      // Only replace the browser copy after the existing ZIP writer verifies the backup.
+      const capture = await captureWorkFolderProject(browser, text);
+      name = await work.preserveCopy(capture, {guard});
+    }
+    return {name, isCurrent};
   }
   async function saveWorkFolderSnapshot(value, work = activeWorkFolder()) {
     if (!work || !workFolderEligible()) throw Object.assign(Error("context-changed"),{code:"context-changed"});
@@ -52534,7 +52875,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if(driveBackupUi)return Promise.resolve(driveBackupUi);
     if(driveBackupLoad)return driveBackupLoad;
     driveBackupLoad=(async()=>{
-      await loadDeferredScript('stage-i18n.ja.js?v=20261212-v0423', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
+      await loadDeferredScript('stage-i18n.ja.js?v=20261213-v0424', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
       await loadFileAutosaveUi();
       if (!window.STAGE_FILE_AUTOSAVE || !window.STAGE_FILE_AUTOSAVE_UI) throw new Error('file-autosave-load-failed');
       for (const [name, key] of [

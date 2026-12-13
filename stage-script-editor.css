@@ -272,3 +272,17 @@ button.script-ed-cue-chip:hover { background: rgba(168, 191, 138, 0.12); }
   .script-ed-scenes { max-height: 220px; }
   .script-ed-lines { max-height: 60vh; }
 }
+
+/* Dialogue manuscript. Keep the grip, selection and editing controls in place. */
+@media screen {
+  html[data-dialogue-tool-theme="script-book"] .script-ed-script .script-ed-row-speaker:not(.is-missing) {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  html[data-dialogue-tool-theme="script-book"] .script-ed-script .script-ed-row-text > .script-ed-direction:first-child {
+    margin-inline-start: 0.75em;
+  }
+  html[data-dialogue-tool-theme="script-book"] .script-ed-script .script-ed-row > .script-ed-cue-chip:not(.is-none) {
+    box-shadow: inset 1px 0 currentColor;
+  }
+}

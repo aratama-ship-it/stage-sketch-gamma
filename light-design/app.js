@@ -2759,7 +2759,7 @@
     const width = length * Math.tan((high - low) / 2);
     return length > 1e-6 && width > 1e-6 ? { ax: -vy * width, ay: vx * width, bx: vx * length, by: vy * length } : null;
   }
-  function spatialLight(ctx, P, k, kind, f, spots) {
+  function spatialLight(ctx, P, k, kind, f, spots, rayFromLens) {
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
     const frameCostToken = frameCost?.begin("lighting.layer.spatial", {canvas:ctx.canvas?.id});
     try {
@@ -2769,8 +2769,9 @@
     const canopy = state.rig?.simpleLighting?.presetId === 'round44' && E.isCanopy(f, state.rig);
     if (!canopy && l.surface !== 'air') return false;
     if (!showOn('beam')) return true;
-    const S = fixtureWorld(f), aim = canopy ? f.fixedSetup?.path?.a : null;
-    const T = canopy ? (aim ? E.pointWorld(aim, state.dims) : null) : targetAt(f.id, state.play.t);
+    const S = rayFromLens ? rayFromLens.S : fixtureWorld(f);
+    const aim = canopy ? f.fixedSetup?.path?.a : null;
+    const T = rayFromLens ? rayFromLens.T : canopy ? (aim ? E.pointWorld(aim, state.dims) : null) : targetAt(f.id, state.play.t);
     // Degenerate rays must not interrupt any view or reach the canvas APIs.
     if (!S || !T || ![S.x,S.y,S.z,T.x,T.y,T.z].every(Number.isFinite)
       || !(Math.hypot(T.x-S.x,T.y-S.y,T.z-S.z) > 1e-6)) return true;
@@ -2834,14 +2835,15 @@
     return true;
     } finally { frameCost?.end(frameCostToken); }
   }
-  function compositeSpatial(ctx, P, k, kind, options = {}) {
+  function compositeSpatial(ctx, P, k, kind, options = {}, rayFor) {
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
     const frameCostToken = frameCost?.begin("lighting.layer.composite", {canvas:ctx.canvas?.id});
     try {
     if (!spatialScene() || !showOn("beam")) return;
     const all = performerBeams(), beams = state.rig.fixtures.flatMap(f => {
       const l = lightOf(f.id); if (!visibleLight(f, l) || !["air", "house"].includes(l.surface) || f.mount.type === "cyc") return [];
-      const S = fixtureWorld(f), T = targetAt(f.id, state.play.t);
+      const { S, T } = rayFor ? rayFor(f) : { S: fixtureWorld(f), T: targetAt(f.id, state.play.t) };
+      if (!S || !T || !Number.isFinite(Math.hypot(T.x-S.x,T.y-S.y,T.z-S.z))) return [];
       const b = V.compile({S,T,deg:beamOf(f),level:litFactorOf(f,l),color:colorOf(f, l),doors:E.frameDoors(f,l,l.surface==='house'?'z':'y'),profile:goboProfile(l),f,l});
       return b ? [b] : [];
     });
@@ -4074,22 +4076,25 @@
       }
     });
   }
-  // Use the same metre-based geometry as the stage tab, then project every vertex.
-  // The projected model bounds are shared by painting and picking; resizing never stretches a body.
-  function fixtureBody3D(f, P) {
-    if (f.mount.type === "cyc" || E.isLaser?.(f) || E.isMirrorBall?.(f)) return null;
-    const source = fixtureWorld(f); if (!source) return null;
-    const floor = f.mount.type === "floor";
-    const S = floor ? source : { ...source, z: Math.max(0.5, source.z) };
-    const fallback = defaultAim(f), aim = lightOf(f.id) ? targetAt(f.id, state.play.t) : E.pointWorld(fallback.a, state.dims);
-    const body = window.FIXTURE_BODY;
-    const geom = E.isMoving(f) ? body.movingHead(S, aim) : body.parCan(S, aim);
-    // A floor fixture's world point is the lamp's optical origin, not a hook.
-    // Use the beam's origin for the lens in both front views and in picking.
+  // The projected model bounds are shared by painting and picking.
+  function fixtureBody3D(f, P, { aim, pose, poseOnly = false } = {}) {
+    if (pose === undefined) {
+      if (f.mount.type === "cyc" || E.isLaser?.(f) || E.isMirrorBall?.(f)) return null;
+      const source = fixtureWorld(f); if (!source) return null;
+      const floor = f.mount.type === "floor";
+      const S = floor ? source : { ...source, z: Math.max(0.5, source.z) };
+      if (aim === undefined) aim = lightOf(f.id) ? targetAt(f.id, state.play.t) : E.pointWorld(defaultAim(f).a, state.dims);
+      const body = window.FIXTURE_BODY;
+      const geom = E.isMoving(f) ? body.movingHead(S, aim) : body.parCan(S, aim);
+      pose = { geom, S, lens: floor ? source : geom.lens, floor };
+    }
+    if (!pose || poseOnly) return pose;
+    const { geom, S, lens, floor } = pose;
+    // Floor placement specifies the optical origin. Translate the housing to it.
     const project = floor ? point => P({
-      x: point.x - geom.lens.x + source.x,
-      y: point.y - geom.lens.y + source.y,
-      z: point.z - geom.lens.z + source.z,
+      x: point.x - geom.lens.x + lens.x,
+      y: point.y - geom.lens.y + lens.y,
+      z: point.z - geom.lens.z + lens.z,
     }) : P;
     const points = [...geom.base.top, ...geom.base.bottom, ...geom.head.back, ...geom.head.front, ...geom.yoke.arms.flat()].map(project)
       .filter(q => q && Number.isFinite(q.X + q.Y));
@@ -4113,13 +4118,13 @@
       lit: light?.on === true ? litFactorOf(f, light) : 0, beamDeg: beamOf(f), px: model.px,
     });
   }
-  function redrawFixtureInfo3D(ctx, P, { hideFront = false } = {}) {
+  function redrawFixtureInfo3D(ctx, P, { hideFront = false, poseFor } = {}) {
     if (!showOn("fixtures")) return;
     // Back to front, independent of the order in which fixtures were registered.
     [...state.rig.fixtures].sort((a,b) => (fixtureWorld(a)?.y || 0) - (fixtureWorld(b)?.y || 0)).forEach((f) => {
       if (hideFront && isFront(f)) return;
       const S = fixtureWorld(f); if (!S) return;
-      const model = fixtureBody3D(f, P), l = lightOf(f.id);
+      const model = fixtureBody3D(f, P, { pose: poseFor?.(f) }), l = lightOf(f.id);
       if (!model) {
         const p = P(S);
         drawFixtureMark(ctx, p.X, isFront(f) ? Math.max(38, p.Y) : p.Y, markShapeOf(f), {
@@ -4450,6 +4455,20 @@
         frontW:L.frontW*k,backW:L.backW*k,centerX:L.centerX*k+tx};
     }
     if (simple) simpleFrontProject = P;
+    // Beam, haze and body share a single pose and aim at this frame's time.
+    const rays = new Map();
+    const rayFor = f => {
+      if (!rays.has(f.id)) {
+        const mount = fixtureWorld(f);
+        const canopy = state.rig.simpleLighting?.presetId === "round44" && E.isCanopy(f, state.rig);
+        const ceilingAim = f.fixedSetup?.path?.a;
+        const T = canopy ? (ceilingAim ? E.pointWorld(ceilingAim, d) : null) : targetAt(f.id, state.play.t);
+        const pose = fixtureBody3D(f, P, { aim: lightOf(f.id) || canopy ? T : undefined, poseOnly: true });
+        rays.set(f.id, { S: pose?.lens || mount, T, mount, pose });
+      }
+      return rays.get(f.id);
+    };
+    const poseFor = f => rayFor(f).pose;
     const at = (u, v, hM) => P({ x: (u - 0.5) * d.W, y: v * d.D, z: hM || 0 });
     const bl = at(0, 0, 0), br = at(1, 0, 0), fl = at(0, 1, 0), fr = at(1, 1, 0);
     const paintScenery = () => {
@@ -4509,9 +4528,11 @@
       const l = lightOf(f.id); if (!visibleLight(f, l)) return;
       if (f.mount.type === "cyc" || (E.isLaser && E.isLaser(f))) return;
       const lv = litFactorOf(f, l);
-      const S = fixtureWorld(f), T = targetAt(f.id, state.play.t); if (!S || !T) return;
-      const s0 = P(S), tp = P(T); const dim = false;
-      if (spatialLight(fctx, P, L.pxPerM, "front3d", f, litSpots3D)) return;
+      const rayFromLens = rayFor(f), { S, T, mount } = rayFromLens;
+      if (!S || !T || !(Math.hypot(T.x-S.x,T.y-S.y,T.z-S.z) > 1e-6)
+          || ![S.x,S.y,S.z,T.x,T.y,T.z].every(Number.isFinite)) return;
+      const s0 = P(S), dim = false;
+      if (spatialLight(fctx, P, L.pxPerM, "front3d", f, litSpots3D, rayFromLens)) return;
       if (showOn("beam")) {
         /* 3Dでは床の潰れ方を式から出せる。奥行き1mで画面が縦に動く量 ÷ その奥行きでの横1m。
            これが床に落ちた丸の「縦／横」の比になる。壁と空中は客席に正対するので潰さない。 */
@@ -4519,15 +4540,14 @@
            面のない狙い位置には、丸い発光・光だまりを置かない。 */
         if (l.surface === "house") {
           const aim = houseAimOnFront(T, d.D), e3 = P(aim);
-          const gY0 = isFront(f) ? Math.max(20, s0.Y) : s0.Y;
-          const ray = beamPastTarget(S, T, { X: s0.X, Y: gY0 }, e3, cv);
+          const ray = beamPastTarget(S, T, s0, e3, cv);
           const housePx = L.pxPerM * Math.max(0.05, e3.scale || 1);
-          const sp = drawBeam(fctx, { X: s0.X, Y: gY0 }, ray.screen, { S, T: ray.world }, colorOf(f, l), beamOf(f), dim, housePx, [1, 1], false, true, lv, renderLight(f, l), null, P, frameOf(f, l));
-          litSpots3D.push({ fromX: s0.X, fromY: gY0, ...sp, lv });
+          const sp = drawBeam(fctx, s0, ray.screen, { S, T: ray.world }, colorOf(f, l), beamOf(f), dim, housePx, [1, 1], false, true, lv, renderLight(f, l), null, P, frameOf(f, l));
+          litSpots3D.push({ fromX: s0.X, fromY: s0.Y, ...sp, lv });
           const Rg = L.pxPerM * Math.max(0.05, s0.scale || 1) * (0.9 + 2.4 * lv) * glareMul(l);
-          drawGlare(fctx, s0.X, gY0, Rg, colorOf(f, l), lv, dim); litSpots3D.push(glareHole(s0.X, gY0, Rg, lv));
-          drawDirectionLine(fctx, { X: s0.X, Y: gY0 }, e3, colorOf(f, l), lv, dim);
-          if (isSel(f.id)) drawHandles(fctx, houseHandleProj(P, S, d.D), l, f.id);
+          drawGlare(fctx, s0.X, s0.Y, Rg, colorOf(f, l), lv, dim); litSpots3D.push(glareHole(s0.X, s0.Y, Rg, lv));
+          drawDirectionLine(fctx, s0, e3, colorOf(f, l), lv, dim);
+          if (isSel(f.id)) drawHandles(fctx, houseHandleProj(P, mount, d.D), l, f.id);
           return;
         }
         const be = beamEnd(l, S, T);
@@ -4539,7 +4559,7 @@
         litSpots3D.push({ fromX: s0.X, fromY: s0.Y, ...sp, lv });
       }
       if (showOn("path")) { const g = E.pathGuide(l, d);
-        if (g && g.kind === "line") { fctx.save(); fctx.setLineDash([8, 6]); fctx.strokeStyle = "rgba(223,100,51,0.7)"; fctx.lineWidth = 2; const a = P(g.a ? E.pointWorld(g.a, d) : S), b = P(E.pointWorld(g.b, d)); fctx.beginPath(); fctx.moveTo(a.X, a.Y); fctx.lineTo(b.X, b.Y); fctx.stroke(); fctx.restore(); } }
+        if (g && g.kind === "line") { fctx.save(); fctx.setLineDash([8, 6]); fctx.strokeStyle = "rgba(223,100,51,0.7)"; fctx.lineWidth = 2; const a = P(g.a ? E.pointWorld(g.a, d) : mount), b = P(E.pointWorld(g.b, d)); fctx.beginPath(); fctx.moveTo(a.X, a.Y); fctx.lineTo(b.X, b.Y); fctx.stroke(); fctx.restore(); } }
       if (isSel(f.id) && (l.surface === "back" || l.surface === "air")) drawHandles(fctx, (pt) => P(pt), l, f.id);
     });
     } finally { if(sharedFront) fctx.restore(); }
@@ -4556,11 +4576,11 @@
         curtainVisible: sharedFront?.curtainVisible }); }
     if (state.mode === "move" && showOn("blackout")) drawLasers(fctx, P, "front3d", 0.35); drawMirrorBalls(fctx, P, "front3d", 0.35);
     compositeSpatial(fctx, P, L.pxPerM, "front3d", { zDropPerM: (L.bottomY - L.floorY) / d.D, stretchAt: (v) => 1 + L.seat.rise * v,
-      ...(sharedFront ? { skipBorders: true, curtainVisible: sharedFront.curtainVisible } : {}) });
+      ...(sharedFront ? { skipBorders: true, curtainVisible: sharedFront.curtainVisible } : {}) }, rayFor);
     } finally { if(sharedFront) fctx.restore(); }
     if (sharedWorkLight) paintPieces();
     if(simple && !sharedFront) drawBordersUp(fctx,P,d);
-    if (showOn("fixtures")) redrawFixtureInfo3D(fctx, P, { hideFront: fctx.canvas === secF });
+    if (showOn("fixtures")) redrawFixtureInfo3D(fctx, P, { hideFront: fctx.canvas === secF, poseFor });
     if(sharedFront) {
       const borderToken = frameCost?.begin("lighting.shared.border");
       try { sharedFront.paintBorder(fctx, { visible: showOn("border") }); }
@@ -4574,7 +4594,7 @@
       const fixtures = state.rig.fixtures.filter(fixture => hinted.has(fixture.id));
       fixtures.sort((a,b) => (fixtureWorld(a)?.y || 0) - (fixtureWorld(b)?.y || 0));
       for(const fixture of fixtures) {
-        const model = fixtureBody3D(fixture, P);
+        const model = fixtureBody3D(fixture, P, { pose: poseFor(fixture) });
         if(model) paintFixtureBody3D(fctx, fixture, model, lightOf(fixture.id));
         else if(fixture.mount.type==='cyc') window.FIXTURE_BODY.outlineBar(fctx,cycFixtureBar(P,fixture));
       }

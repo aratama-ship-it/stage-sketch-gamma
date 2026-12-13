@@ -1,7 +1,7 @@
 "use strict";
 // Edits the visible fragment in place. Canonical data belongs to the native host; editor.js coordinates pagination.
-window.ROSPaperEditor={create({frame,read,commit,onDraft,onState,onBegin=()=>{},onCommit=()=>{},continuous=()=>false,text=key=>key}){
-  let active=null,pending=null,finishing=false;
+window.ROSPaperEditor={create({frame,read,commit,onDraft,onState,onBegin=()=>{},onCommit=()=>{},continuous=()=>false,readOnly=()=>false,text=key=>key}){
+  let active=null,pending=null,suspended=null,finishing=false;
   const selector="[data-direct-field],[data-direct-info]";
   const descriptor=node=>({itemId:node.dataset.directItem||null,key:node.dataset.directField||node.dataset.directInfo,info:!!node.dataset.directInfo,type:node.dataset.directType||"text",label:node.getAttribute("aria-label"),start:node.dataset.sourceStart===undefined?null:Number(node.dataset.sourceStart),end:node.dataset.sourceEnd===undefined?null:Number(node.dataset.sourceEnd)});
   const identity=d=>[d.info,d.itemId,d.key].join("|");
@@ -14,6 +14,25 @@ window.ROSPaperEditor={create({frame,read,commit,onDraft,onState,onBegin=()=>{},
     return null;
   }
   function state(key){onState(text(key),!!active,key);}
+  function restoreField(edit){
+    active=null;
+    edit.node.classList.remove("paper-editing-field");
+    edit.node.replaceChildren(...edit.children);
+    edit.node.setAttribute("role","button");
+    edit.node.tabIndex=0;
+  }
+  function setReadOnly(value,basis){
+    if(value){
+      if(!active)return;
+      if(active.prefix+active.input.value+active.suffix!==active.original)
+        suspended={basis,desc:active.desc,value:active.input.value};
+      restoreField(active);
+      state("");
+    }else if(suspended){
+      if(suspended.basis===basis)pending={desc:suspended.desc,edit:true,value:suspended.value};
+      suspended=null;
+    }
+  }
   function finish(cancel=false,next=null){
     if(finishing)return false;
     if(!active){if(cancel)pending=null;return true;}
@@ -28,12 +47,12 @@ window.ROSPaperEditor={create({frame,read,commit,onDraft,onState,onBegin=()=>{},
       try{const error=commit(edit.desc,full,true)||commit(edit.desc,full,false,true);if(error)return reject(error);}
       finally{finishing=false;}
     }
-    active=null;edit.node.classList.remove("paper-editing-field");edit.node.replaceChildren(...edit.children);edit.node.setAttribute("role","button");edit.node.tabIndex=0;
+    restoreField(edit);
     if(cancel||!changed){pending=null;state(cancel?"この欄の入力を取り消しました。":"紙面の欄をクリックして編集できます。");if(next)begin(locate(next));else edit.node.focus({preventScroll:true});return true;}
     pending={desc:next||edit.desc,edit:!!next};state("変更を反映し、ページを整えています…");onCommit();return true;
   }
   function begin(node){
-    if(!node||active?.node===node)return;
+    if(readOnly()||!node||active?.node===node)return;
     const desc=descriptor(node);
     if(active){if(!finish(false,desc))return;if(active||pending)return;node=locate(desc);if(!node)return;}
     // read() selects the item, so a refused prior edit must be resolved first.
@@ -75,8 +94,18 @@ window.ROSPaperEditor={create({frame,read,commit,onDraft,onState,onBegin=()=>{},
       if(next){event.preventDefault();const node=locate(next);node?.scrollIntoView({block:'nearest',inline:'nearest'});node?.focus({preventScroll:true});}
     }
   });
-  return {finish:()=>finish(),cancel:()=>finish(true),focus(desc){const node=locate(desc);if(node)begin(node);else pending={desc,edit:true};},refresh(){
+  return {finish:()=>finish(),cancel:()=>finish(true),setReadOnly,focus(desc){const node=locate(desc);if(node)begin(node);else pending={desc,edit:true};},refresh(){
     if(active&&!active.node.isConnected){active=null;state("紙面を更新しました。");}
-    if(pending){const next=pending,node=locate(next.desc);if(node){pending=null;node.scrollIntoView({block:"nearest",inline:"nearest"});if(next.edit)begin(node);else node.focus({preventScroll:true});}}
-  },get active(){return !!active;},get hasDraft(){return !!active&&active.prefix+active.input.value+active.suffix!==active.original;}};
+    if(pending&&!readOnly()){
+      const next=pending,node=locate(next.desc);
+      if(node){
+        pending=null;node.scrollIntoView({block:"nearest",inline:"nearest"});
+        if(!next.edit)node.focus({preventScroll:true});
+        else{
+          begin(node);
+          if(active&&next.value!==undefined){active.input.value=next.value;onDraft();}
+        }
+      }
+    }
+  },get active(){return !!active;},get hasDraft(){return Boolean(suspended)||!!active&&active.prefix+active.input.value+active.suffix!==active.original;}};
 }};

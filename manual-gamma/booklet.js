@@ -42,7 +42,7 @@ window.addEventListener("manual-ready", function () {
   const M = { ...window.MANUAL, chapters: window.GAMMA_MANUAL_SCOPE.chaptersFor(window.MANUAL.chapters, edition) };
   const LANG = window.MANUAL_LANG === "en" ? "en" : "ja";
   const UI = {
-    ja: { skip: "本文へ", toc: "目次", sideClose: "✕ 目次を閉じる", title: "使いかたの冊子", openAll: "すべて開く", closeAll: "すべて閉じる",
+    ja: { skip: "本文へ", toc: "目次", tocWidth: "目次の幅", sideClose: "✕ 目次を閉じる", title: "使いかたの冊子", openAll: "すべて開く", closeAll: "すべて閉じる",
       openApp: "舞台スケッチγを開く ↗", betaBooklet: "β版の冊子（旧版）↗", kicker: "舞台スケッチ γ ・ 無料テスト版", findLabel: "この冊子から引く",
       placeholder: "例：保存 ／ 消えた ／ 盆 ／ セリフ ／ 3D ／ iPad", slashHint: "スラッシュキーで検索窓へ", clear: "✕ 消す", clearAria: "検索を消す",
       filter: "当たった節だけ残す", results: "検索結果", lbClose: "閉じる（Esc）",
@@ -56,7 +56,7 @@ window.addEventListener("manual-ready", function () {
       count: (n) => n ? n + " 節が当たりました（↑↓で選び Enter で飛ぶ）" : "0 節",
       mismatch: (m, a) => "この冊子は " + m + " の画面で書いています。お使いのアプリは " + a + " です。画面が少し違うことがあります。アプリのアップデート履歴（ベルの印）も見てください。",
       switchTo: "English", switchAria: "Switch to English" },
-    en: { skip: "Skip to content", toc: "Contents", sideClose: "✕ Close contents", title: "Guide Booklet", openAll: "Expand all", closeAll: "Collapse all",
+    en: { skip: "Skip to content", toc: "Contents", tocWidth: "Table of contents width", sideClose: "✕ Close contents", title: "Guide Booklet", openAll: "Expand all", closeAll: "Collapse all",
       openApp: "Open Stage Sketch Gamma ↗", betaBooklet: "Beta booklet (old) ↗", kicker: "STAGE SKETCH GAMMA · free test version", findLabel: "Search this booklet",
       placeholder: "e.g. saving / disappeared / revolve / lines / 3D / iPad", slashHint: "Press / to jump to the search box", clear: "✕ Clear", clearAria: "Clear the search",
       filter: "Show matching sections only", results: "Search results", lbClose: "Close (Esc)",
@@ -325,6 +325,7 @@ window.addEventListener("manual-ready", function () {
   });
 
   /* ---- 起動 ---- */
+  setupManualTocResize($("#toc-resize"));
   const first = tocEl.querySelector(":scope > li"); if (first) setOpen(first, true);
   const startId = decodeURIComponent(location.hash.slice(1));
   if (startId) {
@@ -347,3 +348,95 @@ window.addEventListener("manual-ready", function () {
   }
   const p = new URLSearchParams(location.search).get("q"); if (p) { findEl.value = p; renderResults(p); }
 });
+
+function setupManualTocResize(handle) {
+  if (!handle) return;
+  const book = handle.closest(".book");
+  const style = getComputedStyle(book);
+  const defaultWidth = parseInt(style.getPropertyValue("--side-w"), 10);
+  const minWidth = parseInt(style.getPropertyValue("--side-min-w"), 10);
+  const maxWidth = parseInt(style.getPropertyValue("--side-max-w"), 10);
+  const minStageWidth = parseInt(style.getPropertyValue("--stage-min-w"), 10);
+  const narrow = window.matchMedia("(max-width: 960px)");
+  const storageKey = "gamma:manual-booklet:toc-width";
+  let preferredWidth = defaultWidth;
+  try {
+    const stored = localStorage.getItem(storageKey);
+    if (/^\d+$/.test(stored) && Number(stored) >= minWidth && Number(stored) <= maxWidth) {
+      preferredWidth = Number(stored);
+    }
+  } catch (_) { /* The booklet can still be read when local storage is unavailable. */ }
+
+  let visibleMax, visibleWidth, drag = null;
+  function renderWidth(width) {
+    visibleWidth = Math.max(minWidth, Math.min(visibleMax, Math.round(width)));
+    book.style.setProperty("--side-w", visibleWidth + "px");
+    handle.setAttribute("aria-valuenow", String(visibleWidth));
+  }
+  function commitWidth(width) {
+    renderWidth(width);
+    if (preferredWidth === visibleWidth) return;
+    preferredWidth = visibleWidth;
+    try { localStorage.setItem(storageKey, String(preferredWidth)); } catch (_) {}
+  }
+  function releaseDrag() {
+    const { id } = drag;
+    drag = null;
+    document.removeEventListener("pointerup", finishTocDrag, true);
+    document.removeEventListener("pointercancel", finishTocDrag, true);
+    if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+  }
+  function cancelDrag() {
+    if (!drag) return;
+    releaseDrag();
+    renderWidth(preferredWidth);
+  }
+  function refreshWidth() {
+    cancelDrag();
+    visibleMax = Math.max(minWidth, Math.min(maxWidth, book.clientWidth - minStageWidth));
+    handle.setAttribute("aria-valuemin", String(minWidth));
+    handle.setAttribute("aria-valuemax", String(visibleMax));
+    renderWidth(preferredWidth);
+  }
+
+  handle.addEventListener("pointerdown", (event) => {
+    if (narrow.matches || drag || event.button !== 0) return;
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    handle.focus({ preventScroll: true });
+    drag = { id: event.pointerId, x: event.clientX, width: visibleWidth };
+    document.addEventListener("pointerup", finishTocDrag, true);
+    document.addEventListener("pointercancel", finishTocDrag, true);
+  });
+  function previewDrag(event) {
+    if (drag?.id === event.pointerId) renderWidth(drag.width + event.clientX - drag.x);
+  }
+  handle.addEventListener("pointermove", previewDrag);
+  function finishTocDrag(event) {
+    if (drag?.id !== event.pointerId) return;
+    if (narrow.matches) { cancelDrag(); return; }
+    const startWidth = drag.width;
+    // Commit the width already shown by the last pointer move.
+    releaseDrag();
+    if (visibleWidth !== startWidth) commitWidth(visibleWidth);
+  }
+  handle.addEventListener("pointerup", finishTocDrag);
+  handle.addEventListener("pointercancel", finishTocDrag);
+  handle.addEventListener("lostpointercapture", finishTocDrag);
+  handle.addEventListener("keydown", (event) => {
+    if (narrow.matches) return;
+    if (event.key === "Escape" && drag) { event.preventDefault(); cancelDrag(); return; }
+    if (drag || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    const direction = event.key === "ArrowLeft" ? -1 : 1;
+    const next = visibleWidth + direction * 16;
+    if (direction < 0 ? visibleWidth > minWidth : visibleWidth < visibleMax) commitWidth(next);
+  });
+  handle.addEventListener("dblclick", () => {
+    if (!narrow.matches && !drag) commitWidth(defaultWidth);
+  });
+  window.addEventListener("resize", refreshWidth);
+  refreshWidth();
+  // After initialization the screen media query alone controls visibility.
+  handle.hidden = false;
+}

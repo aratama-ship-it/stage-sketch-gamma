@@ -993,6 +993,19 @@
   }
   syncSkin();
   try { new MutationObserver(syncSkin).observe(parent.document.documentElement,{attributes:true,attributeFilter:['data-stage-skin']}); } catch(_) {}
+  // The device theme is separate from the skin and needs no canvas redraw.
+  try {
+    const hostRoot = parent.document.documentElement;
+    const frameRoot = document.documentElement;
+    const syncToolTheme = () => {
+      if (hostRoot.dataset.lightingToolTheme === 'console') frameRoot.dataset.lightToolTheme = 'console';
+      else delete frameRoot.dataset.lightToolTheme;
+    };
+    syncToolTheme();
+    new MutationObserver(syncToolTheme).observe(hostRoot, {
+      attributes: true, attributeFilter: ['data-lighting-tool-theme'],
+    });
+  } catch (_) { /* A standalone or inaccessible host uses the standard view. */ }
   arrangeEmbeddedToolbar();
   bindEmbeddedDialogs();
   document.getElementById('apply').onclick=apply;

@@ -543,7 +543,7 @@
     ctx.restore();
   }
 
-  function drawCeilingAndFrontBorder() {
+  function drawCeilingAndFrontBorder(occupied) {
     const ceiling = state.ceiling;
     if (ceiling.hasCeiling !== false) {
       const outline = state.room?.outline || state.points;
@@ -568,13 +568,42 @@
     const a = toCanvas(border.from), b = toCanvas(border.to);
     ctx.save();
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 2;
     ctx.strokeStyle = cssColor("--brass", "#d3ac59");
     ctx.stroke();
-    ctx.fillStyle = cssColor("--milk", "#f0e7d6");
-    ctx.font = "11px sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("前一文字幕", (a[0] + b[0]) / 2, a[1] - 6);
+    drawFrontBorderLabel(a, b, occupied);
     ctx.restore();
+  }
+
+  function drawFrontBorderLabel(a, b, occupied) {
+    if (a[1] < 0 || a[1] > canvasCssHeight()) return;
+    const stage = state.points.map(toCanvas);
+    const audience = state.audience.filter(area => Array.isArray(area.polygon))
+      .map(area => area.polygon.map(toCanvas));
+    drawPlanLabel(tx("前一文字幕"), (halfWidth) => {
+      const left = Math.max(a[0], 0) + halfWidth + 6;
+      const right = Math.min(b[0], canvasCssWidth()) - halfWidth - 6;
+      if (left > right) return null;
+      const x = clamp((a[0] + b[0]) / 2, left, right);
+      let y = a[1] - 24;
+      // 旧寸法の客席が幕線にかかるときは、文字を客席の舞台側まで上げる。
+      for (const polygon of audience) {
+        if (polygonsTouchOrOverlap(planLabelBox(x, y, halfWidth, 8, 6), polygon)) {
+          y = Math.min(y, polygonBounds(polygon).minY - 15);
+        }
+      }
+      const box = planLabelBox(x, y, halfWidth, 8, 6);
+      if (y < 14 || !containsLabelBox(stage, box) ||
+          [...audience, ...occupied].some(polygon => polygonsTouchOrOverlap(box, polygon))) return null;
+      if (a[1] - y > 32) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + 8);
+        ctx.lineTo(x, y + 14);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      return [x, y];
+    });
   }
 
   function dimensions(points = allStagePoints(), round = roundM) {
@@ -1108,6 +1137,11 @@
     });
     const result = cleanPolygon(kept);
     return result.length >= 3 && Math.abs(polygonArea(result)) > GEOMETRY_EPSILON ? result : [];
+  }
+
+  function clipToRectangle(polygon, rectangle) {
+    return rectangle.reduce((clipped, a, index) =>
+      clipPolygonToHalfPlane(clipped, a, rectangle[(index + 1) % rectangle.length], true), polygon);
   }
 
   function subtractConvexPolygon(subject, clipPolygon) {
@@ -1911,6 +1945,7 @@
   function drawAudience() {
     const selectedArea = selectedAudienceArea();
     const selected = selectedBand();
+    const regions = [], occupied = [];
     audienceRuns().forEach((run) => {
       const runSelected = Boolean(selected && run.bands.some((band) => band.id === selected.id));
       ctx.save();
@@ -1919,8 +1954,11 @@
         pathPolygon(state.points);
         const outer = run.bands.map((band) => audienceOuterVertex(band, false)).reverse();
         pathPolygon(outer);
+        regions.push({ outline: outer, hole: state.points });
       } else {
-        pathPolygon(audienceRunPolygon(run));
+        const outline = audienceRunPolygon(run);
+        pathPolygon(outline);
+        regions.push({ outline });
       }
       ctx.fillStyle = runSelected
         ? "rgba(168,75,38,0.38)" : "rgba(168,75,38,0.25)";
@@ -1935,6 +1973,7 @@
 
     const customAreas = state.audience.filter((area) => Array.isArray(area.polygon) &&
       area.id !== areaBeingMoved("audience"));
+    customAreas.forEach(area => regions.push({ outline: area.polygon }));
     customAreas.filter((area) => !area.merged).forEach((area) => {
       const isSelected = Boolean(selectedArea && selectedArea.id === area.id);
       ctx.save();
@@ -1968,6 +2007,7 @@
         ? `${level.frontM}m` : `${level.frontM}→${level.rearM}m`;
       ctx.save();
       ctx.font = "bold 11px sans-serif";
+      occupied.push(planLabelBox(x, y, ctx.measureText(heightLabel).width / 2 + 2, 8));
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineWidth = 3;
@@ -1978,8 +2018,12 @@
       ctx.restore();
     });
 
-    if (!selected) return;
+    if (selectedArea?.polygon) {
+      occupied.push(...selectedArea.polygon.map(point => planLabelBox(...toCanvas(point), 8, 8)));
+    }
+    if (!selected) return { regions, occupied };
     const handle = toCanvas(audienceHandle(selected));
+    occupied.push(planLabelBox(...handle, 9, 9));
     ctx.save();
     ctx.beginPath();
     ctx.arc(handle[0], handle[1], 8, 0, Math.PI * 2);
@@ -1989,6 +2033,71 @@
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
+    return { regions, occupied };
+  }
+
+  function planLabelBox(x, y, halfWidth, halfHeight, gap = 0) {
+    return rectangleFromPoints([x - halfWidth - gap, y - halfHeight - gap],
+      [x + halfWidth + gap, y + halfHeight + gap], value => value);
+  }
+
+  function containsLabelBox(polygon, box) {
+    return pointInPolygon(box[0], polygon) && !polygon.some((a, index) => {
+      const b = polygon[(index + 1) % polygon.length];
+      return pointInPolygon(a, box) ||
+        box.some((c, edge) => segmentsIntersect(a, b, c, box[(edge + 1) % box.length]));
+    });
+  }
+
+  function drawPlanLabel(text, place) {
+    ctx.save();
+    ctx.font = "12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const halfWidth = ctx.measureText(text).width / 2 + 4;
+    const center = place(halfWidth);
+    if (center) {
+      const [x, y] = center;
+      ctx.fillStyle = cssColor("--desk", "#191512");
+      ctx.fillRect(x - halfWidth, y - 8, halfWidth * 2, 16);
+      ctx.fillStyle = cssColor("--milk", "#f0e7d6");
+      ctx.fillText(text, x, y);
+    }
+    ctx.restore();
+  }
+
+  function drawAudienceLabel({ regions, occupied }) {
+    if (!regions.length) return;
+    const width = canvasCssWidth(), height = canvasCssHeight();
+    const viewport = rectangleFromPoints([0, 0], [width, height], value => value);
+    const stage = stagePolygons().map(polygon => polygon.map(toCanvas));
+    const visibleArea = polygon => Math.abs(polygonArea(clipToRectangle(polygon, viewport)));
+    const visible = regions.filter(region => region.outline.length >= 3).map(region => {
+      const outline = region.outline.map(toCanvas);
+      const hole = region.hole?.map(toCanvas);
+      return { outline, hole, area: visibleArea(outline) - (hole ? visibleArea(hole) : 0) };
+    }).sort((a, b) => b.area - a.area);
+    drawPlanLabel(regionLabel("audience"), (halfWidth) => {
+      const samples = [0.5, 0.25, 0.75, 0.125, 0.875, 0, 1];
+      for (const { outline, hole } of visible) {
+        const { minX, minY, maxX, maxY } = polygonBounds(outline);
+        const left = Math.max(0, minX) + halfWidth + 7;
+        const right = Math.min(width, maxX) - halfWidth - 7;
+        const top = Math.max(0, minY) + 15;
+        const bottom = Math.min(height, maxY) - 15;
+        if (left > right || top > bottom) continue;
+        const exclusions = [...stage, ...occupied, ...(hole ? [hole] : [])];
+        for (const row of samples) {
+          for (const column of samples) {
+            const x = left + (right - left) * column, y = top + (bottom - top) * row;
+            const box = planLabelBox(x, y, halfWidth, 8, 6);
+            if (containsLabelBox(outline, box) &&
+                !exclusions.some(polygon => polygonsTouchOrOverlap(box, polygon))) return [x, y];
+          }
+        }
+      }
+      return null;
+    });
   }
 
   function drawRoom() {
@@ -2024,7 +2133,7 @@
 
     });
 
-    drawPointedStageDimension(mergedPolygons);
+    const dimensions = drawPointedStageDimension(mergedPolygons);
 
     state.points.forEach((point, index) => {
       if (mergedPolygons.slice(1).some((polygon) => pointStrictlyInPolygon(point, polygon))) return;
@@ -2040,6 +2149,7 @@
       ctx.stroke();
     });
     ctx.restore();
+    return dimensions || [];
   }
 
   function canShowStageDimensions() {
@@ -2062,11 +2172,10 @@
       if (!polygon) return;
       const count = polygon.length;
       // The dragged vertex defines both measured sides, even when they line up.
-      drawStageDimensionLabels([(index + count - 1) % count, index].map(edgeIndex => ({
+      return drawStageDimensionLabels([(index + count - 1) % count, index].map(edgeIndex => ({
         a: polygon[edgeIndex], b: polygon[(edgeIndex + 1) % count],
         outward: outwardNormal(edgeIndex, polygon),
       })));
-      return;
     }
     if (activePointer && activePointer.kind !== "edge") return;
     const probe = activePointer ? stageEdgeProbe(activePointer) : dimensionPoint || touchDimensionPoint;
@@ -2147,7 +2256,7 @@
       if (!activePointer) touchDimensionPoint = null;
       return;
     }
-    drawStageDimensionLabels([edge]);
+    return drawStageDimensionLabels([edge]);
   }
 
   function drawStageDimensionLabels(edges) {
@@ -2159,7 +2268,7 @@
       const point = toCanvas(area.polygon.reduce((a, p) => [a[0] + p[0] / area.polygon.length, a[1] + p[1] / area.polygon.length], [0, 0]));
       return {x: point[0], y: point[1], half: ctx.measureText(tx(area.label || "")).width / 2 + 5};
     });
-    for (const edge of edges) {
+    return edges.map(edge => {
       const middle = midpoint(edge.a, edge.b);
       const text = `約${approxM(distance(edge.a, edge.b))}m`;
       const half = ctx.measureText(text).width / 2 + 5;
@@ -2178,7 +2287,8 @@
       ctx.fillRect(point[0] - half, point[1] - 9, half * 2, 18);
       ctx.fillStyle = cssColor("--milk", "#f0e7d6");
       ctx.fillText(text, point[0], point[1]);
-    }
+      return { point, half };
+    });
   }
 
   /* V-1（2026-09-17）: いまショーに置いてある舞台機構を、間口プレビューへ読み取り専用で重ねる。
@@ -3534,7 +3644,8 @@
     if (!state.stagePresent) {
       drawEnclosure();
       drawStageWings();
-      drawAudience();
+      const audience = drawAudience();
+      drawAudienceLabel(audience);
       drawVenueWalls();
       drawAreaResizeHandles();
       drawFixtures();
@@ -3557,8 +3668,9 @@
     drawMovementLines(linesResult);
     drawBlindSpots(linesResult);
     drawSightLimits(linesResult);
-    drawAudience();
-    drawRoom();
+    const audience = drawAudience();
+    audience.occupied.push(...drawRoom().map(({ point, half }) => planLabelBox(...point, half, 9)));
+    drawAudienceLabel(audience);
     drawStageExtensions();
     drawVenueWalls();
     drawAreaResizeHandles();
@@ -3568,7 +3680,7 @@
     drawPlacementPreview();
     drawPreviewCurtains();
     drawBackScreen();
-    drawCeilingAndFrontBorder();
+    drawCeilingAndFrontBorder(audience.occupied);
     drawStageWingLabels();
     drawUnderlayOverlay(); drawLineDraft(); // ★図面・直線の壁
     renderControls(linesResult);
@@ -3996,6 +4108,43 @@
     return venue.sizes.find((size) => size.id === sizeId) || venue.sizes[0];
   }
 
+  function alignedPresetWings(original, resized, room) {
+    const wings = original.stageWings;
+    const outline = original.floor.outline;
+    const old = polygonBounds(outline);
+    const isRectangle = (polygon, { minX, minY, maxX, maxY }) => polygon.length === 4 &&
+      polygon.every(([x, y]) => (x === minX || x === maxX) && (y === minY || y === maxY));
+    if (wings?.length !== 2 || !isRectangle(outline, old)) return wings;
+    const sides = wings.map(wing => polygonBounds(wing.polygon));
+    if (!wings.every((wing, i) => {
+      const side = sides[i];
+      return isRectangle(wing.polygon, side) && side.minY === old.minY && side.maxY === old.maxY;
+    }) || !sides.some(side => side.maxX === old.minX) || !sides.some(side => side.minX === old.maxX)) return wings;
+
+    const { minX, minY, maxX, maxY } = polygonBounds(resized.floor.outline);
+    let front = room?.outline ? Math.min(maxY, polygonBounds(room.outline).maxY) : maxY;
+    const obstacles = (resized.floor.extensions || []).concat(resized.audience || []);
+    const sidesAtStage = sides.map(side => {
+      const width = side.maxX - side.minX;
+      return side.maxX === old.minX ? [minX - width, minX] : [maxX, maxX + width];
+    });
+    // Keep both wings the same depth if an unchanged audience or extra floor
+    // occupies the new front end. If neither can attach, keep the preset pair.
+    for (const [left, right] of sidesAtStage) {
+      const rectangle = rectangleFromPoints([left, minY], [right, front], value => value);
+      for (const { polygon } of obstacles) {
+        if (!polygon?.length) continue;
+        const overlap = clipToRectangle(polygon, rectangle);
+        if (overlap.length) front = Math.min(front, polygonBounds(overlap).minY);
+      }
+    }
+    if (front - minY <= GEOMETRY_EPSILON) return wings;
+    const polygons = sidesAtStage.map(([left, right]) =>
+      rectangleFromPoints([left, minY], [right, front], value => value));
+    if (room?.outline && !polygons.every(polygon => roomContains(polygon, room.outline))) return wings;
+    return wings.map((wing, i) => ({ ...wing, polygon: polygons[i] }));
+  }
+
   // Legacy shows can override the preset's footprint and ceiling. Start the
   // draft with that confirmed geometry, before recording its unchanged baseline.
   // Other authored venue fields retain their metre values; do not recreate them
@@ -4013,6 +4162,9 @@
     const point = p => [box.minX + (p[0] - box.minX) * kx, box.minY + (p[1] - box.minY) * ky];
     result.floor.outline = result.floor.outline.map(point);
     for (const extension of result.floor.extensions || []) extension.polygon = extension.polygon.map(point);
+    if ((kx !== 1 || ky !== 1) && variant.stageWings && library.isPreset(venue.id)) {
+      result.stageWings = alignedPresetWings(variant, result, result.room || venue.room);
+    }
     if (Number.isFinite(dims.height) && dims.height > 0) result.ceiling = {...clone(result.ceiling || venue.ceiling), heightM: dims.height};
     return result;
   }

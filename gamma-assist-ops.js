@@ -223,6 +223,8 @@
     }else card.append(warning,question);
     if(diff.blocked){const blocked=document.createElement('p');blocked.textContent=t('ops2OutsideBlocked');card.append(blocked);}
    }
+   const placementNotice=extended?preview.placementNotice:!directional&&root.GAMMA_STAGE_EDIT.placementNotice?.(draft.expected,operations,'current');
+   if(placementNotice){const note=document.createElement('p');note.className='assist-notice';note.textContent=placementNotice;card.append(note);}
    card.append(buttons);panel.querySelector('[data-assist=log]').after(card);
    const run={card,apply,blocked:!!diff.blocked,expected:draft.expected,requestId:crypto.randomUUID()};pending=run;
    stop.addEventListener('click',()=>{if(!applying)cancel();});

@@ -87,10 +87,24 @@ function patch(base,rig,dims,pieces,id,changes,fixtureSelection=null){
  const reselect=Object.keys(changes).some(key=>['patternId','lampCount','side','area','canopyPair','searchlightForm','disabledFixtureIds'].includes(key));
  const selection=fixtureSelection||(!reselect&&members.length?new Set(members.flatMap(p=>P.savedFixtureIds(base,p))):null);
  if(Object.keys(changes).every(key=>['spreadDeg','strobe'].includes(key))&&changes.spreadDeg!==null){
-  let cue=base;const warnings=[];
+  const hasSpread=Object.hasOwn(changes,'spreadDeg');
+  const warnings=[];
+  if(hasSpread){
+   if(!Number.isFinite(changes.spreadDeg)||changes.spreadDeg<1||changes.spreadDeg>120)throw Error('調整値を確認してください');
+   const range=P.spreadControl(base,rig,keys);
+   if(!range&&!changes.strobe)return {cue:base,warnings:[]};
+   if(range){
+    const value=Math.max(range.min,Math.min(range.max,changes.spreadDeg));
+    if(value!==changes.spreadDeg)warnings.push('広がり方を機材の照射角の範囲に収めました');
+    changes={...changes,spreadDeg:value};
+   }
+  }
+  let cue=base;
   for(const p of members){
-   const o=metadata(cue,rig,p.id),usual=P.countedFixtures(P.eligibleFixtures(rig,p,o),rig,dims,o);
-   const saved=P.savedFixtureIds(cue,p),expanded=saved.some(fid=>!usual.some(f=>f.id===fid));
+   if(hasSpread&&!changes.strobe&&!P.spreadFixtures(cue,rig,p).length)continue;
+   const o=metadata(cue,rig,p.id),saved=P.savedFixtureIds(cue,p);
+   const usual=hasSpread?[]:P.countedFixtures(P.eligibleFixtures(rig,p,o),rig,dims,o);
+   const expanded=!hasSpread&&saved.some(fid=>!usual.some(f=>f.id===fid));
    if(expanded&&!P.detailAdjusted(cue,rig,p.id)){
     const on=enabled(cue,rig,p.id),result=compose(cue,rig,dims,pieces,p.id,{...o,...changes},undefined,null,true,new Set(saved));
     cue=on?result.cue:P.setEnabled(result.cue,rig,p.id,false).cue;warnings.push(...result.warnings);

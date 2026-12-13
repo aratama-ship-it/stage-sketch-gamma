@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html data-public-mac-zip="false" lang="ja">
 <head>
-<script src="../stage-runtime.js?v=20261212-v0423"></script>
+<script src="../stage-runtime.js?v=20261213-v0424"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="stage-sketch-gamma-manual" content="2026-09-25">
@@ -27,6 +27,8 @@
   --shadow-paper: 0 1px 0 rgba(0,0,0,.5), 0 12px 40px rgba(0,0,0,.45);
   --dur-fast: 160ms; --dur-slow: 240ms; --ease: cubic-bezier(.2,.7,.2,1);
   --side-w: 272px; --paper-w: 840px;
+  --side-min-w: 240px; --side-max-w: 440px; --stage-min-w: 600px;
+  --toc-resize-hit: 16px;
 }
 @media (prefers-reduced-motion: reduce) { :root { --dur-fast: 0ms; --dur-slow: 0ms; } }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -40,6 +42,23 @@ a { color: var(--rust-deep); }
 
 /* ---------- 全体の2列 ---------- */
 .book { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
+.toc-resize { display: none; }
+@media screen and (width > 960px) {
+  .side, .toc-resize { grid-area: 1 / 1; }
+  .paper { container: manual-paper / inline-size; }
+  .toc-resize:not([hidden]) {
+    display: block; position: sticky; top: calc(50vh - var(--sp-5)); z-index: 1;
+    align-self: start; justify-self: end; width: var(--toc-resize-hit); height: var(--sp-7);
+    transform: translateX(calc(100% - var(--sp-2)));
+    cursor: col-resize; touch-action: none; -webkit-user-select: none; user-select: none;
+  }
+  .toc-resize::after {
+    content: ""; position: absolute; inset: var(--sp-2) auto var(--sp-2) calc(var(--sp-2) - 1px);
+    width: 2px; background: var(--brass); border-radius: var(--radius-s);
+  }
+  .toc-resize:is(:hover, :active, :focus-visible)::after { background: var(--gold); }
+}
+@media (pointer: coarse) { .toc-resize { --toc-resize-hit: 44px; } }
 
 /* ---------- 左: 目次（机の上） ---------- */
 .side { position: sticky; top: 0; height: 100vh; overflow-y: auto; overscroll-behavior: contain; padding: var(--sp-5) var(--sp-4) var(--sp-6); border-right: 1px solid var(--desk-line); color: var(--desk-text); font-size: var(--fs-caption); line-height: 1.6; scrollbar-width: thin; }
@@ -151,6 +170,8 @@ html[lang="en"] .toc-ch > a, html[lang="en"] .chapter > h2, html[lang="en"] .sec
 .sec .ui { white-space: nowrap; }
 /* 2026-10-06: 狭い画面（スマホ幅）では長いボタン名〈…〉が1行のまま画面外へ伸びていた（英語で545px）。600px以下だけ折り返す。 */
 @media (max-width: 600px) { .sec .ui { white-space: normal; overflow-wrap: anywhere; } }
+/* 2列でも、目次を広げて紙面が狭まったら同じように折り返す。 */
+@container manual-paper (max-width: 545px) { .sec .ui { white-space: normal; overflow-wrap: anywhere; } }
 .sec .gloss { color: var(--ink-soft); font-size: .92em; }
 .sec kbd { font: 12.5px/1.4 var(--sans); background: var(--paper-2); border: 1px solid var(--paper-line); border-bottom-width: 2px; border-radius: var(--radius-s); padding: 1px 6px; color: var(--ink); white-space: nowrap; }
 .sec code { font: 13px/1.5 var(--sans); background: var(--paper-2); padding: 1px 5px; border-radius: var(--radius-s); overflow-wrap: anywhere; word-break: break-all; }
@@ -285,6 +306,8 @@ dialog.lightbox button { appearance: none; background: none; border: 1px solid v
       <span id="side-updated"></span>
     </div>
   </nav>
+  <div id="toc-resize" class="toc-resize" role="separator" tabindex="0" aria-orientation="vertical"
+       aria-controls="side" data-ta="aria-label:tocWidth" hidden></div>
 
   <div class="stage">
     <main class="paper" id="main">
@@ -314,6 +337,6 @@ dialog.lightbox button { appearance: none; background: none; border: 1px solid v
 <script type="text/plain" id="manual-chapter-files">const FILES = ["00-front", "01-start", "02-screen", "03-show-scenes", "04-cast", "05-venue", "06-machinery", "07-lighting", "08-drawing", "09-time-cues", "10-3d", "11-export-share", "12-prefs", "13-devices", "14-help", "15-appendix"];</script>
 <script src="booklet.js"></script>
 <!-- Cloudflare Web Analytics: Pages only. -->
-<script src="../stage-web-analytics.js?v=20261212-v0423"></script>
+<script src="../stage-web-analytics.js?v=20261213-v0424"></script>
 </body>
 </html>

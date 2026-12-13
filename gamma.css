@@ -979,6 +979,9 @@ html:not(.stage-pwa-tablet):not(.stage-phone-viewer) body[data-gamma-workspace="
   border-left-color: var(--danger);
   color: var(--paper);
 }
+html[data-stage-skin="paper-light"] #stage-save-status[data-level="warn"] {
+  color: var(--milk);
+}
 html[data-stage-skin] .stage-modal:not([hidden]) { max-height: calc(100dvh - 32px); overflow-y: auto; }
 html[data-stage-skin] #gamma-venue-workspace .stage-modal { max-height: none; }
 html[data-stage-skin] .stage-modal :is(input,select,textarea) { max-width: 100%; min-width: 0; }
@@ -1187,6 +1190,13 @@ html[data-gamma-edition="lite"] label.stage-name-toggle:has(#stage-show-light-na
 html[data-gamma-edition="lite"] .stage-header-meters,
 html[data-gamma-edition="lite"] #stage-cue-sheet-open,
 html[data-gamma-edition="lite"] #stage-share-open,
+html[data-gamma-edition="lite"] #gamma-placement,
+html[data-gamma-edition="lite"] #gamma-design,
+html[data-gamma-edition="lite"] #gamma-script,
+html[data-gamma-edition="lite"] #gamma-cuesheet,
+html[data-gamma-edition="lite"] #stage-freecam-open,
+html[data-gamma-edition="lite"] #gamma-light-workspace,
+html[data-gamma-edition="lite"] #gamma-script-workspace,
 html[data-gamma-edition="lite"] #stage-timeline-grip,
 html[data-gamma-edition="lite"] #stage-timeline-panel,
 html[data-gamma-edition="lite"] #stage-fpv-open,
@@ -1540,6 +1550,24 @@ html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-panel.is-collapsed >
 }
 html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-panel:has(> .stage-panel-help) > .stage-panel-head { padding-right: 62px; }
 html:not(.stage-pwa-tablet):not(.stage-phone-viewer) { --stage-pref-help-size: 28px; }
+@media (pointer: coarse) {
+  html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) :is(.stage-cast-lock, .stage-cast-remove),
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) :is(.stage-panel-help, .stage-hint-help) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* Leave room for overlay scrollbars at the end of the roster. */
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-col .stage-cast-list:has(> .stage-cast-row > :is(.stage-cast-lock, .stage-cast-remove)) {
+    padding-inline-end: calc(2 * var(--gamma-gap));
+  }
+  /* Keep the full square tappable and preserve the painted ring. */
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) :is(.stage-panel-help, .stage-hint-help) { border-radius: 0; }
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) :is(.stage-panel-help, .stage-hint-help)::before { inset: 12px; }
+  html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-panel:has(> .stage-panel-help) > .stage-panel-head {
+    min-height: 54px;
+    padding-right: 78px;
+  }
+}
 
 .stage-piece-context-menu { position: fixed; z-index: 1600; display: grid; min-width: 180px; max-width: min(320px, calc(100vw - 8px)); padding: 4px; background: var(--desk-2); border: 1px solid var(--brass); box-shadow: 0 5px 18px #0005; }
 .stage-piece-context-menu button { min-width: 44px; min-height: 44px; padding: 6px 10px; text-align: left; color: var(--milk); background: transparent; border: 0; }

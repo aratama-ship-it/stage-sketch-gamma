@@ -1099,7 +1099,20 @@
       return false;
     }
   }
+  // A contract-scope exit keeps the unapplied draft durably; otherwise it asks as usual.
+  async function keepLightingDraftForExit(returnFocus) {
+    const light = frame.contentWindow?.GAMMA_LIGHT_EDITOR;
+    if (!light) return true;
+    if (await light.waitForApply() && light === frame.contentWindow?.GAMMA_LIGHT_EDITOR
+      && (!light.status().dirty || await light.saveDraftDurably())) return true;
+    return settleLightingLeave(returnFocus);
+  }
+  function workspaceInEdition(next) {
+    return document.documentElement.dataset.gammaEdition !== 'lite'
+      || window.GAMMA_EDITIONS.EDITIONS.lite.tabs.includes(next);
+  }
   async function select(next) {
+    if (!workspaceInEdition(next)) return;
     if(next==='rehearsal' && window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false) return;
     if (lightLeavePending) return;
     if (next !== 'light-design') pendingLightCue = null;
@@ -1113,7 +1126,7 @@
     if(next==='rehearsal' && (lite || host.context().readOnly || !window.GAMMA_FIELD_RUNS)) return;
     const featureGroup = isLightMode(next) ? 'light' : next === 'run-of-show' ? 'runOfShow' : null;
     if (featureGroup && window.SHOSAI_STAGE_OFFLINE && !await window.SHOSAI_STAGE_OFFLINE.ensureGroup(featureGroup)) return;
-    if (featureAttempt !== featureSelectionAttempt) return;
+    if (featureAttempt !== featureSelectionAttempt || !workspaceInEdition(next)) return;
     if(mode==='run-of-show' && next!==mode && !window.GAMMA_RUN_OF_SHOW_PANE?.finish?.())return;
     if(playbackPreview) {
       endPlaybackPreview({focus:false});
@@ -1158,10 +1171,10 @@
     const leavingLight = isLightMode(mode) && !isLightMode(next);
     if (leavingLight) lightLeavePending = true;
     try {
-      if (leavingLight && !await settleLightingLeave(returnFocus)) return;
+      if (leavingLight && !await (workspaceInEdition(mode) ? settleLightingLeave : keepLightingDraftForExit)(returnFocus)) return;
       if(isLightMode(next)) {
         await host.ensureParts();
-        if(featureAttempt!==featureSelectionAttempt)return;
+        if(featureAttempt!==featureSelectionAttempt || !workspaceInEdition(next))return;
       }
       if(mode==='rehearsal' && next!==mode && !await window.GAMMA_FIELD_RUNS.leave()) return;
       close3dWorkspace();
@@ -1189,7 +1202,7 @@
           status.append(goVenue);
         } else if(!editor()) {
           showLightLoading(next);
-          if(!loaded) {frame.src='light-design/index.html?embed=gamma&v=20261212-v0423'; loaded=true;}
+          if(!loaded) {frame.src='light-design/index.html?embed=gamma&v=20261213-v0424'; loaded=true;}
         } else if(editor()) {
           editor().open(context, next);
           if(next==='light-design')frame.contentWindow.GAMMA_SIMPLE_LIGHT_UI?.defaultMode?.();
@@ -1520,6 +1533,9 @@
   /* 劇場を反映したら鍵は外れる（反映後に select() が呼ばれ、その中で見直す）。
      ショーを切り替えたときのために、エディタを閉じた合図でも見直しておく。 */
   window.addEventListener('stage-venue-editor-closed',syncVenueGate);
+  window.addEventListener('gamma-contract-change', () => {
+    if (!workspaceInEdition(mode)) void select('normal');
+  });
   /* U-13（2026-09-24）: ショーを開き直したら本体（applyLoadedState）がこれを呼び、ゲートの帯・薄い表示を見直す。
      劇場が決まったショーへ移ったのに、前の新規ショーの「まず劇場を決めると…」が残っていた。 */
   window.GAMMA_WORKSPACE=Object.freeze({normal:()=>select('normal'),select,mode:()=>mode,captureHostHistory,syncHistory,
@@ -1537,14 +1553,14 @@
 (() => {
   if (!document.querySelector('[data-panel="assist"]')) return;
   const ops = document.createElement('script');
-  ops.src = 'gamma-assist-ops.js?v=20261212-v0423';
+  ops.src = 'gamma-assist-ops.js?v=20261213-v0424';
   ops.onload = ops.onerror = () => {
     const script = document.createElement('script');
-    script.src = 'gamma-assist.js?v=20261212-v0423';
+    script.src = 'gamma-assist.js?v=20261213-v0424';
     document.body.append(script);
   };
   const extension = document.createElement('script');
-  extension.src = 'gamma-assist-ops2.js?v=20261212-v0423';
+  extension.src = 'gamma-assist-ops2.js?v=20261213-v0424';
   extension.onload = extension.onerror = () => document.body.append(ops);
   document.body.append(extension);
 })();

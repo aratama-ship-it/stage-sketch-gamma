@@ -14,7 +14,12 @@
     const since=Date.parse(grant.pastDueSince), graceUntil=Date.parse(grant.graceUntil);
     const issue={since,graceUntil};return validPaymentIssue(issue)?issue:null;
   }
-  const accessUntil = claims => Math.max(claims.until, claims.paymentIssue?.graceUntil || 0);
+  // Stripe renewal confirmation (owner decision 2026-12-12): at most 24 hours after the paid period,
+  // signed only into tokens issued after it ends. A missing or invalid value is ignored (today's rule).
+  const RENEWAL_GRACE_MS = 86400000;
+  const renewalGraceUntil = c => Number.isSafeInteger(c.renewalGraceUntil) && c.renewalGraceUntil > c.until
+    && c.renewalGraceUntil - c.until <= RENEWAL_GRACE_MS && c.iat >= c.until && c.paymentIssue === undefined ? c.renewalGraceUntil : 0;
+  const accessUntil = claims => Math.max(claims.until, claims.paymentIssue?.graceUntil || 0, renewalGraceUntil(claims));
   const AUDIENCE = 'gamma-local-edit-v1';
   const DEVICE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -79,11 +84,11 @@
     // logout happened while it was waiting, even after a later sign-in.
     // An unreadable value is an open mark. Storage that cannot be read gives
     // failed:true: restore and clear treat it as no mark, every comparison changes nothing.
-    function readStoredLogoutMark(){
+    function readStoredLogoutMark({explicitOpen=false}={}){
       let raw;try{raw=storage.getItem(markKey);}catch(_){return {id:'',open:false,failed:true};}
       if(raw===null||raw===undefined)return {id:'',open:false};
-      try{const mark=JSON.parse(raw);if(mark&&mark.v===1&&typeof mark.id==='string'&&mark.id)return {id:mark.id,open:typeof mark.open==='boolean'?mark.open:true};}catch(_){}
-      return {id:'?',open:true};
+      try{const mark=JSON.parse(raw);if(mark&&mark.v===1&&typeof mark.id==='string'&&mark.id)return {id:mark.id,open:typeof mark.open==='boolean'?mark.open:!explicitOpen};}catch(_){}
+      return {id:'?',open:!explicitOpen};
     }
     function receiptToken(){
       let raw;
@@ -124,6 +129,8 @@
     const nativeMarkId=gen=>`mac:${gen}`;
     let nativeGeneration=typeof config.loggedOut==='boolean'&&Number.isSafeInteger(config.logoutGen)?config.logoutGen:0;
     let nativeFence=null;
+    let nativeLogoutConfirmed=config.loggedOut===true&&nativeGeneration>0;
+    let noCachedReceipt=false;
     if(nativeGeneration>0){
       const mark=readStoredLogoutMark();
       // A closed mark binds the Web receipt to this generation. If the Web writes
@@ -358,7 +365,7 @@
       // Logged out on this device: no receipt is read or checked.
       const mark=readLogoutMark();if(mark.open)return read();
       let hadGrant=false;
-      try{const raw=storage.getItem(key);hadGrant=Boolean(raw);if(raw){memoryMark=mark.id;cache=readStored(raw);await accept(cache,{restoring:true});}}
+      try{const raw=storage.getItem(key);hadGrant=Boolean(raw);noCachedReceipt=raw===null;if(raw){memoryMark=mark.id;cache=readStored(raw);await accept(cache,{restoring:true});}}
       catch(_){if(config.required||hadGrant||cache)await denyCurrent('invalid-license');}return read();
     }
     // A logout since the memory was taken drops the memory at once. Returns true
@@ -383,6 +390,7 @@
         return withReceiptLock(locks,()=>{
           if(gen<nativeGeneration||(start?!sameRequest(start):nativeFence!==gen))return {superseded:true};
           nativeGeneration=nativeFence=gen;
+          nativeLogoutConfirmed=true;
           const id=nativeMarkId(gen),mark=readStoredLogoutMark();
           if(mark.id!==id||!mark.open)return clearReceipt(undefined,id);
           forget();changed();return {marked:true};
@@ -390,6 +398,12 @@
       },
       // The mark as it stands now ({id,open}); renew passes its id back to accept.
       logoutMark:readLogoutMark,
+      hasNoCachedReceipt:()=>noCachedReceipt,
+      confirmedLogout(){
+        if(nativeFence!==null&&nativeLogoutConfirmed)return true;
+        const mark=readStoredLogoutMark({explicitOpen:true});
+        return mark.open&&mark.id!=='?';
+      },
       // Returns true when another tab's logout dropped this tab to view only.
       storageChanged(changedKey,raw){
         // Another tab logged out: stop editing here as well (the value is read again).
@@ -407,14 +421,14 @@
       checkpoint(){return withReceiptLock(locks,()=>{try{persist();}catch(_){deny('storage');}});},
       decision(){return {allowed:read().state==='licensed'||state==='legacy',reason:error||'license-required'};},
       remaining(){read();return claims&&!locked?Math.max(0,accessUntil(claims)-now()):null;},
-      needsCheck(){return !!claims?.paymentIssue||!claims||locked||read().state!=='licensed';},
+      needsCheck(){return !!claims?.paymentIssue||!!(claims&&renewalGraceUntil(claims))||!claims||locked||read().state!=='licensed';},
       // A failed online request never replaces a valid monthly grant.
       networkFailure(start){
         if((!start||sameRequest(start))&&(!claims||read().state!=='licensed'))return denyCurrent('renewal-required',start);
       },
     });
   }
-  const api=Object.freeze({PAST_DUE_GRACE_MS,validPaymentIssue,paymentIssueFor,AUDIENCE,DEVICE,encode,decode,sign,verify,createAccess});
+  const api=Object.freeze({PAST_DUE_GRACE_MS,RENEWAL_GRACE_MS,validPaymentIssue,paymentIssueFor,AUDIENCE,DEVICE,encode,decode,sign,verify,createAccess});
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   root.GAMMA_LICENSE_MODEL=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

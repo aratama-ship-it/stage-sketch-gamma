@@ -4,8 +4,8 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
 <title>Stage Sketch — read-only drawings</title>
-<link rel="stylesheet" href="/study-assets/style.css?v=20261212-v0423"><link rel="stylesheet" href="/stage-study.css?v=20261212-v0423"><link rel="stylesheet" href="/stage-study-navigation.css?v=20261116-v0421">
-<script src="/stage-study-sticky.js?v=20261212-v0423"></script><script src="/stage-study-pen.js?v=20261212-v0423"></script><script src="/stage-study-navigation.js?v=20261116-v0421"></script><script src="/stage-study-frame.js?v=20261116-v0421"></script></head>
+<link rel="stylesheet" href="/study-assets/style.css?v=20261213-v0424"><link rel="stylesheet" href="/stage-study.css?v=20261213-v0424"><link rel="stylesheet" href="/stage-study-navigation.css?v=20261116-v0421">
+<script src="/stage-study-sticky.js?v=20261213-v0424"></script><script src="/stage-study-pen.js?v=20261213-v0424"></script><script src="/stage-study-navigation.js?v=20261116-v0421"></script><script src="/stage-study-frame.js?v=20261116-v0421"></script></head>
 <body class="study-frame" data-view="both">
 <div class="study-drawings"><div class="study-drawing study-front"></div><div class="study-drawing study-plan"></div></div>
 <div id="study-legacy" hidden inert aria-hidden="true"><main id="view-stage" class="view">
@@ -44,7 +44,7 @@
             <span class="stage-header-app-kicker-row">
               <span class="stage-header-app-kicker-deco" aria-hidden="true" data-no-i18n>
                 <span class="stage-header-app-kicker">STAGE SKETCH GAMMA</span>
-                <span class="stage-app-version">0.4.23</span>
+                <span class="stage-app-version">0.4.24</span>
                 <!-- Lite／Company の札は build-editions.mjs がこの位置へ入れる。 -->
                 <span class="stage-header-edition" data-no-i18n hidden></span>
               </span>
@@ -2621,8 +2621,7 @@
    <!-- 中に設定、右にショートカット一覧。設定の側は一枚にまとめる -->
    <div class="stage-prefs-main" id="stage-prefs-main">
     <p class="stage-profile-hint">設定には、この端末に保存されるものと、現在のショーに保存されるものがあります。</p>
-    <!-- 言語は歯車の中へ。上部は道具の列なので、めったに触らないものは置かない。
-         その中では一番上に置く——読める言葉になっていないと、下の項目名が読めない。 -->
+    <!-- 読める言葉を先に選べるよう、言語は環境設定の先頭に置く。 -->
     <div class="stage-pref-row stage-pref-lang-row">
       <span class="stage-pref-lang-body">
         <span class="stage-pref-name">言語 / Language</span>
@@ -2812,44 +2811,39 @@
     <h2 id="stage-release-title">アップデート履歴</h2>
     <button type="button" class="stage-modal-close" id="stage-release-close" aria-label="閉じる"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
-  <div class="stage-modal-body stage-release-body" id="stage-release-body" data-release-history-src="release-history.json?v=20261212-v0423">
+  <div class="stage-modal-body stage-release-body" id="stage-release-body" data-release-history-src="release-history.json?v=20261213-v0424">
     <p class="stage-release-lead">公開済みのアップデートを、新しい順に記録しています。</p>
     <!-- release-history:latest:begin（tools/build-release-history.mjs が作る・直接編集しない） -->
-    <section class="stage-release-entry" aria-labelledby="stage-release-v0423-title">
-      <header class="stage-release-entry-head"><h3 id="stage-release-v0423-title">v0.4.23</h3><time datetime="2026-12-12">2026-12-12</time></header>
+    <section class="stage-release-entry" aria-labelledby="stage-release-v0424-title">
+      <header class="stage-release-entry-head"><h3 id="stage-release-v0424-title">v0.4.24</h3><time datetime="2026-12-13">2026-12-13</time></header>
       <ul>
-        <li>照明の詳細で、灯体の広がりの上限が見えるようになりました。</li>
-        <li>照明キューを手動で切り替える前に、今の照明を保存します。</li>
-        <li>灯体から詳細へ進めます。調整済みの灯体もオン・オフできます。</li>
-        <li>照明の欄の幅を「かんたん」と「詳細」でそろえました。</li>
-        <li>照明の文字を大きくし、配置欄で下の図が押し出されるのを防ぎました。</li>
-        <li>進行表の紙面を「横幅に合わせる」で表示できます。</li>
-        <li>進行表の背景・罫線・確認画面・出力ボタンの見た目を整えました。</li>
-        <li>閲覧専用の全体表をマウスのホイールで上下に送れます。</li>
-        <li>読み込みが遅いときも、全体表の表示が整うようにしました。</li>
-        <li>新しいショーを作るときに、ショーの種類を選べます。</li>
-        <li>劇場設計で、角を動かす間は両隣の辺、指で触れた辺は指を離したあとも長さが見えます。</li>
-        <li>同じ劇場を使うシーンの舞台機構をまとめて編集できます。</li>
-        <li>平面図で選択を外すと、名前や姿勢の表示も消えます。</li>
-        <li>「選んだもの」の欄が平面図を覆わないようにしました。</li>
-        <li>前紗幕を示す印の表示を直しました。</li>
-        <li>会場付きのショーは、読み込みを確定したときに会場を登録します。</li>
-        <li>Google ドライブに保存中は、完了を待って端末の設定をリセットします。</li>
-        <li>編集中の変更を守るために表示の切り替えを止めたときは、理由を知らせます。</li>
-        <li>ブラウザ体験版の共有画面で「書き出して共有画面を開く」を非表示にしました。</li>
-        <li>スマホとiPadで「体験版」の表示を画面上部に移し、操作ボタンとの重なりを防ぎました。</li>
-        <li>説明書の冊子が速く開くようになりました。</li>
-        <li>ブラウザの複数タブで再ログインやログアウトが重なったときの動作を直しました。</li>
-        <li>Mac版はログアウトして終了すると、次の起動時もログアウトしたままです。</li>
-        <li>Mac版で、利用権の確認中に前のショーの復元が中断される問題を直しました。</li>
-        <li>Mac版の「舞台スケッチγについて」を広げ、窓の大きさを変えられるようにしました。</li>
-        <li>Mac版は閲覧専用でも、起動時の画面から更新を確認できます。</li>
-        <li>ブラウザで利用権を更新している最中でも、ログアウトが反映されます。</li>
-        <li>更新のお知らせの「OK」と、ショー全体の尺の「閉じる」をボタンの中央にそろえました。</li>
-        <li>狭いiPad表示で画面上部の文字やボタンが重なる問題を直しました。</li>
-        <li>進行表を横幅に合わせたとき、ウィンドウの幅を変えても紙面がちらつかないようにしました。</li>
-        <li>進行表の「横幅に合わせる」で、紙面の外枠と横スクロールバーが出なくなりました。</li>
-        <li>進行表の右端のシーン一覧を、マウスのホイールで上下に送れるようにしました。</li>
+        <li>広がりの欄の上限を灯体の種類に合わせました（スポット 50°・ウォッシュ 60°・混ざった時は両方を表示）。</li>
+        <li>正面図で、光が灯体のレンズから出るようにしました。</li>
+        <li>灯体の行に「詳細へ行く」を常に表示します。</li>
+        <li>狭い画面でも、全体表の操作欄と紙面を別々にスクロールできます。</li>
+        <li>Qシートの長い部門別メモは、A4の次のページへ続けて印刷できます。</li>
+        <li>Qシートの印刷用の表示を読み込めないときは、理由を知らせます。</li>
+        <li>ひな型の舞台寸法を変えても、対応する左右の袖が舞台に沿うようにしました。</li>
+        <li>劇場設計の平面図で、客席と前一文字幕の文字が重なりにくくなりました。</li>
+        <li>紗幕などの常設物を同じシーン内で動かすと、注意を表示します。</li>
+        <li>ショーをファイルで置き換えると、置き換え前の版もショー一覧に残ります。</li>
+        <li>ショーを置き換える前に、片方にだけあるシーンを確認できます。</li>
+        <li>ブラウザで照明を適用したとき、自動保存と重なっても変更を保存できるようにしました。</li>
+        <li>ブラウザで作業フォルダのショーを開くとき、一覧にある同じショーの編集内容を保全します。</li>
+        <li>ブラウザの自動保存が一時的に失敗したときは、もう一度試します。</li>
+        <li>タッチ操作で、一覧の削除や鍵、ヘルプを押しやすくしました。</li>
+        <li>照明の画面を「照明卓」の見た目に切り替えられます。</li>
+        <li>舞台の画面を「台本（舞台）」の見た目に切り替えられます。</li>
+        <li>セリフの画面を「セリフ台本」の見た目に切り替えられます。</li>
+        <li>進行表の画面の見た目を切り替えられます。</li>
+        <li>説明書の目次の幅をドラッグで変えられます。</li>
+        <li>Liteの契約で編集画面を開くと、Liteの画面へ進みます。</li>
+        <li>Liteの契約が切れたあとも、Liteで閲覧し、進行表やQシートを出力できます。</li>
+        <li>月額契約の更新確認が遅れた場合、条件を満たせば最大24時間続けて使えます。</li>
+        <li>解約で利用が止まったとき、画面に停止のお知らせと契約への案内を表示します。</li>
+        <li>ログインのパスワードをMacに保存し、本人確認後に入力できます。</li>
+        <li>ログアウト後の閲覧画面でも、⌘Qでアプリを終了できます。</li>
+        <li>ログアウト中に保存や見本の取り込みができないときは、ログインを案内します。</li>
         <li>説明書の画像は v0.4.1 時点の画面です。</li>
       </ul>
     </section>
@@ -3957,32 +3951,33 @@
     <span>全画面を終了</span><kbd data-no-i18n>Esc</kbd>
   </button>
 </div></div>
-<script src="/study-assets/stage-runtime.js?v=20261212-v0423"></script>
-<script src="/study-assets/gamma-light-model.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-venues.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-venue-lines.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-set-model.js?v=20261212-v0423"></script>
-<script src="/study-assets/gamma-assist-pair-contract.js?v=20261212-v0423"></script>
-<script src="/study-assets/gamma-assist-pair.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-machinery.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-virtual-room.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-reorder-warning.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-scrim.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-fixture-body.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-lighting-plan-overlay.js?v=20261212-v0423"></script>
-<script src="/study-assets/light-design/rig-engine.js?v=20261212-v0423"></script>
-<script src="/study-assets/light-design/laser-effects.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-light-render.js?v=20261212-v0423"></script>
-<script src="/study-assets/gamma-light-cue-overlay.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-performer-motion.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-idle-motion.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-data-safety.js?v=20261212-v0423"></script>
-<script src="/study-assets/gamma-ui.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-language-loader.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-pose-data.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-prop-shapes.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-element-refs.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-plan-fit.js?v=20261212-v0423"></script>
-<script src="/study-assets/stage-sketch.js?v=20261212-v0423"></script>
-<script src="/study-assets/gamma-appearance.js?v=20261212-v0423"></script>
+<script src="/study-assets/stage-runtime.js?v=20261213-v0424"></script>
+<script src="/study-assets/gamma-light-model.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-venues.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-venue-lines.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-set-model.js?v=20261213-v0424"></script>
+<script src="/study-assets/gamma-assist-pair-contract.js?v=20261213-v0424"></script>
+<script src="/study-assets/gamma-assist-pair.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-machinery.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-virtual-room.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-reorder-warning.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-scrim.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-fixture-body.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-lighting-plan-overlay.js?v=20261213-v0424"></script>
+<script src="/study-assets/light-design/rig-engine.js?v=20261213-v0424"></script>
+<script src="/study-assets/light-design/laser-effects.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-light-render.js?v=20261213-v0424"></script>
+<script src="/study-assets/gamma-light-cue-overlay.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-performer-motion.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-idle-motion.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-data-safety.js?v=20261213-v0424"></script>
+<script src="/study-assets/gamma-ui.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-language-loader.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-pose-data.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-prop-shapes.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-element-refs.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-plan-fit.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-tool-themes.js?v=20261213-v0424"></script>
+<script src="/study-assets/stage-sketch.js?v=20261213-v0424"></script>
+<script src="/study-assets/gamma-appearance.js?v=20261213-v0424"></script>
 </body></html>

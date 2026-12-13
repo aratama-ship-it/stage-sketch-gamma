@@ -903,7 +903,8 @@
 
   function timelineInteractionIsBlocked() {
     const workspace = document.body.dataset.gammaWorkspace;
-    return (fieldMobile && workspace !== "rehearsal") || workspace === "light-placement" || workspace === "venue-setup"
+    return document.documentElement.dataset.gammaEdition === "lite"
+      || (fieldMobile && workspace !== "rehearsal") || workspace === "light-placement" || workspace === "venue-setup"
       || document.body.classList.contains("stage-fullscreen") || timelineOverlayIsOpen();
   }
 
@@ -4298,6 +4299,7 @@
   });
 
   async function toggleTimelinePlayback() {
+    if (document.documentElement.dataset.gammaEdition === "lite") return;
     if(rehearsal()){rehearsal().go();return;}
     if (!timeline || els.play.disabled) return;
     if (timeline.managed) { if (managedPlayback) { pauseManagedPlayback(); updatePlayhead(); } else await startManagedPlayback(); return; }
@@ -4318,7 +4320,8 @@
     const requestedSceneId = activeStageSceneId();
     await ensureAudioGainGraph();
     // 音量処理の準備を待つ間にシーンや曲が変わったら、古い再生指示を実行しない。
-    if (timeline !== requestedTimeline || activeStageSceneId() !== requestedSceneId) return;
+    if (document.documentElement.dataset.gammaEdition === "lite"
+        || timeline !== requestedTimeline || activeStageSceneId() !== requestedSceneId) return;
     const target = timeline.segments.find((segment) => seekSeconds >= segment.start && seekSeconds < segment.end && segment.sceneId)
       || timeline.segments.find((segment) => segment.sceneId);
     if (!target) return;
@@ -5706,6 +5709,14 @@
   });
   window.addEventListener("stage-timecode-change", () => { pauseManagedPlayback(); renderTimeline(); });
   window.addEventListener("stage-timeline-structure-change", () => { if (managedPlayback) pauseManagedPlayback(); });
+  window.addEventListener("gamma-contract-change", () => {
+    if (document.documentElement.dataset.gammaEdition === "lite") {
+      pauseManagedPlayback();
+      pauseSilentPlayback();
+      els.audio?.pause();
+    }
+    syncTimelineAvailability();
+  });
   document.addEventListener("visibilitychange", () => { if (document.hidden && managedPlayback) { pauseManagedPlayback(); updatePlayhead(); } });
   els.volume.value = String(ui.volume);
   syncVolumeUi();

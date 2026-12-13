@@ -170,8 +170,8 @@
     const copy=()=>({...values});
     const permanent=e=>['CONCURRENT_EDIT','LEGACY_WRITE_CONFLICT','PRIMARY_CORRUPT','PRIMARY_MISSING'].includes(e?.code)||e?.name==='StorageConflictError';
     function fail(e){blocked=e;retryable=!permanent(e);onFailure(e);}
-    // A failed atomic write leaves the editor delta in memory. Only an explicit
-    // save resumes it, after rereading and reconciling the durable original.
+    // A failed atomic write leaves the editor delta in memory. Recovery must
+    // reread and reconcile the durable original before writes can resume.
     async function retry(){
       if(pending){try{await pending;}catch(_) {}}
       await checking;

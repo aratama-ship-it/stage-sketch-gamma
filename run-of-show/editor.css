@@ -550,6 +550,17 @@ body.showing-cue-sheet .doc-frame,body.showing-cue-sheet #ros-index{display:none
 /* The pre-existing guest Q view remains readable; the run-of-show authoring UI does not gain permission. */
 body.readonly-cue-shell #paper-band>:not(#band-cues):not(.ros-panel-column),body.readonly-cue-shell .ros-unified-panel:not(#band-cues),body.readonly-cue-shell .doc-frame,body.readonly-cue-shell #authoring,body.readonly-cue-shell #ros-index,body.readonly-cue-shell #cue-return,body.readonly-cue-shell #band-status{display:none!important}
 
+/* Expired Lite uses the existing paper and export controls without authoring tools. */
+@media screen{
+  body.readonly-lite-paper :is(
+    #paper-band > :not(.band-output,#band-output,.ros-panel-column),
+    .ros-unified-panel:not(.band-output,#band-output),
+    .ros-panel-grip,.ros-panel-height,.ros-index-resize,
+    #ros-index,#ros-selected,#authoring,#band-status,#editing-help,
+    #distribution-open,#band-help-toggle,.doc-frame [data-screen-only]
+  ){display:none!important}
+}
+
 /* Batch 7 G1: one fixed left rail, full centre, permanent paper controls. */
 @media screen and (min-width:900px){
   body:not(.lite-paper) main{max-width:none;padding-inline:var(--panel-gutter)}
@@ -1033,6 +1044,25 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   body.ros-unified-panels:not(.showing-cue-sheet) #preview > #paper-panel { grid-area:panel; }
   body.ros-unified-panels:not(.showing-cue-sheet) #preview > #document-error { grid-area:note; }
   body.ros-unified-panels:not(.showing-cue-sheet) #preview > .doc-frame { grid-area:paper; min-width:0; }
+
+  /* Stop scroll chaining at the Q sheet's containing document. */
+  html:has(> body.ros-unified-panels.showing-cue-sheet) { overflow:hidden; overscroll-behavior-y:contain; }
+  /* Fit the Q frame into the row below the notice so its own paper can scroll. */
+  body.ros-unified-panels.showing-cue-sheet #preview[data-ros-panels] {
+    height:100dvh; padding-block:0;
+    grid-template-areas:"panel note" "panel paper";
+    grid-template-columns:min(var(--left-w,240px),50%) minmax(0,1fr);
+  }
+  /* A wide host can still dock the companion while the embedded frame is narrow. */
+  body.ros-unified-panels.showing-cue-sheet #preview[data-ros-panels=split] {
+    grid-template-areas:"panel index note" "panel index paper";
+    grid-template-columns:min(var(--left-w,240px),25%) min(var(--ros-right-w,240px),25%) minmax(0,1fr);
+  }
+  body.ros-unified-panels.showing-cue-sheet #preview > #paper-panel { grid-area:panel; min-width:0; overflow:clip; }
+  /* Reserve the full status text height and let the scrollable controls shrink. */
+  body.ros-unified-panels.showing-cue-sheet #paper-panel > #band-status { flex-shrink:0; }
+  body.ros-unified-panels.showing-cue-sheet #preview > #document-error { grid-area:note; min-width:0; }
+  body.ros-unified-panels.showing-cue-sheet #preview > #cue-sheet-frame { height:100%; min-height:0; }
 }
 
 @media screen and (width < 701px) {
@@ -1053,5 +1083,18 @@ body:not(.lite-paper) #paper-band .band-items .band-subgroup .action-tip-target 
   }
   body.ros-unified-panels:not(.showing-cue-sheet) #paper-band .band-items > .ros-left-content > .band-subgroup {
     flex-basis:auto;
+  }
+}
+
+/* Program typography only on the editor's published paper surfaces. */
+@media screen {
+  html[data-run-of-show-tool-theme="program"] :is(#paper-source, #page-output) .paper-head-row2 [data-direct-info="title"] {
+    text-decoration: underline double;
+    text-underline-offset: 0.2em;
+  }
+  html[data-run-of-show-tool-theme="program"] :is(#paper-source, #page-output) .cue-heading [data-direct-field="title"] {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
   }
 }

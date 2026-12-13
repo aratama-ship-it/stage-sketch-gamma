@@ -228,6 +228,13 @@
   const venueDimKeys = { seri: ["w", "d"], curtain: ["w", "h", "lift"] };
   const isVenuePiece = piece => piece?.type === "seri" || (piece?.type === "curtain" && piece.curtainKind === "scrim");
   const placementOf = ({u, v, facing}) => ({u, v, facing});
+  const STANDING_SCENERY_NOTICE = "常設物の位置が劇場の位置と違います。このシーンだけ、この位置で使えます。";
+
+  function placementDiffers(before, after) {
+    const turn = Math.abs((before.facing ?? 0) - (after.facing ?? 0)) % 360;
+    return Math.abs(before.u - after.u) > .0005 || Math.abs(before.v - after.v) > .0005
+      || Math.min(turn, 360 - turn) > .005;
+  }
   function venuePlacement(set) {
     const value = set?.venuePlacement;
     if (!value || (set.kind !== "seri" && !(set.kind === "curtain" && set.curtainKind === "scrim"))) return null;
@@ -261,6 +268,41 @@
           ...target, content, scene, plan, token: JSON.stringify([scene.id, plan?.id, index]),
         }));
       });
+    });
+  }
+
+  function standingSceneryDifference(project, scene, piece, currentPlan) {
+    if (!isVenuePiece(piece) || !piece.setId) return null;
+    const owner = project.sets.find(set => set.id === piece.setId && set.kind === piece.type);
+    if (!owner) return null;
+    const placement = venuePlacement(owner);
+    const others = venueOccurrences(project, currentPlan).filter(target =>
+      target.content !== scene && target.ownerId === owner.id && isVenuePiece(target.piece)
+      && target.piece.type === piece.type && placementDiffers(target.piece, piece));
+    return (placement ? placementDiffers(placement, piece) : others.length > 0) ? others : null;
+  }
+
+  // MCP coordinates are candidate edits. The source show owns the theatre placement.
+  function inheritMcpPlacement(source, candidate) {
+    if (candidate.id !== source.id || !Array.isArray(candidate.sets)) return false;
+    for (const set of candidate.sets) {
+      const original = source.sets.find(item => item.id === set.id && item.kind === set.kind
+        && (item.kind !== "curtain" || item.curtainKind === set.curtainKind));
+      const placement = venuePlacement(original);
+      if (placement) set.venuePlacement = placement;
+      else if (original && isVenuePiece({type:set.kind, curtainKind:set.curtainKind})) delete set.venuePlacement;
+    }
+    const adopted = scene => scene.sceneAlternatives?.items.find(item => item.id === scene.sceneAlternatives.adoptedId);
+    const key = ({scene, content, plan, piece, ownerId, stashed}) => JSON.stringify([
+      scene.id, content === scene ? null : plan?.id, ownerId, stashed ? null : piece.id,
+    ]);
+    const previous = new Map(venueOccurrences(source, adopted).filter(({piece}) => isVenuePiece(piece))
+      .map(target => [key(target), target.piece]));
+    return venueOccurrences(candidate, adopted).some(target => {
+      if (!isVenuePiece(target.piece)) return false;
+      const before = previous.get(key(target));
+      return before && placementDiffers(before, target.piece)
+        && standingSceneryDifference(candidate, target.content, {...target.piece, setId:target.ownerId}, adopted) !== null;
     });
   }
 
@@ -341,6 +383,7 @@
 
   window.SHOSAI_STAGE_MACHINERY = Object.freeze({
     isMaskingCurtain,
+    isVenuePiece, placementDiffers, standingSceneryDifference, inheritMcpPlacement, STANDING_SCENERY_NOTICE,
     venueDimKeys, venuePlacement, placementInMetres, placementFromMetres, venueGroups, planVenueEdit, applyVenueEdit,
     STORAGE_KEY, SOURCE_NOTE, mechVal, machineryParts, effectivePlacement,
     builtInPresets, loadPresetLibrary, expandPreset,
