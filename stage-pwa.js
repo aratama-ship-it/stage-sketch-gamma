@@ -118,6 +118,7 @@
     for (const entry of window.performance?.getEntriesByType?.('resource') || []) add(entry.name);
     for (const url of window.SHOSAI_LANGUAGE_LOADER?.loadedUrls?.() || []) add(url);
     for (const url of window.SHOSAI_LANGUAGE_LOADER?.deferredUrls?.() || []) add(url);
+    for (const url of window.SHOSAI_STAGE_DEFERRED_CORE_URLS || []) add(url);
     return [...urls];
   }
   navigator.serviceWorker.addEventListener?.('message', event => {
@@ -255,10 +256,19 @@
     // The distribution SW reloads and verifies its own assets. Page fetches can
     // still be answered by the previous controller while the new SW is waiting.
     const urls = shell.verifiesAppShell ? [] : [...new Set([...coreUrls, ...selectedLanguageUrls])];
+    // A waiting worker behind an older controller (an update in progress): this page's fetches
+    // are answered by the older worker, which returns its own cached copy of an unversioned URL.
+    // Putting that into the new cache mixed old files into the new shell after an interrupted
+    // update (sw-interrupted-update, 2026-12-13; owner approved 2026-12-14). Then only versioned
+    // URLs (a new version is a new URL) are filled here; the waiting worker fetches the rest itself.
+    const controller = globalThis.navigator?.serviceWorker?.controller || null;
+    const behindOlder = Boolean(controller && controller !== worker);
+    // Only the query matters here, so any base resolves the relative shell URL.
+    const fillable = behindOlder ? urls.filter(url => new URL(url, "https://shell.invalid/").searchParams.has("v")) : urls;
 
     const cache = await caches.open(shell.cacheName);
     let filled = 0;
-    for (const url of urls) {
+    for (const url of fillable) {
       try {
         /* 画面本体だけは毎回入れ直す。ほかは版番号つきのURLなので、
            内容が変われば別のURLになり自然に取り直される。
@@ -287,7 +297,8 @@
         // 一件の失敗で残りを止めない。取れたものだけでも保存しておく。
       }
     }
-    if (!shell.verifiesAppShell && Array.isArray(shell.entries)) {
+    // Entry documents have no version in their URL either (see behindOlder above).
+    if (!shell.verifiesAppShell && !behindOlder && Array.isArray(shell.entries)) {
       for (const entry of shell.entries) {
         try {
           if ((await cache.match(entry))?.ok) continue;

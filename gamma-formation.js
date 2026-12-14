@@ -10,7 +10,7 @@
   let dialog = null, returnFocus = null;
   const buttons = [];
   // R-4（本人決定 2026-12-13・照明／進行表と同じ扱い）: SW がこの版を出せると確かめてから開く。
-  const FORMATION_FRAME_SRC = 'formation/presets/editor.html?v=20261214-v0425';
+  const FORMATION_FRAME_SRC = 'formation/presets/editor.html?v=20261214-v0426';
   function close() { if (dialog?.open) dialog.close(); }
   async function open(button) {
     const availability = host.availability();

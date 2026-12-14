@@ -6781,7 +6781,6 @@
   const editLx = (edit) => window.GAMMA_LIGHT_EDITOR ? window.GAMMA_LIGHT_EDITOR.editLx(edit) : edit();
   const sceneNumberOf = sc => {const n=sc?.stageNumber || `${lxOf(sc).section}-${lxOf(sc).no}`;return n.includes("-")?n:`1-${n}`;};
   const lxNo = (sc, seq) => { const x = lxOf(sc); return `${x.section}-${x.no}-${seq}`; };
-  const lxNextSeq = (sc) => lxList(sc).reduce((mx, q) => Math.max(mx, E.finite(q.seq, 0)), 0) + 1;
   /* Labels share the host's pure projection; seq is the authored progression order. */
   const allCueNos = () => state.scenes.flatMap(sc => lxList(sc).map(q => q.no)).filter(no => E.cueNoValid(no));
   const cueNamingHelper = () => window.SHOSAI_CUE_SHEET || (parent !== window ? parent.SHOSAI_CUE_SHEET : null);
@@ -7180,6 +7179,97 @@
       if(caption)caption.hidden=!placed || placed.has(row.dataset.lxId);
     });
   }
+  const LX_CUE_START = {
+    title: "新しい LX キュー",
+    hint: "新しいLXキューの始め方を選びます。",
+    keep: "どれを選んでも、元のキューはそのまま残ります。",
+    suffix: "（別案）",
+    chooseSource: "写すキューを先に選んでください。",
+    empty: "まだ LXキュー がありません。「＋ 新規」で始められます。",
+    choices: [
+      { mode: "blank", label: "白紙から", detail: "機材の配置を残し、すべての灯体を OFF にします。",
+        icon: "M4 6h24v20H4zM12 16h8m-4-4v8" },
+      { mode: "inherit", label: "いまの明かりを引き継ぐ", detail: "表示中の明かりだけを写して、次のキューを作ります。",
+        icon: "M4 6h24v20H4zM8 21h16M9 10h4l5 8h-7zM23 10h-4l-5 8h7z" },
+      { mode: "alternative", label: "別の案として写す", withSource: "{cue} を別の案として写す",
+        detail: "明かりと時間を写します。別案は無効・未配置です。",
+        icon: "M11 11h17v16H11zM7 21H4V5h17v2M15 19h9m-4.5-4.5v9" },
+    ],
+  };
+
+  function nextLxCueLabel(sc) {
+    const fallback = `Q${sceneNumberOf(sc)}-${lxList(sc).length + 1}`;
+    if (state.cueNaming !== "serial") return fallback;
+    const next = { id: Symbol(), no: E.cueNumberNext(allCueNos()) };
+    const scenes = state.scenes.map(row => row === sc ? { ...row, lxq: [...lxList(row), next] } : row);
+    return cueNamingHelper()?.lightCueDisplayMap({ scenes }, "serial").get(next.id) || fallback;
+  }
+
+  function createLxCue(target, mode, source, suffix, simple) {
+    lxGoto(lxSceneIndex());
+    const ids = new Set(state.scenes.flatMap(row => lxList(row).map(q => q.id)));
+    let id = uid("q");
+    while (ids.has(id)) id = uid("q");
+    const row = E.appendLxCue(target, {
+      id, no: E.cueNumberNext(allCueNos()), at: new Date().toISOString(),
+      mode, visibleCue: visibleCue(target), source, suffix,
+    });
+    if (simple) row.timing = simple.newCueTiming(target, row.seq);
+    viewedCueIds.set(target.id, id);
+    commit(`${qLabel(row)} を作りました。このまま編集できます`);
+  }
+
+  function lxCueStartDialog(sc) {
+    const sceneId = sc.id;
+    if (!state.rig.fixtures.length || window.GAMMA_SIMPLE_LIGHT_UI?.blockNavigation(sceneId, "")) return;
+    const source = lxEditingQ(sc);
+    const editor = window.GAMMA_LIGHT_EDITOR;
+    const contextGeneration = editor?.status().contextGeneration;
+    const T = text => window.GAMMA_LIGHT_UI_TEXT?.(text) || text;
+    const title = `${T(LX_CUE_START.title)}　${nextLxCueLabel(sc)}`;
+    dialog(`<p class="ptitle" id="lx-cue-start-title" data-no-i18n>${escapeHtml(title)}</p>
+      <div id="lx-cue-start-options" data-no-i18n></div>
+      <p class="lx-cue-start-status" data-no-i18n><span aria-hidden="true">✓</span> ${escapeHtml(T(LX_CUE_START.keep))}</p>`, []);
+    const d = $("dialog"), options = $("lx-cue-start-options"), box = options.closest(".in");
+    box.setAttribute("aria-labelledby", "lx-cue-start-title");
+    for (const choice of LX_CUE_START.choices) {
+      const alternative = choice.mode === "alternative";
+      const label = alternative && source ? T(choice.withSource).replace("{cue}", () => qLabel(source)) : T(choice.label);
+      const button = btn("", () => editLx(() => {
+        if (d.hidden) return;
+        d.hidden = true;
+        const status = editor?.status();
+        if (status && (!status.active || status.contextGeneration !== contextGeneration)) return;
+        const target = lxScene();
+        if (target?.id !== sceneId || !state.rig.fixtures.length || window.GAMMA_SIMPLE_LIGHT_UI?.blockNavigation(sceneId, "")) return;
+        const original = alternative ? lxList(target).find(row => row.id === source?.id) : null;
+        if (alternative && !original) return;
+        createLxCue(target, choice.mode, original, T(LX_CUE_START.suffix));
+        const card = document.querySelector("#lxqbox .lxcard.editing");
+        card?.scrollIntoView({ block: "nearest", inline: "nearest" });
+        card?.querySelector(".qno")?.focus({ preventScroll: true });
+      }), "lx-cue-start-choice");
+      button.setAttribute("data-gamma-text-button", "");
+      button.dataset.lxCueStart = choice.mode;
+      button.disabled = alternative && !source;
+      button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="${choice.icon}"/></svg>
+        <span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(T(button.disabled ? LX_CUE_START.chooseSource : choice.detail))}</small></span>
+        <span aria-hidden="true">›</span>`;
+      options.append(button);
+    }
+    if (!editor) {
+      box.setAttribute("role", "dialog");
+      box.setAttribute("aria-modal", "true");
+      const release = window.GAMMA_UI.containDialog(box, { returnFocus: () => $("lx-new"), onCancel: () => { d.hidden = true; } });
+      const observer = new MutationObserver(() => {
+        if (!d.hidden && box.isConnected) return;
+        observer.disconnect();
+        release();
+      });
+      observer.observe(d, { attributes: true, attributeFilter: ["hidden"], childList: true });
+    }
+  }
+
   function renderLxq() {
     const host = $("lxqbox"); if (!host) return;
     ensureCueNumbers();
@@ -7223,23 +7313,17 @@
     nums.append(el("span", null, "セクション - シーン"), sIn, el("span", null, "-"), nIn);
     if(sc.stageNumber) nums.replaceChildren(el("span",null,"セクション - シーン"),el("strong",null,sceneNumberOf(sc)));
     b.append(nums);
-    /* 新規キュー。いま画面に出ている明かりをそのまま持ち上げて次の番号のキューにし、
-       そのままそのキューの編集に入る（2026-09-13 本人要望「新規キューを作ってデザインを始める」）。
-       前のキューからの続きを作ることが多いので、白紙ではなく<b>いまの明かりから</b>始める。 */
-    /* 半分幅では「＋ 新規 LXキュー 1-1-6」が2行になり、一覧の見える本数を1本食う。
-       パネル名が LXキュー なので番号だけで通じる（説明は title に入れてある）。 */
-    /* 修正バッチ 2026-10-07 #7: 〈＋ 新規〉〈Qシート〉は1段に並べる（見本 A）。新しい番号は title に出す。 */
     const newBar = el("div", "lxbar");
-    const newCue=btn("＋ 新規", () => editLx(() => {
-      if (!state.rig.fixtures.length || window.GAMMA_SIMPLE_LIGHT_UI?.blockNavigation(state.scenes[si]?.id,'')) return;
-      lxGoto(si);
-      const s2 = lxScene(); const seq = lxNextSeq(s2); const id = uid("q"); const no = E.cueNumberNext(allCueNos());
-      s2.lxq = lxList(s2).concat([{ id, seq, no, name: "", trigger: "", at: new Date().toISOString(), cue: JSON.parse(cueJson(visibleCue(s2))), ...(window.GAMMA_SIMPLE_LIGHT_UI?.active()?{timing:window.GAMMA_SIMPLE_LIGHT_UI.newCueTiming(s2,seq)}:{}) }]);
-      viewedCueIds.set(s2.id,id);
-      commit(`${qLabel(lxEditingQ(s2))} を作りました。このまま編集できます`);
-    }), "primary", "いま出ている明かりを新しいLXキューにして、そのまま編集を続けます");
+    const simple = window.GAMMA_SIMPLE_LIGHT_UI;
+    const newCue = btn("＋ 新規", () => editLx(() => {
+      const target = lxScene();
+      if (!simple?.active()) return lxCueStartDialog(target);
+      if (!state.rig.fixtures.length || simple.blockNavigation(target.id, "")) return;
+      createLxCue(target, "inherit", null, "", simple);
+    }), "primary", simple?.active() ? "いま出ている明かりを新しいLXキューにして、そのまま編集を続けます" : LX_CUE_START.hint);
     newCue.id="lx-new";
-    newCue.dataset.tipDescription = "現在の明かりを新しい番号のLXキューとして追加します。";
+    if (!simple?.active()) newCue.setAttribute("aria-haspopup", "dialog");
+    newCue.dataset.tipDescription = simple?.active() ? "現在の明かりを新しい番号のLXキューとして追加します。" : LX_CUE_START.hint;
     newCue.disabled=!state.rig.fixtures.length;
     if(newCue.disabled)newCue.title="先に機材配置で灯体を置いてください";
     newBar.append(newCue,
@@ -7249,7 +7333,7 @@
     host.append(b);
     const li = el("div", "lxlist"); host.append(li);
     if (!state.rig.fixtures.length) {li.append(el("p","lxnone","先に機材配置で灯体を置いてください"));if(!list.length)return;}
-    if (!list.length) { li.append(el("p", "lxnone", "まだ LXキュー がありません。「＋ 新規 LXキュー」でいまの明かりを1本目にして、そこから作り込めます。")); return; }
+    if (!list.length) { li.append(el("p", "lxnone", LX_CUE_START.empty)); return; }
     const editing = lxEditingOf(sc);
     const sorted = lxSorted(sc);
     /* 修正バッチ 2026-10-07 #7（本人決定 A カード）: 1キュー＝1枚の札。1本の範囲（番号・時間・名前・きっかけ・次へ自動）を枠で囲う。

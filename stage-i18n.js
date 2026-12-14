@@ -32,6 +32,16 @@
 
   const TEXT = {
 
+    "照明の「詳細」で「＋ 新規」を押すと、「白紙から」「いまの明かりを引き継ぐ」「別の案として写す」から始め方を選べます。元のキューは残ります。": "Under “Lights”, click “＋ New” in “Details”. You can choose “Start from scratch”, “Keep the current lighting appearance” or “Copy as an alternative”. The original cue is kept.",
+
+    "「劇場プレビュー」の「立体」で、「舞台前端」の文字を舞台の内側に表示し、客席と重ならないようにしました。": "In the “3D” view of “Theatre preview”, the “Downstage edge” label now sits inside the stage area so it does not overlap the house seating.",
+
+    "ブラウザの舞台の印刷で、インターネットに接続していないときも、開いた印刷画面の「印刷・PDF」ボタンや ⌘P で印刷を開始できるようにしました。": "When printing the stage from your browser, you can now start printing even while offline. In the open print window, click “Print / PDF” or press ⌘P.",
+
+    "ブラウザを開くときの読み込みを減らし、「受け取った返答」「この劇場をショーへ反映」の影響の表示、舞台の「印刷／PDF」は、必要になったときに読み込むようにしました。": "The browser version now loads less at start-up. “Received replies”, the preview of affected scenes for “Apply this theatre to the show”, and the stage’s “Print / PDF” now load only when needed.",
+
+    "ブラウザの更新が途中で止まったあと、更新を再開するときに、古い版の画面や一部の機能が新しい版に混ざる問題を修正しました。": "Fixed an issue where screens or some features from an older version could carry over into the new version when you tried to resume an update in the browser after an interruption.",
+
     "演者の衣装で「下衣の丈」を選べます。長ズボンやスカートの丈を調整できます。": "In a performer’s costume settings, you can now use “Bottom length” to adjust the length of trousers and skirts.",
 
     "組み込みの劇場で舞台の幅を広げたとき、客席が舞台の中央にそろうようにしました。前の版で作ったショーでは、客席が少し左右に動いて見えることがあります。": "When you increase the stage width in a standard theatre, the house seating now stays centred on the stage. In shows created in an earlier version, the seating may appear slightly farther left or right.",
@@ -8551,4 +8561,21 @@ Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "この機能の画面の版を本体とそろえられなかったため、開いていません。保存済みのショーは変更していません。少し待ってから再試行してください。解決しない時は、保存と控えを確かめてから、ご自分で開き直してください。": "This feature's screen could not be matched to the main app version, so it has not been opened. Your saved show has not been changed. Wait a moment, then try again. If that does not help, check your saves and backups, then reopen the app yourself.",
   "新しい版の準備ができました。この画面はこのまま使えます。保存と控えを確かめてから、ご自分で開き直してください。": "A new version is ready. You can keep using this screen. Check your saves and backups, then reopen the app yourself.",
+});
+
+// Detailed lighting: start a new LX cue.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "新しい LX キュー": "New LX cue",
+  "新しいLXキューの始め方を選びます。": "Choose how to start the new LX cue.",
+  "どれを選んでも、元のキューはそのまま残ります。": "All three options keep the original cue.",
+  "（別案）": " (alternative)",
+  "写すキューを先に選んでください。": "Select the cue you want to copy first.",
+  "まだ LXキュー がありません。「＋ 新規」で始められます。": "No LX cues yet. Start with “+ New”.",
+  "白紙から": "Start from scratch",
+  "機材の配置を残し、すべての灯体を OFF にします。": "Keep the lighting equipment layout and turn all fixtures off.",
+  "いまの明かりを引き継ぐ": "Keep the current lighting appearance",
+  "表示中の明かりだけを写して、次のキューを作ります。": "Copy only the displayed lighting appearance into the next cue.",
+  "別の案として写す": "Copy as an alternative",
+  "{cue} を別の案として写す": "Copy {cue} as an alternative",
+  "明かりと時間を写します。別案は無効・未配置です。": "Copy the lighting appearance and timing. The alternative is disabled and unplaced."
 });

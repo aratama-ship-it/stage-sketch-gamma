@@ -4,12 +4,6 @@
   if (!window.SHOSAI_STAGE_STUDY_OWNER) {
     window.addEventListener('stage-gamma-runtime-ready', initStudyReplyImport, { once: true }); return;
   }
-  const entry = document.getElementById('study-replies-open');
-  if (!entry) return;
-  if (window.GAMMA_BROWSER_PREVIEW?.active) {
-    entry.addEventListener('click', () => window.GAMMA_BROWSER_PREVIEW.showGuide());
-    return;
-  }
   const model = window.SHOSAI_STUDY_REPLY_STORE;
   const store = model.create();
   const labels = new Map();
@@ -235,9 +229,7 @@
     if (!dialog.open) dialog.showModal();
     await reload();
   }
-  entry.addEventListener('click', open);
   function relabel() {
-    entry.textContent = t('受け取った返答');
     if (dialog) {
       dialog.querySelectorAll('[data-reply-label]').forEach(el => {
         // gamma-appearance moves this same Text into gamma-control-text.
@@ -248,6 +240,6 @@
       renderList();
     }
   }
-  relabel();
   new MutationObserver(relabel).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  window.SHOSAI_STUDY_REPLY_IMPORT = Object.freeze({ open });
 })();

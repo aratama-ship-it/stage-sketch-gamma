@@ -4,13 +4,13 @@
 (() => {
   'use strict';
   const ASSETS = Object.freeze({
-    en: 'stage-i18n.js?v=20261214-v0425',
-    'zh-Hans': 'stage-i18n.zh-Hans.js?v=20261214-v0425',
-    'zh-Hant': 'stage-i18n.zh-Hant.js?v=20261214-v0425',
-    ko: 'stage-i18n.ko.js?v=20261214-v0425',
-    prompt: 'stage-prompt-i18n.js?v=20261214-v0425',
-    ui: 'gamma-ui-i18n.js?v=20261214-v0425',
-    uiKo: 'gamma-ui-i18n.ko.js?v=20261214-v0425',
+    en: 'stage-i18n.js?v=20261214-v0426',
+    'zh-Hans': 'stage-i18n.zh-Hans.js?v=20261214-v0426',
+    'zh-Hant': 'stage-i18n.zh-Hant.js?v=20261214-v0426',
+    ko: 'stage-i18n.ko.js?v=20261214-v0426',
+    prompt: 'stage-prompt-i18n.js?v=20261214-v0426',
+    ui: 'gamma-ui-i18n.js?v=20261214-v0426',
+    uiKo: 'gamma-ui-i18n.ko.js?v=20261214-v0426',
   });
   const normalize = code => {
     const value = typeof code === 'string' ? code.trim().replace(/_/g, '-').toLowerCase() : '';

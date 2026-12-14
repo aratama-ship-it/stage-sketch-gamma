@@ -213,6 +213,7 @@
     "stage-plan-fit.js",
     "stage-point-source.js",
     "stage-pose-data.js",
+    "stage-print-export.js",
     "stage-project-backup-store.js",
     "stage-project-bridge.js",
     "stage-project-file.js",

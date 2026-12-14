@@ -1616,6 +1616,24 @@
     (existing || []).forEach((no) => { const v = typeof no === "number" ? no : cueNoValue(no); if (Number.isFinite(v) && v > max) max = v; });
     return cueNoText(Math.floor(max) + 1);
   };
+  function appendLxCue(scene, { id, no, mode, visibleCue, source, suffix, at }) {
+    if (mode === "alternative" && !source) return null;
+    const list = Array.isArray(scene.lxq) ? scene.lxq : [];
+    const seq = list.reduce((max, q) => Math.max(max, finite(q.seq, 0)), 0) + 1;
+    const from = mode === "alternative" ? source.cue : visibleCue;
+    // An empty lighting cue leaves every fixture unlit and uses its normal defaults on first use.
+    const cue = mode === "blank" ? { lights: {}, groups: [] }
+      : JSON.parse(JSON.stringify({ ...from, lights: from?.lights || {}, groups: from?.groups || [] }));
+    const row = { id, seq, no, name: "", trigger: "", at, cue };
+    if (mode === "alternative") {
+      const name = String(source.name || "");
+      row.name = name.slice(0, Math.max(0, 24 - suffix.length)).replace(/[\uD800-\uDBFF]$/, "").trimEnd() + suffix;
+      row.enabled = false;
+      if (source.timing != null) row.timing = JSON.parse(JSON.stringify(source.timing));
+    }
+    scene.lxq = [...list, row];
+    return row;
+  }
   /* a と b の間の番号（小数で挿入）。b が無ければ a の次の整数、a が無ければ b の手前。入らなければ null。 */
   const cueNumberBetween = (a, b) => {
     const va = a === undefined || a === null ? NaN : (typeof a === "number" ? a : cueNoValue(a));
@@ -1654,7 +1672,7 @@
   root.RIG_ENGINE = Object.freeze({
     CURVE_PRESETS, normalizeCurve, curveMap, POLY_MODES, polyPoints, polyTraversal, polyCycleMs, polyAt,
     normalizeTiming, timingProgress, transitionMs, transitionMsFor, DEFAULT_MOTION, aimAngles, panDelta, motionSpeeds, travelMs, aimBetween, blendCues, mixHex, worldToPoint,
-    CUE_NO_RE, cueNoValid, cueNoValue, cueNoText, cueNumberNext, cueNumberBetween, FOLLOW_MODES, normalizeFollow, followDelayMs, cueLit, cueNotation, followText,
+    CUE_NO_RE, cueNoValid, cueNoValue, cueNoText, cueNumberNext, cueNumberBetween, appendLxCue, FOLLOW_MODES, normalizeFollow, followDelayMs, cueLit, cueNotation, followText,
     DEFAULT_DIMS, FLOOR_FIXTURE_Z, SIDE_OFFSET_M, CYC_MOUNT_V, CYC_REACH_MAX, HOUSE_AHEAD_MAX, cycBarSpan, SPEED_PERIOD_MS, PLANE_VALUES, PLANE_LABEL,
     clamp, finite, stagePieceDepth, orderStagePieces,
     isCanopy, canopyLight, newTruss, newFixture, isMoving, isLaser, MIRROR_BALL, isMirrorBall, mirrorBallOf, mirrorBallCentre, mirrorBallAimPoint, mirrorBallTargetOf, beamDegOf, opticalSoftnessOf, beamProfileOf, beamCoreDegOf, BEAM_RANGES, beamClassOf, beamRangeOf, spotRadiusM, spotEllipse, spotFalloff, beamLanding, trussById, trussRow, trussWorld, fixtureWorld,

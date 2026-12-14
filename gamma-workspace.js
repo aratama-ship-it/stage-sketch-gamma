@@ -22,7 +22,7 @@
   const hostUndo=document.getElementById('stage-undo'), hostRedo=document.getElementById('stage-redo');
   let mode='normal', loaded=false;
   // R-4: the page asks the SW for exactly this version before loading the frame.
-  const LIGHT_FRAME_SRC='light-design/index.html?embed=gamma&v=20261214-v0425';
+  const LIGHT_FRAME_SRC='light-design/index.html?embed=gamma&v=20261214-v0426';
   // Per-tab UI memory only: one record per edition path, never part of a show or share.
   const workspaceMemoryKey='gamma:workspace-tab-v1:'+location.pathname;
   const rememberedModes=['normal','light-placement','light-design','venue-setup','script','run-of-show','rehearsal'];
@@ -1568,14 +1568,14 @@
 (() => {
   if (!document.querySelector('[data-panel="assist"]')) return;
   const ops = document.createElement('script');
-  ops.src = 'gamma-assist-ops.js?v=20261214-v0425';
+  ops.src = 'gamma-assist-ops.js?v=20261214-v0426';
   ops.onload = ops.onerror = () => {
     const script = document.createElement('script');
-    script.src = 'gamma-assist.js?v=20261214-v0425';
+    script.src = 'gamma-assist.js?v=20261214-v0426';
     document.body.append(script);
   };
   const extension = document.createElement('script');
-  extension.src = 'gamma-assist-ops2.js?v=20261214-v0425';
+  extension.src = 'gamma-assist-ops2.js?v=20261214-v0426';
   extension.onload = extension.onerror = () => document.body.append(ops);
   document.body.append(extension);
 })();

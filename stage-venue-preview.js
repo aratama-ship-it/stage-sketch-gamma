@@ -185,6 +185,41 @@
     points.forEach((p, i) => i ? context.lineTo(p[0], p[1]) : context.moveTo(p[0], p[1]));
     context.closePath();
   }
+  function drawStageFrontLabel(project, { main, stageY }) {
+    const midX = (main.minX + main.maxX) / 2;
+    const front = project([midX, stageY, main.maxZ]);
+    const end = project([main.maxX, stageY, main.maxZ]);
+    const inside = project([midX, stageY, (main.minZ + main.maxZ) / 2]);
+    let nx = end[1] - front[1], ny = front[0] - end[0];
+    const length = Math.hypot(nx, ny);
+    if (length < 1e-6) {
+      nx = 0; ny = -1;
+    } else {
+      nx /= length; ny /= length;
+      const inward = nx * (inside[0] - front[0]) + ny * (inside[1] - front[1]);
+      // When the floor projects to a line, keep the label above it.
+      if (Math.abs(inward) < 1e-6 ? ny > 0 : inward < 0) { nx = -nx; ny = -ny; }
+    }
+
+    const label = tx('舞台前端');
+    context.font = '11px sans-serif'; context.textAlign = 'center'; context.fillStyle = '#f2ead6';
+    const ink = context.measureText(label);
+    // Clear the projected edge with the whole line of text, including descenders.
+    const horizontal = nx >= 0 ? ink.actualBoundingBoxLeft : ink.actualBoundingBoxRight;
+    const vertical = ny >= 0 ? ink.actualBoundingBoxAscent : ink.actualBoundingBoxDescent;
+    const labelHalfSpan = Math.abs(ny) * Math.max(ink.actualBoundingBoxLeft, ink.actualBoundingBoxRight)
+      + Math.abs(nx) * Math.max(ink.actualBoundingBoxAscent, ink.actualBoundingBoxDescent);
+    let audienceInset = 0;
+    for (const face of projected) {
+      if (face.fill !== '#705349' || !face.vertices.some(p => p[2] >= main.maxZ)) continue;
+      // Front seats can project past the edge, especially when zoomed or viewed from behind.
+      const alongEdge = face.points.map(([x, y]) => -ny * (x - front[0]) + nx * (y - front[1]));
+      if (Math.min(...alongEdge) > labelHalfSpan || Math.max(...alongEdge) < -labelHalfSpan) continue;
+      audienceInset = Math.max(audienceInset, ...face.points.map(([x, y]) => nx * (x - front[0]) + ny * (y - front[1])));
+    }
+    const inset = 6 + audienceInset + Math.abs(nx) * horizontal + Math.abs(ny) * vertical;
+    context.fillText(label, front[0] + nx * inset, front[1] + ny * inset);
+  }
   function draw() {
     if (!visible()) return;
     const start = performance.now(), snapshot = editor.previewSnapshot();
@@ -298,9 +333,7 @@
     context.setLineDash([4, 5]); context.strokeStyle = '#bdb3a4'; context.globalAlpha = .5;
     model.lines.forEach(vertices => { const [p, q] = linePoints(vertices); if (!p || !q) return; context.beginPath(); context.moveTo(p[0], p[1]); context.lineTo(q[0], q[1]); context.stroke(); });
     context.setLineDash([]); context.globalAlpha = 1;
-    const front = project([(model.main.minX + model.main.maxX) / 2, model.stageY, model.main.maxZ]);
-    context.font = '11px sans-serif'; context.textAlign = 'center'; context.fillStyle = '#f2ead6';
-    context.fillText(tx('舞台前端'), front[0], front[1] + 17);
+    drawStageFrontLabel(project, model);
     finishPreviewLoading();
     stats.draws++; stats.faces = model.faces.length;
     stats.lastMs = Math.round((performance.now() - start) * 100) / 100;
