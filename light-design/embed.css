@@ -196,6 +196,17 @@ html[data-gamma-embedded] .gamma-light-state-row {
   flex:0 0 auto; padding:4px 0;
 }
 html[data-gamma-embedded] .gamma-light-state-row[hidden], html[data-gamma-embedded] #gamma-light-save-controls[hidden], html[data-gamma-embedded] #gamma-light-return-saved[hidden], html[data-gamma-embedded] #gamma-light-recovery-notice[hidden] { display:none; }
+/* Reserve two text lines or one action below the legacy lighting notice.
+ * Longer warnings scroll inside the row so the figures keep the same space. */
+html[data-gamma-embedded] .body > #simple-unavailable:not([hidden]) + .gamma-light-state-row {
+  block-size:calc(max(3.2 * var(--fs-4), var(--ctrl-lg)) + 8px);
+  align-content:start;
+  overflow:auto;
+}
+html[data-gamma-embedded] .body > #simple-unavailable:not([hidden]) + .gamma-light-state-row[hidden] {
+  display:flex !important;
+  visibility:hidden;
+}
 html[data-gamma-embedded] :is(#gamma-light-save-status,#gamma-light-simple-draft-preview) {
   flex:1 1 240px; min-width:min(100%,240px); margin:0;
   font-size:var(--fs-4); line-height:1.6; color:var(--milk-dim); overflow-wrap:anywhere;

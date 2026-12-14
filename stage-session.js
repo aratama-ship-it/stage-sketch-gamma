@@ -48,8 +48,14 @@
   const isStaticPages = location.hostname === "aratama-ship-it.github.io"
     && location.pathname.startsWith("/stage-sketch-gamma/");
   if (isStaticPages && els.shareHostNote) {
+    const trial = window.GAMMA_BROWSER_PREVIEW?.active === true;
     const exportAndShare = $("stage-export-and-share");
-    if (exportAndShare && window.GAMMA_BROWSER_PREVIEW?.active === true) exportAndShare.hidden = true;
+    if (trial && exportAndShare) exportAndShare.hidden = true;
+    if (trial && els.shareHostLink) {
+      els.shareHostLink.hidden = true;
+      els.shareHostLink.removeAttribute('href');
+    }
+    if (trial && els.shareHostMigration) els.shareHostMigration.hidden = true;
     els.shareHostNote.hidden = false;
     els.panel.querySelectorAll(".stage-share-study").forEach((section) => {
       section.hidden = true;

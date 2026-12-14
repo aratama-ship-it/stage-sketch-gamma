@@ -621,15 +621,17 @@ function paintFixtureHint(){
  fixtureHintCanvas.hidden=!hooks.paintSimpleFixtureHint(fixtureHintCanvas,button.dataset.fixtureId);
 }
 function bindLocationHint(button,id){
- button.onpointerenter=event=>{if(event.pointerType!=='touch')showLocationHint(id,'hover');else{clearLocationHint();paint();}};
+ button.onpointerenter=event=>{if(event.pointerType!=='touch')showLocationHint(id,'hover');else{clearLocationHint();paintPreview(true);}};
  button.onpointerleave=()=>{if(hoverPartId===id)showLocationHint('','hover');};
- button.onpointerdown=()=>{pointerFocusPartId=id;if(focusPartId){focusPartId='';paint();}};
+ button.onpointerdown=()=>{pointerFocusPartId=id;if(focusPartId){focusPartId='';paintPreview(true);}};
  button.onpointerup=()=>{pointerFocusPartId='';};
  button.onfocus=()=>{if(pointerFocusPartId!==id)showLocationHint(id,'focus');};
  button.onblur=()=>{if(focusPartId===id)showLocationHint('','focus');};
 }
-function showLocationHint(id,kind){if(kind==='hover')hoverPartId=id;else focusPartId=id;paint();}
-function paint(){
+function showLocationHint(id,kind){if(kind==='hover')hoverPartId=id;else focusPartId=id;paintPreview(true);}
+function paint(){paintPreview(false);}
+let plainPreviewWidth=0, plainPreview=null;
+function paintPreview(locationOnly){
  const workLight=$('simple-work-light'),workLightLabel=T('作業灯を消す');
  workLight.firstElementChild.firstElementChild.textContent=workLightLabel;workLight.setAttribute('aria-label',workLightLabel);
  workLight.setAttribute('aria-pressed',String(previewBlackout));
@@ -638,7 +640,32 @@ function paint(){
  hint.hidden=!hinted;
  if(hinted){hint.textContent=T('機材配置')+' · '+T(hinted.name);canvas.setAttribute('aria-describedby',hint.id);}
  else canvas.removeAttribute('aria-describedby');
- if(!active()||!supported()||document.hidden)return;const old={show:state.show,sel:state.sel,solo:state.solo,dim:state.dim,t:state.play.t};try{state.show={...state.show,blackout:previewBlackout,beam:true,performers:true,floor:true,fixtures:false,names:true,path:false,no:false,grid:false};state.sel=new Set();state.solo=false;state.dim=100;state.play.t=state.play.on?old.t:0;const cv=$('simple-front'),source=hooks.drawSimpleFront({pixelWidth:Math.max(1000,cv.clientWidth)*(window.GAMMA_RENDER_RESOLUTION?.factor()||1),cue:draft||saved(),live:!edited&&!mirrorPending(),seat:state.frontSeats?.[previewSeat]||previewSeat,fixtureHintIds:hinted?.fixtureIds||[]});cv.width=source.width;cv.height=source.height;cv.getContext('2d').drawImage(source,0,0);}finally{state.show=old.show;state.sel=old.sel;state.solo=old.solo;state.dim=old.dim;state.play.t=old.t;}
+ const pixelWidth=Math.max(1000,canvas.clientWidth)*(window.GAMMA_RENDER_RESOLUTION?.factor()||1);
+ const visible=active()&&supported()&&!document.hidden;
+ if(!locationOnly||!visible||plainPreviewWidth!==pixelWidth){plainPreview=null;plainPreviewWidth=0;}
+ if(!visible)return;
+ const present=source=>{
+  canvas.width=source.width;canvas.height=source.height;
+  canvas.getContext('2d').drawImage(source,0,0);
+ };
+ // A location-only change can restore the exact underlying frame. Cue, seat,
+ // playback and resize paints invalidate it before drawing their new frame.
+ if(!hinted&&plainPreview){
+  present(plainPreview);plainPreview=null;
+ }else if(hinted||plainPreviewWidth===0){
+  if(hinted&&plainPreviewWidth&&!plainPreview){
+   plainPreview=document.createElement('canvas');
+   plainPreview.width=canvas.width;plainPreview.height=canvas.height;
+   plainPreview.getContext('2d').drawImage(canvas,0,0);
+  }
+  const old={show:state.show,sel:state.sel,solo:state.solo,dim:state.dim,t:state.play.t};
+  try{
+   state.show={...state.show,blackout:previewBlackout,beam:true,performers:true,floor:true,fixtures:false,names:true,path:false,no:false,grid:false};
+   state.sel=new Set();state.solo=false;state.dim=100;state.play.t=state.play.on?old.t:0;
+   present(hooks.drawSimpleFront({pixelWidth,cue:draft||saved(),live:!edited&&!mirrorPending(),seat:state.frontSeats?.[previewSeat]||previewSeat,fixtureHintIds:hinted?.fixtureIds||[]}));
+   if(!hinted)plainPreviewWidth=pixelWidth;
+  }finally{state.show=old.show;state.sel=old.sel;state.solo=old.solo;state.dim=old.dim;state.play.t=old.t;}
+ }
  const marker=$('simple-fixture-hint');if(marker&&!marker.hidden)paintFixtureHint();
 }
 function positionSimpleWarning(){
@@ -1042,9 +1069,9 @@ $('simple-mirror-rotation').onchange=e=>{
 };
 
 adjustmentTemplate=adjustPanel;adjustmentTemplate.remove();
-window.addEventListener('blur',()=>{clearLocationHint();paint();});
+window.addEventListener('blur',()=>{clearLocationHint();paintPreview(true);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearLocationHint();paint();}});
-window.addEventListener('pointercancel',()=>{clearLocationHint();paint();});
+window.addEventListener('pointercancel',()=>{clearLocationHint();paintPreview(true);});
 const stopResolution=window.GAMMA_RENDER_RESOLUTION?.subscribe(paint);window.addEventListener('pagehide',event=>{if(!event.persisted)stopResolution?.();});
 let resize=0;new ResizeObserver(()=>{if(active()&&!resize)resize=requestAnimationFrame(()=>{resize=0;paint();});}).observe($('simple-front'));
 // J1 G-25: presentation only. Read the exact disabling conditions; never change them.

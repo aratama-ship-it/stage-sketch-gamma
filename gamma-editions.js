@@ -240,7 +240,8 @@
       const wasExpired = expired;
       if (identity?.untilMs != null && now() >= Math.max(identity.untilMs,identity.graceUntilMs||0)) expired = true;
       const value = Object.freeze({plan:identity?.displayPlan ?? null, until:identity?.until ?? null,
-        untilMs:identity?.untilMs ?? null, state:expired ? 'expired' : identity ? 'active' : 'unknown'});
+        untilMs:identity?.untilMs ?? null, state:expired ? 'expired' : identity ? 'active' : 'unknown',
+        ...(identity?.billingPending ? {billingPending:true} : {}), ...(identity?.billingProblem ? {billingProblem:true} : {})});
       if (!wasExpired && expired) changed(value);
       return value;
     };
@@ -251,6 +252,18 @@
         // A legacy response cannot erase a deadline already learned for this user.
         if (identity?.user === value.user && value.plan === undefined) return false;
         const plan = value.plan === undefined ? 'company' : normalizePlan(value.plan);
+        // Payment still being confirmed (or its binding failed): view only on every page until a
+        // later reply shows the contract. An older reply for the same user is ignored, as below.
+        if (value.billingPending === true || value.billingProblem === true) {
+          if (!plan) return false;
+          const seen = typeof value.serverTime === 'string' ? Date.parse(value.serverTime) : NaN;
+          if (identity?.user === value.user && Number.isFinite(seen) && seen < server) return false;
+          identity = {until:null, untilMs:0, graceUntilMs:null, plan, displayPlan:null, user:value.user,
+            ...(value.billingProblem === true ? {billingProblem:true} : {billingPending:true})};
+          wall = wallNow(); elapsed = elapsedNow(); sharingDenied = false;
+          server = typeof value.serverTime === 'string' && Number.isFinite(Date.parse(value.serverTime)) ? Date.parse(value.serverTime) : wall;
+          expired = true; changed(read()); return true;
+        }
         const until = parseUntil(value.until);
         if (!plan || !until.ok) return false;
         const observed = typeof value.serverTime === 'string' ? Date.parse(value.serverTime) : NaN;
@@ -284,6 +297,12 @@
   const RELEASE_FEATURES = Object.freeze({countTimeline:false,browserPreview:true,assistTrial:false,rehearsal:false});
   const PREVIEW_NOTICE_FROM = '';
   const PREVIEW_PRICING_URL = 'https://stagesketch.app/#start';
+  const PRODUCT_GUIDE_URL = 'https://app.stagesketch.app/product/';
+  // The embedded preview uses its original copy key for this one action.
+  function previewGuideText(lang, source) {
+    if (source !== '料金を見る') return null;
+    return lang === 'en' ? 'Stage Sketch Gamma' : '舞台スケッチγ';
+  }
   const ALL_TABS = Object.freeze(["normal","venue-setup","light-placement","light-design","script","3d","run-of-show","rehearsal"]);
   const ALL_ON = Object.freeze({idleAreas:true,arrowTool:true,memoTool:true,penTool:true,lightRender:true,fpv:true,timeline:true,audio:true,cues:true,share:true,cueSheet:true,venueLighting:true,scriptEditor:true,formations:true,sceneAlternatives:true,routeTool:true,machinery:true});
   const common = {tabs:ALL_TABS,dropScripts:[],dropStyles:[],features:ALL_ON,hiddenPanels:[]};
@@ -304,12 +323,15 @@
     const scope = contractEdition(contract);
     return pageAllows && (!scope || scope.features[key] === true);
   }
-  const api = Object.freeze({PLANS,PLAN_ALIASES,PLAN_RIGHTS,normalizePlan,parseUntil,entitlementState,featureDecision,createContractAccess,EDITIONS,TAB_BUTTON_IDS,ALL_TABS,RELEASE_FEATURES,PREVIEW_NOTICE_FROM,PREVIEW_PRICING_URL,contractEdition,editionAllows,detect(doc){const key=doc?.querySelector('meta[name="gamma-edition"]')?.content;return EDITIONS[key]?key:"studio";}});
+  const api = Object.freeze({PLANS,PLAN_ALIASES,PLAN_RIGHTS,normalizePlan,parseUntil,entitlementState,featureDecision,createContractAccess,EDITIONS,TAB_BUTTON_IDS,ALL_TABS,RELEASE_FEATURES,PREVIEW_NOTICE_FROM,PREVIEW_PRICING_URL,previewGuideText,contractEdition,editionAllows,detect(doc){const key=doc?.querySelector('meta[name="gamma-edition"]')?.content;return EDITIONS[key]?key:"studio";}});
   if(typeof module!=="undefined" && module.exports) module.exports=api;
   root.GAMMA_EDITIONS=api;
   if(root.document){
     root.document.documentElement.dataset.rehearsalHidden = String(!RELEASE_FEATURES.rehearsal);
-    root.GAMMA_BROWSER_PREVIEW_MODEL?.initialize(root);
+    // The preview bootstrap consumes this URL at initialization; contract recovery keeps its own destination.
+    root.GAMMA_EDITIONS = {...api, PREVIEW_PRICING_URL: PRODUCT_GUIDE_URL};
+    try { root.GAMMA_BROWSER_PREVIEW_MODEL?.initialize(root); }
+    finally { root.GAMMA_EDITIONS = api; }
     const key=api.detect(root.document);
     if(key === "lite" && !root.GAMMA_BROWSER_PREVIEW?.active) { try { if(!localStorage.getItem("gamma:shosai-stage-lang")) { const lang=localStorage.getItem("gamma:run:language"); if(["ja","en"].includes(lang)) localStorage.setItem("gamma:shosai-stage-lang",lang); } } catch (_) {} }
     root.GAMMA_EDITION=key;root.GAMMA_EDITION_FEATURES=EDITIONS[key].features;root.document.documentElement.dataset.gammaEdition=key;}
@@ -545,10 +567,20 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
         return false;
       });
     }
+    // A confirmed denial (this device released, or the contract stopped) belongs to the
+    // session the request started in, not to one token: a renewal of the same session
+    // while the answer was on its way is stopped too. A logout, a form sign-in or
+    // another account since then keeps the newer session. Memory stops at once, before
+    // the receipt lock; the lock only decides whether the receipt records the denial
+    // (persist keeps a newer same-account or another account's receipt as it is).
     function denyIfCurrent(reason,start){
+      if(!sameSession(start))return false;
+      deny(reason,false);
+      if(!cache)return true;
+      const target=cache.token;
       return withReceiptLock(locks,()=>{
-        if(!sameRequest(start))return false;
-        deny(reason);
+        if(!sameSession(start))return false;
+        if(cache?.token===target&&locked&&error===reason)persistDenial(reason);
         return true;
       });
     }
@@ -755,7 +787,18 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
       },
       // Back/forward cache and a tab shown again: check the mark. Returns true as above.
       revisit(){return Boolean(cache)&&dropIfLoggedOut();},
-      checkpoint(){return withReceiptLock(locks,()=>{try{persist();}catch(_){deny('storage');}});},
+      // closing (pagehide, hidden): the lock's callback may never run before the page
+      // goes, so the time anchor is written at once, but only over the receipt of this
+      // very grant (same account, token and sequence). The locked write follows as before.
+      checkpoint({closing=false}={}){
+        if(closing&&cache){
+          try{
+            const stored=readStored();
+            if(stored?.account===cache.account&&stored.token===cache.token&&stored.seq===cache.seq)persist();
+          }catch(_){/* The locked write below handles storage failures. */}
+        }
+        return withReceiptLock(locks,()=>{try{persist();}catch(_){deny('storage');}});
+      },
       decision(){return {allowed:read().state==='licensed'||state==='legacy',reason:error||'license-required'};},
       remaining(){read();return claims&&!locked?Math.max(0,accessUntil(claims)-now()):null;},
       needsCheck(){return !!claims?.paymentIssue||!!(claims&&renewalGraceUntil(claims))||!claims||locked||read().state!=='licensed';},
@@ -832,6 +875,10 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     'authentication':'もう一度ログインして契約を確認してください。',
     'admin':'この設定は管理者だけが変更できます。',
     'revoked':'この端末の登録を解除しました。閲覧と書き出しは使えます。',
+    // Provisional wording (owner choice B 2026-12-13; the copy itself is still 案).
+    'billing-pending':'お支払いを確認しています。確認が済むまで閲覧のみです。確認後に編集できます。データはそのまま残ります。',
+    // Provisional wording: the account binding failed and needs support (not a pending payment).
+    'billing-problem':'お支払いの手続きに問題があります。閲覧と書き出しは使えます。データはそのまま残ります。support@stagesketch.app までお問い合わせください。',
     // Provisional wording pending the owner's review.
     'invalid-license':'契約を確認できませんでした。ページを再読み込みしても変わらない場合は、support@stagesketch.app までご連絡ください。閲覧・書き出しと入力済みの内容は保持しています。',
     // stream S: provisional copy pending the owner's wording review.
@@ -1004,6 +1051,9 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
       if(config.required)access.networkFailure();else access.deny('license-unavailable');
     }
     if(mode==='required'&&!config.required){lastError='license-unavailable';access.deny(lastError);}
+    // whoami says the payment is still being confirmed: say so instead of a stopped contract.
+    if(config.required===true&&(identity?.billingPending===true||identity?.billingProblem===true)&&identity.user&&!access?.decision().allowed
+      &&lastError!==renewalRejected){lastError=identity.billingProblem===true?'billing-problem':'billing-pending';render();notifyChange();}
   }
   function signInRequired(r=read(),{confirmedLogoutOnly=false}={}){
     if(!configurationReady||unreadable||setupIncomplete||logoutFailed||r.user||sessionUser
@@ -1162,19 +1212,8 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
       passwordStatus=document.createElement('p');passwordStatus.setAttribute('role','status');passwordStatus.hidden=true;
       const dialog=document.querySelector('#stage-prefs-modal');
       const settingsVisible=()=>!dialog?.hidden&&!parent.hidden;
-      let mode=0, savedAccount='', formVersion=0, metadataRequest;
-      let inputVersion=0, usePending=false, forgetPending=false;
-      let savedPasswordTicket;
-
-      function setSavedPasswordTicket(ticket){
-        savedPasswordTicket=ticket;
-        eye.disabled=Boolean(ticket);
-      }
-      function clearFilledPassword(){
-        pass.el.value='';
-        setPasswordVisibility(false);
-        setSavedPasswordTicket(undefined);
-      }
+      let mode=0, savedAccount='', metadataRequest;
+      let inputVersion=0, forgetPending=false;
       refreshSavedPassword=async({prefill=false}={})=>{
         if(!mode)return;
         const readVersion=inputVersion;
@@ -1190,32 +1229,9 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
         }
         render();
       };
-      const usePassword=button('保存したパスワードを使う',async()=>{
-        if(usePending||signIn.disabled||usePassword.hidden||!settingsVisible())return;
-        const version=formVersion, edit=inputVersion, account=savedAccount;
-        if(savedPasswordTicket)clearFilledPassword();
-        passwordStorageFailure='';
-        usePending=true;render();
-        try{
-          const result=await request('read-saved-password',{account});
-          if(version!==formVersion||edit!==inputVersion||account!==user.el.value||login.hidden||!settingsVisible())return;
-          if(typeof result?.password==='string'&&result.password&&typeof result.ticket==='string'&&result.ticket){
-            clearFilledPassword();
-            pass.el.value=result.password;
-            setSavedPasswordTicket(result.ticket);
-            remember.checked=true;
-          }
-        }catch(_){
-          if(version===formVersion&&edit===inputVersion&&account===user.el.value&&settingsVisible())passwordStorageFailure='read';
-        }finally{
-          usePending=false;render();
-        }
-      });
-      usePassword.hidden=true;loginActions.append(usePassword);
       forgetPassword=button('保存したパスワードを消す',async()=>{
         if(forgetPassword.disabled||forgetPassword.hidden||!settingsVisible())return;
-        forgetPending=true;formVersion++;metadataRequest=undefined;passwordStorageFailure='';
-        if(savedPasswordTicket)clearFilledPassword();
+        forgetPending=true;metadataRequest=undefined;passwordStorageFailure='';
         render();
         try{
           await request('forget-saved-password');
@@ -1228,27 +1244,21 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
         }
       });
       forgetPassword.id='stage-license-forget-password';forgetPassword.hidden=true;
-      user.el.addEventListener('input',()=>{
-        inputVersion++;if(savedPasswordTicket)clearFilledPassword();render();
-      });
-      pass.el.addEventListener('input',()=>{inputVersion++;setSavedPasswordTicket(undefined);});
+      user.el.addEventListener('input',()=>{inputVersion++;});
+      pass.el.addEventListener('input',()=>{inputVersion++;});
       prepareSavedPasswordLogin=credentials=>{
         inputVersion++;
-        credentials.rememberPassword=remember.checked;
-        if(savedPasswordTicket)credentials.savedPasswordTicket=savedPasswordTicket;
-        setSavedPasswordTicket(undefined);
+        if(credentials.pass)credentials.rememberPassword=remember.checked;
         passwordStorageFailure='';
       };
       renderSavedPassword=unavailable=>{
         const nextMode=!unavailable&&settingsVisible()?(login.hidden?1:2):0;
         if(nextMode!==mode){
-          mode=nextMode;formVersion++;metadataRequest=undefined;
-          remember.checked=false;clearFilledPassword();
+          mode=nextMode;metadataRequest=undefined;
+          remember.checked=false;pass.el.value='';setPasswordVisibility(false);
           if(mode)void refreshSavedPassword({prefill:mode===2});
           else {savedAccount='';passwordStorageFailure='';}
         }
-        usePassword.hidden=mode!==2||!savedAccount||user.el.value!==savedAccount;
-        usePassword.disabled=usePending||signIn.disabled||forgetPending;
         forgetPassword.hidden=!mode||savedAccount==='';
         forgetPassword.disabled=forgetPending||signIn.disabled;
         let storageNotice='';
@@ -1285,8 +1295,11 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
         root.dispatchEvent(new Event('gamma-license-change'));
         if(!box.hidden&&!check.hidden&&document.activeElement===signIn)check.focus();
       }catch(error){
-        const native=typeof root.stageSketchBridge?.licenseRequest==='function';
-        loginError=Object.hasOwn(loginErrors,error?.message)?error.message:(native?'authentication':'default');
+        if(prepareSavedPasswordLogin&&error?.message==='saved-password-read')passwordStorageFailure='read';
+        else {
+          const native=typeof root.stageSketchBridge?.licenseRequest==='function';
+          loginError=Object.hasOwn(loginErrors,error?.message)?error.message:(native?'authentication':'default');
+        }
         render();pass.el.focus();
       }finally{
         credentials.pass='';signIn.disabled=false;text(signIn,'ログイン');
@@ -1361,7 +1374,7 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     if(languageRow)languageRow.after(box);else parent.append(box);
     ui={status,accountSettings,date,login,actions,card,details,operationStatus,alert,eye,password:pass.el,renderSavedPassword};render();
   }
-  root.GAMMA_LICENSE=Object.freeze({read,decision:()=>access?.decision()||{allowed:!config.required},remaining:()=>access?.remaining()??null,needsCheck:()=>access?.needsCheck()??true,initialize,renew,observeIdentity,message,signInRequired,paymentRecovery,signedInAccount,mount});
+  root.GAMMA_LICENSE=Object.freeze({read,billingPending:()=>lastError==='billing-pending',billingProblem:()=>lastError==='billing-problem',decision:()=>access?.decision()||{allowed:!config.required},remaining:()=>access?.remaining()??null,needsCheck:()=>access?.needsCheck()??true,initialize,renew,observeIdentity,message,signInRequired,paymentRecovery,signedInAccount,mount});
   document.addEventListener('DOMContentLoaded',render,{once:true});
   // Logged out by another tab: the signed-in name goes too, so the login form shows.
   // After a form sign-in, only a logout placed later (a different mark id) does so.
@@ -1371,7 +1384,7 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     sessionUser='';loginMark=undefined;render();
   }
   root.addEventListener('focus',()=>{loggedOutElsewhere(access?.revisit?.());if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});});
-  root.addEventListener('pagehide',()=>access?.checkpoint());
+  root.addEventListener('pagehide',()=>access?.checkpoint({closing:true}));
   // A page restored from the back/forward cache missed storage events meanwhile.
   root.addEventListener('pageshow',event=>{if(event.persisted)loggedOutElsewhere(access?.revisit?.());});
   root.addEventListener('storage',event=>{
@@ -1379,7 +1392,7 @@ if (!globalThis.GAMMA_LICENSE_CONFIG) globalThis.GAMMA_LICENSE_CONFIG = Object.f
     if(unreadable)return;
     if(event.storageArea===root.localStorage)loggedOutElsewhere(access?.storageChanged(event.key,event.newValue));
   });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)access?.checkpoint();else {loggedOutElsewhere(access?.revisit?.());render();if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)access?.checkpoint({closing:true});else {loggedOutElsewhere(access?.revisit?.());render();if(read().paymentIssue||read().paymentEnded)void renew({explicit:true});}});
   root.addEventListener('gamma-license-change',render);
 })(globalThis);
 

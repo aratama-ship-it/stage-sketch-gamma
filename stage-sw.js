@@ -1,200 +1,200 @@
 // v81以前のWorkerはpwa名前空間の他世代をすべて消すため、更新先を分離する。
-const CACHE_NAME = "stage-sketch-gamma-shell-v716";
+const CACHE_NAME = "stage-sketch-gamma-shell-v729";
 // BEGIN GENERATED SHELL (node tools/asset-ledger.mjs --write-sw)
 const APP_SHELL_CORE = [
   "./assets/brand/logo-jp-gamma-inline-white.svg",
   "./company.html",
-  "./docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261213-v0424",
-  "./download/subscriber-guidance.js",
-  "./field-frame.html?v=20261213-v0424",
-  "./gamma-appearance.js?v=20261213-v0424",
+  "./docs/light-panel-migration-2026-09-13/light-panel-migration.js?v=20261214-v0425",
+  "./field-frame.html?v=20261214-v0425",
+  "./gamma-appearance.js?v=20261214-v0425",
   "./gamma-assist-check-core.js",
-  "./gamma-assist-check-core.js?v=20261213-v0424",
+  "./gamma-assist-check-core.js?v=20261214-v0425",
   "./gamma-assist-check.css",
-  "./gamma-assist-check.css?v=20261213-v0424",
+  "./gamma-assist-check.css?v=20261214-v0425",
   "./gamma-assist-check.js",
-  "./gamma-assist-check.js?v=20261213-v0424",
-  "./gamma-assist-ops.js?v=20261213-v0424",
-  "./gamma-assist-ops2.js?v=20261213-v0424",
-  "./gamma-assist-pair-contract.js?v=20261213-v0424",
+  "./gamma-assist-check.js?v=20261214-v0425",
+  "./gamma-assist-ops.js?v=20261214-v0425",
+  "./gamma-assist-ops2.js?v=20261214-v0425",
+  "./gamma-assist-pair-contract.js?v=20261214-v0425",
   "./gamma-assist-pair-ui.js",
-  "./gamma-assist-pair-ui.js?v=20261213-v0424",
+  "./gamma-assist-pair-ui.js?v=20261214-v0425",
   "./gamma-assist-pair.js",
-  "./gamma-assist-pair.js?v=20261213-v0424",
-  "./gamma-assist.css?v=20261213-v0424",
-  "./gamma-assist.js?v=20261213-v0424",
-  "./gamma-editions.js?v=20261213-v0424",
-  "./gamma-feature-search.js?v=20261213-v0424",
-  "./gamma-formation-model.js?v=20261213-v0424",
-  "./gamma-formation-presets.js?v=20261213-v0424",
-  "./gamma-formation.css?v=20261213-v0424",
-  "./gamma-formation.js?v=20261213-v0424",
-  "./gamma-header-fit.js?v=20261213-v0424",
-  "./gamma-light-cue-overlay.js?v=20261213-v0424",
-  "./gamma-light-model.js?v=20261213-v0424",
-  "./gamma-link-issuer.js?v=20261213-v0424",
-  "./gamma-mobile.css?v=20261213-v0424",
-  "./gamma-mobile.js?v=20261213-v0424",
-  "./gamma-number-scrub.js?v=20261213-v0424",
-  "./gamma-range-fields.js?v=20261213-v0424",
-  "./gamma-render-resolution.js?v=20261213-v0424",
-  "./gamma-select.css?v=20261213-v0424",
-  "./gamma-ui-i18n.js?v=20261213-v0424",
-  "./gamma-ui-tokens.css?v=20261213-v0424",
-  "./gamma-ui.js?v=20261213-v0424",
-  "./gamma-undo-owner.js?v=20261213-v0424",
-  "./gamma-workspace.js?v=20261213-v0424",
-  "./gamma.css?v=20261213-v0424",
+  "./gamma-assist-pair.js?v=20261214-v0425",
+  "./gamma-assist.css?v=20261214-v0425",
+  "./gamma-assist.js?v=20261214-v0425",
+  "./gamma-editions.js?v=20261214-v0425",
+  "./gamma-feature-search.js?v=20261214-v0425",
+  "./gamma-formation-model.js?v=20261214-v0425",
+  "./gamma-formation-presets.js?v=20261214-v0425",
+  "./gamma-formation.css?v=20261214-v0425",
+  "./gamma-formation.js?v=20261214-v0425",
+  "./gamma-header-fit.js?v=20261214-v0425",
+  "./gamma-light-cue-overlay.js?v=20261214-v0425",
+  "./gamma-light-model.js?v=20261214-v0425",
+  "./gamma-link-issuer.js?v=20261214-v0425",
+  "./gamma-mobile.css?v=20261214-v0425",
+  "./gamma-mobile.js?v=20261214-v0425",
+  "./gamma-number-scrub.js?v=20261214-v0425",
+  "./gamma-range-fields.js?v=20261214-v0425",
+  "./gamma-render-resolution.js?v=20261214-v0425",
+  "./gamma-select.css?v=20261214-v0425",
+  "./gamma-ui-i18n.js?v=20261214-v0425",
+  "./gamma-ui-tokens.css?v=20261214-v0425",
+  "./gamma-ui.js?v=20261214-v0425",
+  "./gamma-undo-owner.js?v=20261214-v0425",
+  "./gamma-workspace.js?v=20261214-v0425",
+  "./gamma.css?v=20261214-v0425",
   "./icons/stage-sketch-180.png",
   "./icons/stage-sketch-192.png",
   "./icons/stage-sketch-512.png",
-  "./light-design/laser-effects.js?v=20261213-v0424",
-  "./light-design/rig-engine.js?v=20261213-v0424",
-  "./light-design/simple-lighting-model.js?v=20261213-v0424",
+  "./light-design/laser-effects.js?v=20261214-v0425",
+  "./light-design/rig-engine.js?v=20261214-v0425",
+  "./light-design/simple-lighting-model.js?v=20261214-v0425",
   "./manual-gamma/booklet.js",
   "./manual-gamma/edition-scope.js",
-  "./manual-gamma/edition-scope.js?v=20261213-v0424",
-  "./manual-gamma/manual-content.js?v=20261213-v0424",
-  "./manual-gamma/manual-meta.js?v=20261213-v0424",
-  "./public/ai-json/AI_MANUAL_ja.md?v=20261213-v0424",
-  "./public/ai-json/ai-json-check.browser.js?v=20261213-v0424",
-  "./run-of-show/timing.js?v=20261213-v0424",
+  "./manual-gamma/edition-scope.js?v=20261214-v0425",
+  "./manual-gamma/manual-content.js?v=20261214-v0425",
+  "./manual-gamma/manual-meta.js?v=20261214-v0425",
+  "./public/ai-json/AI_MANUAL_ja.md?v=20261214-v0425",
+  "./public/ai-json/ai-json-check.browser.js?v=20261214-v0425",
+  "./run-of-show/timing.js?v=20261214-v0425",
   "./run.html",
-  "./stage-audio-store.js?v=20261213-v0424",
-  "./stage-backup-notice.js?v=20261213-v0424",
-  "./stage-call-grid.js?v=20261213-v0424",
-  "./stage-cue-sheet.js?v=20261213-v0424",
-  "./stage-data-safety.js?v=20261213-v0424",
+  "./stage-audio-store.js?v=20261214-v0425",
+  "./stage-backup-notice.js?v=20261214-v0425",
+  "./stage-call-grid.js?v=20261214-v0425",
+  "./stage-cue-sheet.js?v=20261214-v0425",
+  "./stage-data-safety.js?v=20261214-v0425",
   "./stage-distribution-differences.js",
-  "./stage-element-refs.js?v=20261213-v0424",
-  "./stage-field-run-checkpoint.js?v=20261213-v0424",
-  "./stage-field-run-console.js?v=20261213-v0424",
-  "./stage-field-run-frame.js?v=20261213-v0424",
-  "./stage-field-run-model.js?v=20261213-v0424",
-  "./stage-field-run-package.js?v=20261213-v0424",
-  "./stage-field-run-store.js?v=20261213-v0424",
-  "./stage-field-run-transport.js?v=20261213-v0424",
-  "./stage-field-run.css?v=20261213-v0424",
+  "./stage-element-refs.js?v=20261214-v0425",
+  "./stage-field-run-checkpoint.js?v=20261214-v0425",
+  "./stage-field-run-console.js?v=20261214-v0425",
+  "./stage-field-run-frame.js?v=20261214-v0425",
+  "./stage-field-run-model.js?v=20261214-v0425",
+  "./stage-field-run-package.js?v=20261214-v0425",
+  "./stage-field-run-store.js?v=20261214-v0425",
+  "./stage-field-run-transport.js?v=20261214-v0425",
+  "./stage-field-run.css?v=20261214-v0425",
   "./stage-file-autosave.js",
-  "./stage-file-autosave.js?v=20261213-v0424",
-  "./stage-first-person-loader.js?v=20261213-v0424",
-  "./stage-fixture-body.js?v=20261213-v0424",
-  "./stage-front-shape.js?v=20261213-v0424",
-  "./stage-i18n.ja.js?v=20261213-v0424",
-  "./stage-i18n.js?v=20261213-v0424",
-  "./stage-idle-motion.js?v=20261213-v0424",
-  "./stage-jog-reference.js?v=20261213-v0424",
-  "./stage-language-loader.js?v=20261213-v0424",
-  "./stage-large-project-store.js?v=20261213-v0424",
-  "./stage-light-eval.js?v=20261213-v0424",
-  "./stage-light-panel-import.js?v=20261213-v0424",
-  "./stage-light-receiver.js?v=20261213-v0424",
-  "./stage-light-render.js?v=20261213-v0424",
-  "./stage-light-schedule.js?v=20261213-v0424",
-  "./stage-lighting-plan-overlay.js?v=20261213-v0424",
-  "./stage-lighting-plans.js?v=20261213-v0424",
-  "./stage-machinery.js?v=20261213-v0424",
-  "./stage-metrics.js?v=20261213-v0424",
-  "./stage-music-cues.js?v=20261213-v0424",
-  "./stage-panel-bottom.css?v=20261213-v0424",
-  "./stage-panel-columns.css?v=20261213-v0424",
-  "./stage-performer-body.js?v=20261213-v0424",
-  "./stage-performer-contour.js?v=20261213-v0424",
-  "./stage-performer-motion.js?v=20261213-v0424",
-  "./stage-plan-fit.js?v=20261213-v0424",
-  "./stage-point-source.js?v=20261213-v0424",
-  "./stage-pose-data.js?v=20261213-v0424",
-  "./stage-project-backup-store.js?v=20261213-v0424",
-  "./stage-project-bridge.js?v=20261213-v0424",
-  "./stage-project-file.js?v=20261213-v0424",
-  "./stage-project-library.js?v=20261213-v0424",
-  "./stage-prompt-i18n.js?v=20261213-v0424",
-  "./stage-prop-shapes.js?v=20261213-v0424",
-  "./stage-pwa.js?v=20261213-v0424",
-  "./stage-q-link-model.js?v=20261213-v0424",
-  "./stage-q-link-owner.js?v=20261213-v0424",
-  "./stage-q-link.css?v=20261213-v0424",
-  "./stage-rehearsal-export.js?v=20261213-v0424",
-  "./stage-reorder-motion.js?v=20261213-v0424",
-  "./stage-reorder-warning.js?v=20261213-v0424",
-  "./stage-run-of-show-distribution.js?v=20261213-v0424",
-  "./stage-run-of-show-files.js?v=20261213-v0424",
-  "./stage-run-of-show-model.js?v=20261213-v0424",
-  "./stage-run-of-show-pane.js?v=20261213-v0424",
-  "./stage-run-of-show.css?v=20261213-v0424",
-  "./stage-runtime.js?v=20261213-v0424",
-  "./stage-samples/catalog.js?v=20261213-v0424",
-  "./stage-samples/index.js?v=20261213-v0424",
-  "./stage-save-lifecycle.js?v=20261213-v0424",
-  "./stage-scene-alternatives-ui.js?v=20261213-v0424",
-  "./stage-scene-alternatives.css?v=20261213-v0424",
-  "./stage-scene-alternatives.js?v=20261213-v0424",
-  "./stage-scrim.js?v=20261213-v0424",
-  "./stage-script-editor.css?v=20261213-v0424",
-  "./stage-script-editor.js?v=20261213-v0424",
-  "./stage-session.js?v=20261213-v0424",
-  "./stage-set-builder.js?v=20261213-v0424",
-  "./stage-set-model.js?v=20261213-v0424",
-  "./stage-shortcuts.js?v=20261213-v0424",
-  "./stage-show-overview.css?v=20261213-v0424",
-  "./stage-show-overview.js?v=20261213-v0424",
-  "./stage-sketch.js?v=20261213-v0424",
+  "./stage-file-autosave.js?v=20261214-v0425",
+  "./stage-first-person-loader.js?v=20261214-v0425",
+  "./stage-fixture-body.js?v=20261214-v0425",
+  "./stage-front-shape.js?v=20261214-v0425",
+  "./stage-i18n.ja.js?v=20261214-v0425",
+  "./stage-i18n.js?v=20261214-v0425",
+  "./stage-idle-motion.js?v=20261214-v0425",
+  "./stage-jog-reference.js?v=20261214-v0425",
+  "./stage-language-loader.js?v=20261214-v0425",
+  "./stage-large-project-store.js?v=20261214-v0425",
+  "./stage-light-eval.js?v=20261214-v0425",
+  "./stage-light-panel-import.js?v=20261214-v0425",
+  "./stage-light-receiver.js?v=20261214-v0425",
+  "./stage-light-render.js?v=20261214-v0425",
+  "./stage-light-schedule.js?v=20261214-v0425",
+  "./stage-lighting-plan-overlay.js?v=20261214-v0425",
+  "./stage-lighting-plans.js?v=20261214-v0425",
+  "./stage-machinery.js?v=20261214-v0425",
+  "./stage-metrics.js?v=20261214-v0425",
+  "./stage-music-cues.js?v=20261214-v0425",
+  "./stage-panel-bottom.css?v=20261214-v0425",
+  "./stage-panel-columns.css?v=20261214-v0425",
+  "./stage-performer-body.js?v=20261214-v0425",
+  "./stage-performer-contour.js?v=20261214-v0425",
+  "./stage-performer-motion.js?v=20261214-v0425",
+  "./stage-plan-fit.js?v=20261214-v0425",
+  "./stage-point-source.js?v=20261214-v0425",
+  "./stage-pose-data.js?v=20261214-v0425",
+  "./stage-project-backup-store.js?v=20261214-v0425",
+  "./stage-project-bridge.js?v=20261214-v0425",
+  "./stage-project-file.js?v=20261214-v0425",
+  "./stage-project-library.js?v=20261214-v0425",
+  "./stage-prompt-i18n.js?v=20261214-v0425",
+  "./stage-prop-shapes.js?v=20261214-v0425",
+  "./stage-pwa.js?v=20261214-v0425",
+  "./stage-q-link-model.js?v=20261214-v0425",
+  "./stage-q-link-owner.js?v=20261214-v0425",
+  "./stage-q-link.css?v=20261214-v0425",
+  "./stage-refusal.js?v=20261214-v0425",
+  "./stage-rehearsal-export.js?v=20261214-v0425",
+  "./stage-reorder-motion.js?v=20261214-v0425",
+  "./stage-reorder-warning.js?v=20261214-v0425",
+  "./stage-run-of-show-distribution.js?v=20261214-v0425",
+  "./stage-run-of-show-files.js?v=20261214-v0425",
+  "./stage-run-of-show-model.js?v=20261214-v0425",
+  "./stage-run-of-show-pane.js?v=20261214-v0425",
+  "./stage-run-of-show.css?v=20261214-v0425",
+  "./stage-runtime.js?v=20261214-v0425",
+  "./stage-samples/catalog.js?v=20261214-v0425",
+  "./stage-samples/index.js?v=20261214-v0425",
+  "./stage-save-lifecycle.js?v=20261214-v0425",
+  "./stage-scene-alternatives-ui.js?v=20261214-v0425",
+  "./stage-scene-alternatives.css?v=20261214-v0425",
+  "./stage-scene-alternatives.js?v=20261214-v0425",
+  "./stage-scrim.js?v=20261214-v0425",
+  "./stage-script-editor.css?v=20261214-v0425",
+  "./stage-script-editor.js?v=20261214-v0425",
+  "./stage-session.js?v=20261214-v0425",
+  "./stage-set-builder.js?v=20261214-v0425",
+  "./stage-set-model.js?v=20261214-v0425",
+  "./stage-shortcuts.js?v=20261214-v0425",
+  "./stage-show-overview.css?v=20261214-v0425",
+  "./stage-show-overview.js?v=20261214-v0425",
+  "./stage-sketch.js?v=20261214-v0425",
   "./stage-sketch.webmanifest",
-  "./stage-storage-codec.js?v=20261213-v0424",
-  "./stage-storage-hygiene.js?v=20261213-v0424",
-  "./stage-storage-pressure.js?v=20261213-v0424",
-  "./stage-storage-recovery.js?v=20261213-v0424",
-  "./stage-study-export.js?v=20261213-v0424",
-  "./stage-study-owner.js?v=20261213-v0424",
-  "./stage-study-pen.js?v=20261213-v0424",
-  "./stage-study-reply-import.js?v=20261213-v0424",
-  "./stage-study-reply-store.js?v=20261213-v0424",
-  "./stage-study-reply.js?v=20261213-v0424",
+  "./stage-storage-codec.js?v=20261214-v0425",
+  "./stage-storage-hygiene.js?v=20261214-v0425",
+  "./stage-storage-pressure.js?v=20261214-v0425",
+  "./stage-storage-recovery.js?v=20261214-v0425",
+  "./stage-study-export.js?v=20261214-v0425",
+  "./stage-study-owner.js?v=20261214-v0425",
+  "./stage-study-pen.js?v=20261214-v0425",
+  "./stage-study-reply-import.js?v=20261214-v0425",
+  "./stage-study-reply-store.js?v=20261214-v0425",
+  "./stage-study-reply.js?v=20261214-v0425",
   "./stage-study-scene-keys.js",
-  "./stage-study-sticky.js?v=20261213-v0424",
-  "./stage-study.css?v=20261213-v0424",
-  "./stage-time-domain.js?v=20261213-v0424",
-  "./stage-timecode.css?v=20261213-v0424",
-  "./stage-timecode.js?v=20261213-v0424",
-  "./stage-timeline.js?v=20261213-v0424",
-  "./stage-tool-themes.js?v=20261213-v0424",
-  "./stage-usage.js?v=20261213-v0424",
-  "./stage-venue-curtains.js?v=20261213-v0424",
-  "./stage-venue-editor.js?v=20261213-v0424",
-  "./stage-venue-lines.js?v=20261213-v0424",
-  "./stage-venue-preview.css?v=20261213-v0424",
-  "./stage-venue-preview.js?v=20261213-v0424",
-  "./stage-venue-report.js?v=20261213-v0424",
-  "./stage-venue-underlay.js?v=20261213-v0424",
-  "./stage-venue-viewpoints.css?v=20261213-v0424",
-  "./stage-venue-viewpoints.js?v=20261213-v0424",
-  "./stage-venues.js?v=20261213-v0424",
-  "./stage-virtual-room.js?v=20261213-v0424",
-  "./stage-vox-panel.css?v=20261213-v0424",
-  "./stage-vox-panel.js?v=20261213-v0424",
-  "./stage-web-analytics.js?v=20261213-v0424",
-  "./stage-welcome.css?v=20261213-v0424",
-  "./stage-welcome.js?v=20261213-v0424",
+  "./stage-study-sticky.js?v=20261214-v0425",
+  "./stage-study.css?v=20261214-v0425",
+  "./stage-time-domain.js?v=20261214-v0425",
+  "./stage-timecode.css?v=20261214-v0425",
+  "./stage-timecode.js?v=20261214-v0425",
+  "./stage-timeline.js?v=20261214-v0425",
+  "./stage-tool-themes.js?v=20261214-v0425",
+  "./stage-usage.js?v=20261214-v0425",
+  "./stage-venue-curtains.js?v=20261214-v0425",
+  "./stage-venue-editor.js?v=20261214-v0425",
+  "./stage-venue-lines.js?v=20261214-v0425",
+  "./stage-venue-preview.css?v=20261214-v0425",
+  "./stage-venue-preview.js?v=20261214-v0425",
+  "./stage-venue-report.js?v=20261214-v0425",
+  "./stage-venue-underlay.js?v=20261214-v0425",
+  "./stage-venue-viewpoints.css?v=20261214-v0425",
+  "./stage-venue-viewpoints.js?v=20261214-v0425",
+  "./stage-venues.js?v=20261214-v0425",
+  "./stage-virtual-room.js?v=20261214-v0425",
+  "./stage-vox-panel.css?v=20261214-v0425",
+  "./stage-vox-panel.js?v=20261214-v0425",
+  "./stage-web-analytics.js?v=20261214-v0425",
+  "./stage-welcome.css?v=20261214-v0425",
+  "./stage-welcome.js?v=20261214-v0425",
   "./stage.html",
-  "./storage-recovery-ui.js?v=20261213-v0424",
+  "./storage-recovery-ui.js?v=20261214-v0425",
   "./storage-recovery.html",
-  "./style.css?v=20261213-v0424",
+  "./style.css?v=20261214-v0425",
   "./stage-bundle-head-runtime.85edb29ecfa311014d2a5f89f84119ff653839fa44934def1c012a98ee949efb.js",
-  "./stage-bundle-head-edition.1549cb3ae518fa2a0e98cbd005a068db4e945225e6dfd6cda9097cfa4cbc9a74.js",
+  "./stage-bundle-head-edition.f0d9e5d1d565912adeefb578db83b76ee3e1789a89240b80660c1c06c3b97b51.js",
   "./stage-bundle-head-light.97a059967d9e4417626aa854852f1e1f328f0bce9533e66c1a0c8f95f2685162.js",
-  "./stage-bundle-body-before-manual.48ca76aaf6e60171933be37f5515f7567efd712e1ebb4f3d70a1d284e4805af5.js",
+  "./stage-bundle-body-before-manual.3c044fd765c7375ed12fbb28a62da0b2fbafbb801853f1dd5e31e6b5f78729b6.js",
   "./stage-bundle-manual-scope.0537abee0b7acb692a76a4ed031825da3d1dc47c68cd17fe0346015a0099b5c3.js",
-  "./stage-bundle-manual-meta.a0eb6748b3e493ba8ca0d7da98d91de9be2019733ec71cecb3aa80fcc4fa6216.js",
-  "./stage-bundle-body-before-language-1.45cbbe90a6d9a68a352adacf31020aa83d1adfc06a5898bf64caaf346fbc7b70.js",
+  "./stage-bundle-manual-meta.8aeef83a092811dc07db2adf6ab651cda480a7fe80b05fc355f7ad4a2d92aa69.js",
+  "./stage-bundle-body-before-language-1.d06a32a8a508fe1e6fcd9e749609c4be769dc6ddef9b1b37cd13a0591e4129fd.js",
   "./stage-bundle-body-before-language-2.3492c318153e08fbb3e30146a1fd7baeebbe38f5aed4a0f33210252f8145c602.js",
   "./stage-bundle-body-before-language-3.c3670eb37f9d06bbbed5d20727e22425b240c3b11f1c307a25522992c463b603.js",
-  "./stage-bundle-language-loader.9630af5388c4c59974cafe420f4b58e5b756a67e08a2767ade3248a14d598b8f.js",
-  "./stage-bundle-body-after-language.0626ddf56a00c11bf4472c672906874e89031b061eae5b72b66be425b7923f19.js",
-  "./stage-bundle-body-after-field-css-1.a800204d255fb51c5f19e6ce4b7ccd8a8d479950032c8bd3a0234fbd3898c4be.js",
+  "./stage-bundle-language-loader.e353cc559805d68fc6e8e97fd69f19b914755e07b967f653ca398e266d9d809b.js",
+  "./stage-bundle-body-after-language.70f7b816212de85dafe579fc311cb121159749ef0cb51797ca9ab7acc74e4816.js",
+  "./stage-bundle-body-after-field-css-1.21dda03a5eab1d758aea7185220b971b5eaadad8145d9210903c241e48bf2571.js",
   "./stage-bundle-body-after-field-css-2.bec39f12e3df29b217a67942679c238c6c9224b1e0a770049eaef90e5df79eb0.js",
   "./stage-bundle-body-after-field-css-3.80fb1161611b5e9a2dfbb855101ff8198e9bfc48c57f13ddc03e148e58dec66c.js",
   "./stage-bundle-base.a29b6e9b503758e9a82c4fdcefc3613d3cc0621aeb8c79d17f6e1af4b59d66b9.css",
-  "./stage-bundle-head-before-light.dcdbdf3fbf144a449240a7b77546e4bb61d4c1eae37f20e952b616eda5e881f8.css",
+  "./stage-bundle-head-before-light.4d2632c2ba2def33b867257f12e07ce0ab910539d66b1f17d33c3d72109f6b1a.css",
   "./stage-bundle-head-after-light.0221218f31ac43b4961f8733b15b712103193c5dd49107d3931a74d6528ef0cb.css",
   "./stage-bundle-field.abe3a0c820e9d04bafcee1655ae8bd324132d053e220de16db302d2f0b019d2d.css"
 ];
@@ -204,39 +204,39 @@ const APP_SHELL_GROUPS = {
     "./docs/proscenium-lighting-presets-2026-09-15/proscenium-lighting-presets-v1.json",
     "./docs/proscenium-lighting-presets-2026-09-15/proscenium-mid.shosai-light-design.json",
     "./docs/proscenium-lighting-presets-2026-09-15/proscenium-small.shosai-light-design.json",
-    "./light-design/app.js?v=20261213-v0424",
-    "./light-design/assist.js?v=20261213-v0424",
-    "./light-design/embed.css?v=20261213-v0424",
-    "./light-design/embed.js?v=20261213-v0424",
-    "./light-design/index.html?embed=gamma&v=20261213-v0424",
-    "./light-design/laser-effects-ui.js?v=20261213-v0424",
-    "./light-design/light-presets-ui.js?v=20261213-v0424",
-    "./light-design/light-presets.js?v=20261213-v0424",
+    "./light-design/app.js?v=20261214-v0425",
+    "./light-design/assist.js?v=20261214-v0425",
+    "./light-design/embed.css?v=20261214-v0425",
+    "./light-design/embed.js?v=20261214-v0425",
+    "./light-design/index.html?embed=gamma&v=20261214-v0425",
+    "./light-design/laser-effects-ui.js?v=20261214-v0425",
+    "./light-design/light-presets-ui.js?v=20261214-v0425",
+    "./light-design/light-presets.js?v=20261214-v0425",
     "./light-design/part-lighting-flow.js",
-    "./light-design/part-lighting-flow.js?v=20261213-v0424",
-    "./light-design/part-lighting-model.js?v=20261213-v0424",
-    "./light-design/position-names-ui.js?v=20261213-v0424",
-    "./light-design/position-names.css?v=20261213-v0424",
-    "./light-design/position-placement-ui.js?v=20261213-v0424",
-    "./light-design/selected-light-presets-engine.js?v=20261213-v0424",
-    "./light-design/selected-light-presets-ui.js?v=20261213-v0424",
-    "./light-design/simple-lighting-ui.js?v=20261213-v0424",
-    "./light-design/simple-lighting.css?v=20261213-v0424",
-    "./light-design/stage-figure.js?v=20261213-v0424",
-    "./light-design/ui-i18n.js?v=20261213-v0424",
-    "./light-design/volume-light.js?v=20261213-v0424",
-    "./stage-set-render.js?v=20261213-v0424"
+    "./light-design/part-lighting-flow.js?v=20261214-v0425",
+    "./light-design/part-lighting-model.js?v=20261214-v0425",
+    "./light-design/position-names-ui.js?v=20261214-v0425",
+    "./light-design/position-names.css?v=20261214-v0425",
+    "./light-design/position-placement-ui.js?v=20261214-v0425",
+    "./light-design/selected-light-presets-engine.js?v=20261214-v0425",
+    "./light-design/selected-light-presets-ui.js?v=20261214-v0425",
+    "./light-design/simple-lighting-ui.js?v=20261214-v0425",
+    "./light-design/simple-lighting.css?v=20261214-v0425",
+    "./light-design/stage-figure.js?v=20261214-v0425",
+    "./light-design/ui-i18n.js?v=20261214-v0425",
+    "./light-design/volume-light.js?v=20261214-v0425",
+    "./stage-set-render.js?v=20261214-v0425"
   ],
   "formation": [
-    "./formation/presets/editor.css?v=20261213-v0424",
-    "./formation/presets/editor.html?v=20261213-v0424",
-    "./formation/presets/editor.js?v=20261213-v0424"
+    "./formation/presets/editor.css?v=20261214-v0425",
+    "./formation/presets/editor.html?v=20261214-v0425",
+    "./formation/presets/editor.js?v=20261214-v0425"
   ],
   "language": [
-    "./gamma-ui-i18n.ko.js?v=20261213-v0424",
-    "./stage-i18n.ko.js?v=20261213-v0424",
-    "./stage-i18n.zh-Hans.js?v=20261213-v0424",
-    "./stage-i18n.zh-Hant.js?v=20261213-v0424"
+    "./gamma-ui-i18n.ko.js?v=20261214-v0425",
+    "./stage-i18n.ko.js?v=20261214-v0425",
+    "./stage-i18n.zh-Hans.js?v=20261214-v0425",
+    "./stage-i18n.zh-Hant.js?v=20261214-v0425"
   ],
   "manual": [
     "./manual-gamma/index.html",
@@ -249,18 +249,18 @@ const APP_SHELL_GROUPS = {
     "./manual/quick.js"
   ],
   "runOfShow": [
-    "./run-of-show/distribution.js?v=20261213-v0424",
-    "./run-of-show/editor.css?v=20261213-v0424",
-    "./run-of-show/editor.js?v=20261213-v0424",
+    "./run-of-show/distribution.js?v=20261214-v0425",
+    "./run-of-show/editor.css?v=20261214-v0425",
+    "./run-of-show/editor.js?v=20261214-v0425",
     "./run-of-show/images.js",
-    "./run-of-show/images.js?v=20261213-v0424",
-    "./run-of-show/index.html?v=20261213-v0424",
-    "./run-of-show/layout.js?v=20261213-v0424",
-    "./run-of-show/pagination.js?v=20261213-v0424",
+    "./run-of-show/images.js?v=20261214-v0425",
+    "./run-of-show/index.html?v=20261214-v0425",
+    "./run-of-show/layout.js?v=20261214-v0425",
+    "./run-of-show/pagination.js?v=20261214-v0425",
     "./run-of-show/panels.js",
-    "./run-of-show/panels.js?v=20261213-v0424",
-    "./run-of-show/paper-edit.js?v=20261213-v0424",
-    "./run.css?v=20261213-v0424"
+    "./run-of-show/panels.js?v=20261214-v0425",
+    "./run-of-show/paper-edit.js?v=20261214-v0425",
+    "./run.css?v=20261214-v0425"
   ],
   "export": [
     "./stage-drive-backup-browser.js",
@@ -273,12 +273,12 @@ const APP_SHELL_GROUPS = {
     "./stage-work-folder.js"
   ],
   "3d": [
-    "./stage-first-person.js?v=20261213-v0424"
+    "./stage-first-person.js?v=20261214-v0425"
   ],
   "samples": [
-    "./stage-samples/midsummer-rehearsal.json?v=20261213-v0424",
-    "./stage-samples/romeo-juliet-cued.json?v=20261213-v0424",
-    "./stage-samples/romeo-juliet-second.json?v=20261213-v0424"
+    "./stage-samples/midsummer-rehearsal.json?v=20261214-v0425",
+    "./stage-samples/romeo-juliet-cued.json?v=20261214-v0425",
+    "./stage-samples/romeo-juliet-second.json?v=20261214-v0425"
   ]
 };
 const APP_SHELL = [...APP_SHELL_CORE, ...Object.values(APP_SHELL_GROUPS).flat()];
@@ -290,31 +290,30 @@ const APP_SHELL_OFFLINE_TEXT = {
   "zh-Hant": "此功能尚不能離線使用。請連線開啟一次後再試。已儲存的演出未作更改。"
 };
 // END GENERATED SHELL
-const APP_SHELL_SEAL = "0e360ae30d5d77de7e73852a5a16d9cc";
+const APP_SHELL_SEAL = "dced811d6c163700998f570a3508b194";
 // Filled from the final web distribution. Source and native runtime stay unprojected.
 const APP_SHELL_DIGESTS = {
   "./assets/brand/logo-jp-gamma-inline-white.svg": "374325b8ec895efe766fe2c0dbd5457d358567476cf2be2de3e6b82f51ae77cd",
-  "./company.html": "07c248f04b1a0f44eea0c5257eeda49611db8b8bb10e2e2ec44ab956fed69980",
+  "./company.html": "92267d61196b0558d3dc19e45eaffd30743c1156b0d261d4ca308826ca454250",
   "./docs/light-panel-migration-2026-09-13/light-panel-migration.js": "8963b0f59cb10c003f5c1a3efd83d1f7833e234a9f92659f13a9d4cb2b9f3f2f",
-  "./download/subscriber-guidance.js": "9ad8c3fffda0dc0662dbb422dbf01e69a9d87cf1cc51d56b51e0968ca55b6a05",
-  "./field-frame.html": "e4f23c2d8a36497b9e23a25a94d08dce9b34e55d76a92405b8e6b196d246bbc9",
+  "./field-frame.html": "913ace0da2ddcaa93e7211f0b7ae8c9def329d0bc449328098075ef49d20f3ea",
   "./gamma-appearance.js": "5334d93bcbce08678219c1c6402d43776d22d11a84488c723526fed0dad191ad",
   "./gamma-assist-check-core.js": "be2548e655a4385b50829959648957914cd3899d7b3252a23d57a5046d20d2fd",
   "./gamma-assist-check.css": "f0111b6bd82db76c8ca653341231dfab650565509a96caaa6a98e69b14c2a3d4",
-  "./gamma-assist-check.js": "2bb4045e765725407d6d233b31761a5c836b81eb41ad06300cc9142b4927958d",
+  "./gamma-assist-check.js": "d5965af246aa277acc0548e58b3c79ae38b9e24629059ad9fe76132498863fec",
   "./gamma-assist-ops.js": "d98ddf59b6f707ee9d3ccb7a29b6eb46c3ba985b02851be7a8cb174cb271ad45",
   "./gamma-assist-ops2.js": "36dec20c3a266c2a5fe9a5a6b198c4a0e8f694e0ac383129e77f2abc554f1c2c",
   "./gamma-assist-pair-contract.js": "6da9fb3e80365e2729ed6a4ba4722d321f55448899aa767d73328a849861e33c",
   "./gamma-assist-pair-ui.js": "79c03ade61a047c81460f6e201db0cc3fb1c0f62bba62b28feaad75bf4d17939",
   "./gamma-assist-pair.js": "aaeda1d99275ce8bd76ab4b54f08580d7f42d3fb7ee393702643c55deec6fee3",
   "./gamma-assist.css": "aef1073c1765336ef08d62406b2d449ee3432853dab8b6d0466ed3cae518939e",
-  "./gamma-assist.js": "906d6534eecb7732332736168cf17e03d1c710af3ba9ca65df46ac6a6a1b3320",
-  "./gamma-editions.js": "768bda311e63f60cb98a61a119ef6907c8178d24662f0970b8db5512caed1bf7",
+  "./gamma-assist.js": "d59aac7fb75caac0a9cc97ff34286418158e05645acbec31c9054bd3961fef7e",
+  "./gamma-editions.js": "cd0578ba40b90ff481f2898c8dc322d6b11f18db89a39617cd1de588180b8acf",
   "./gamma-feature-search.js": "01cb3020cb57bd484f70bb6327f8271ac4372756047fb7f7f4e684f6d5f898c9",
   "./gamma-formation-model.js": "271e0d5893a12662eab4e0b6dfa491a5874b93fd526645af0f1b196a36e39b19",
   "./gamma-formation-presets.js": "5493752019bf04233fe7dc855fdfed0906462f813197092a5c0de4eda14d3249",
   "./gamma-formation.css": "a937d8c0583d797e777aa9b3422cca46b4b69a6636d53e2974f025008f5a1e94",
-  "./gamma-formation.js": "3e0bb34a318efa52b04493e560885cc83293c8b3f45a6105e07a83841e6f960a",
+  "./gamma-formation.js": "1f2c73ce481aee00e299f54e53fed2e0451605cf45a573d43c01bb2c3b215847",
   "./gamma-header-fit.js": "5febc1b1bd46d309cfa699054b98426b16fd65a52aeb2dbe2449a98d91a10cc5",
   "./gamma-light-cue-overlay.js": "22ead37440f9e3a63e33d548ad1b8ccbe714296fd5a676a507d965b9e1103396",
   "./gamma-light-model.js": "24e9258c831fc51f488ab6c3ff978c5b2acb59daf07a7a10a005aa0b5f587c6d",
@@ -326,34 +325,34 @@ const APP_SHELL_DIGESTS = {
   "./gamma-render-resolution.js": "15d201952d04b6affbc48df669ddbf3d01f146f7ee3a7dc7d6799eb27cac4c17",
   "./gamma-select.css": "d2ebcf67639fdb13b62e21459f83a7cc598d009b1d17eaf08dbf6df7959e3604",
   "./gamma-ui-i18n.js": "3bd34bdda0f858c20f8b3e18e83d7969d8060001eaf435c323239685b1590e8d",
-  "./gamma-ui-tokens.css": "1982f121ac56586799a66b106027ce3cd819fe6376fde7e512c6498b8c825e84",
+  "./gamma-ui-tokens.css": "0e6194474c5f4c00d56cffe708eea5df00a832b53e74ae6de7445d805524def2",
   "./gamma-ui.js": "7c6b0089141f67b6efbf5b072c7fbb580532f05c789c0830e76ee01940fb031a",
   "./gamma-undo-owner.js": "3f0dee4b69d9ad467bfd736a65b4b1a2686a52e3e89e7f8a4a45a39d75c7484d",
-  "./gamma-workspace.js": "12c81d91e73f282a61b93a428d5f1c510981c97e0e966761e50230ef40d661d2",
-  "./gamma.css": "67a64b9823db40788be1a755cb8fb406fa7a6607a904830203a2e97a159645d7",
+  "./gamma-workspace.js": "44053cc1d1931bc4d1a518731943e439b0c3aaa42b52758c81963e9456f0ec93",
+  "./gamma.css": "f75d5335074f1c065342de15c4eaa9e8ba55e17fd586555920725ff937924138",
   "./icons/stage-sketch-180.png": "1a88d30afee485267b3a4e7368c0413bf34028d0f3d78155af72c2c927eb063e",
   "./icons/stage-sketch-192.png": "f82a9fddf4d5c1df40a650068cbddfe3dd98d9b8f8c26c47e321d087c07b141a",
   "./icons/stage-sketch-512.png": "26a05e4deb4a9e4b3d9977e31d45ea139e482037f54d0e034d8cf704962d452f",
   "./light-design/laser-effects.js": "a80a471662f46c477ef440c148ad59f1f483bf1437942bf9e5de1ce1c2a35cfe",
   "./light-design/rig-engine.js": "7c95c9a126b266ef7db561c18a7f4ce9f510edcfaebd77f2edebcac2b4c7849c",
   "./light-design/simple-lighting-model.js": "0f0cc0e4dea29901179c21a19647a3efda6655f721406f88295c0b03422e9cb4",
-  "./manual-gamma/booklet.js": "91819dc86d7abff9f624cab241b6a6bf19e5b09a5d75e90c8ddb02f5096918b0",
+  "./manual-gamma/booklet.js": "7fe39505204134b3a4b5322c10da802f37b68a04f04061a5402d01134126615b",
   "./manual-gamma/edition-scope.js": "90f26abcb3536d84837bea98aa2618168a439461ed8d0e34fbe428bd041afaae",
-  "./manual-gamma/manual-content.js": "1ada9d5fca323d1abdb61145fd863e246cb770fb8623ddaa414d567c30f5a4e6",
-  "./manual-gamma/manual-meta.js": "cafc461273a321f0f6721538da5011450c27d5b4f30cb3d6fb0e60ede6a50e01",
+  "./manual-gamma/manual-content.js": "2cb3afd894b8337c77706e14a96e62afc9843a673c6d5d934c667eaa4ba119e5",
+  "./manual-gamma/manual-meta.js": "c502ea302bed61311bd7c7ce9ed5563e6ba1b8a71bdd21ff19f43ce027921271",
   "./public/ai-json/AI_MANUAL_ja.md": "c8e4734f368b905cb7746c3e0f058a6c5953e20cb8c5c889b86ee6913c97fb2c",
   "./public/ai-json/ai-json-check.browser.js": "c83254d3b609e42535af91cb0e09e85819b94414b2698aaa3a3fcec29a3fdb5f",
   "./run-of-show/timing.js": "8907a81d946ce116fc0fcc74d9b3a9155b975d4d0fcf5773e5f5622a214ad059",
-  "./run.html": "8531bbb1ab4f56817ccfa6a8e2d868e79db52050f4902b9033f9e61cc7a1f06f",
+  "./run.html": "e9795f2b61d86e625b223883ab3ce3c2627ec7c98114303dfacdacb67a4cb2d7",
   "./stage-audio-store.js": "2aed976663209295f777a4f522fe041987f4a1b2283e4dd5b1f7399cac510d2a",
   "./stage-backup-notice.js": "ce98a2e797a6406502218cbc8fbbe019c3133727c587b3a7f51e800c472ecd96",
   "./stage-call-grid.js": "c48e3d5162834a829520280995def807d265468ee59e7f796d514e8a5c0e355d",
   "./stage-cue-sheet.js": "adb26d33d9d235f2ca28bbc0b8f2ce14dad8fad5374c58dbd68db7c6f1cb6b34",
   "./stage-data-safety.js": "6578e9d51976ddb2ef6a2e1c806b659b91af1b4b9ba464ded3f1119571427354",
   "./stage-distribution-differences.js": "9a187681bc813cf9e4f7ac981aaa24e47e9bf9abfc7e06dcd263fefbf1333665",
-  "./stage-element-refs.js": "4b85dd28d64679da66f1276ce6415ccd4d3c1ac40713889aac88054a6a51d7cb",
+  "./stage-element-refs.js": "c76e04b2229971d817a8dba94b1e2a71a0a630653a374518ed3b95f276ed7941",
   "./stage-field-run-checkpoint.js": "cad919e5c481d57bfcff682ae12f84cb6382ad3695ec9963c7e33587d1a01b0e",
-  "./stage-field-run-console.js": "278fb1a319eacb685d7eeaa0004c892bdc572287671ecd19127375f141d81e39",
+  "./stage-field-run-console.js": "c2ed8ea6b3be8555b4341f63fdfdb1b76ca8d7139ea3b175cbe2dfab2bbf5ad9",
   "./stage-field-run-frame.js": "d5c06100c5f1cab12c4af15328c511dc79767794d4758dc3523533406b0490ff",
   "./stage-field-run-model.js": "f60991076cf5c0860a9022a3b116f4aabdf3b1595a51d0574bbb9719fecdd57c",
   "./stage-field-run-package.js": "0457a8a444e7f50a2c456bf3a3adb910bf776c8d69d0b63853ab858a800e58f2",
@@ -361,14 +360,14 @@ const APP_SHELL_DIGESTS = {
   "./stage-field-run-transport.js": "8f7b840b011a179edade09c2cdf88efd37841c2375c80ba75b9c14880b457bfa",
   "./stage-field-run.css": "85019f1272b383fc49fd79aa11bfb317b5accff152f06dd312920222fc5ec250",
   "./stage-file-autosave.js": "d8759b34992e64f8b3993b480ec620686a395c69464ec9fe2ec77e660993ac24",
-  "./stage-first-person-loader.js": "ed8442c67aa2b6ac9ecc31de2bfb85c65bbb0c3c06b9e4091244daeb31a52c47",
+  "./stage-first-person-loader.js": "5fdec664b5fff25123c8a3357c7c53dac641b3411af103dd1b4c59881fc39c29",
   "./stage-fixture-body.js": "bb707894671b4174fffa2dd251142af570c14b38632e246adc7245d70a23c870",
   "./stage-front-shape.js": "aa1e8b132daa6e21abb8de694d33126940dbcc4a1c17bdd0f2b5654a570f771d",
-  "./stage-i18n.ja.js": "c4316620807629267f0be04ee50f7a4859ddfc59aef14c3a1338655fdc806021",
-  "./stage-i18n.js": "89392e1026025826aa8048e627b5a06c920e68690571995c6b74a4a3099e950d",
+  "./stage-i18n.ja.js": "09afa51a3ef21af70aac2af932c8c8714c3332abdcb0a7a94e25de341dd0e7b0",
+  "./stage-i18n.js": "495c3cb0218705d3f7279410eed1bfe870b4a4f3641786162de7b98811727e13",
   "./stage-idle-motion.js": "f6da3707312d40a8e6441b722d9203742753bcf0f5dcd072479bf174ad9d47b2",
   "./stage-jog-reference.js": "c2d5952e0571a8b995bc07e0358126478941db199b95078fc3efb7da5f5ef786",
-  "./stage-language-loader.js": "91b1bb44112a79acd2870f42329592221791ee1402ba5f93d07316c7f940b3ba",
+  "./stage-language-loader.js": "39e86ebf61022c12ab8f50aa8832a7f67866c95c8682541e23404aa48d0d431f",
   "./stage-large-project-store.js": "34c85f215ae26ab1585f8d37c5dde2a5c98dc10743c3abaede15f54c5dbe6682",
   "./stage-light-eval.js": "80b8edabe0a0b9e3838c076c871b6ae20f5d3fe907e506b814bc82aff99d8400",
   "./stage-light-panel-import.js": "87b65176933f7a75373c16d6ec394bf9a108fd1cbe75aa2299663cf8e8057f54",
@@ -382,7 +381,7 @@ const APP_SHELL_DIGESTS = {
   "./stage-music-cues.js": "1569f5da540efaff17d751598f715f51d21665a49e7b97cc414e1de7a050b919",
   "./stage-panel-bottom.css": "8db9e1d10901ae85dccefd6f71aa1c950781d41d75319542a87b5b359c470829",
   "./stage-panel-columns.css": "9856142ace79e9837dad58831c13f2b6c02e5c86ebeac05c93d4ee3d1e1a1710",
-  "./stage-performer-body.js": "d39b0fb0f90d2ea82287cb7bfd7b6ce31915ac2cdcb8c5aa1120f92ef1a8d365",
+  "./stage-performer-body.js": "afc70c47cb786464f13e344fdb4b911455e4f9762e363918ad4f2dc115fec2e7",
   "./stage-performer-contour.js": "9b0dddc1feb7f940655ba11d2b01ba28c0f23118b80054347a61118585617d97",
   "./stage-performer-motion.js": "54ae6087eaf4e21139718fa024ed43853b65506e020172ecb2006a454afa83b6",
   "./stage-plan-fit.js": "c7ef1a0fd6974528cc5faeed9f62cd2a7e24dc6016a02c45fd0afceb8c0167d4",
@@ -394,20 +393,21 @@ const APP_SHELL_DIGESTS = {
   "./stage-project-library.js": "a58b518748465b0bbffb40631c709d793efa1fffe217845ac806509b79cc76a6",
   "./stage-prompt-i18n.js": "9c14c0963df5cc19ce50c597f83eb4ed968fef0d5c8dc880a750c85ec942f253",
   "./stage-prop-shapes.js": "1baa137404fb91fe46894c696b91bd7a25deb7f2e20cd3fa552278b277295fe2",
-  "./stage-pwa.js": "97943f1f764e1983f44f98d56ddff59a25411cbc946b229b26f37b7fe0790977",
+  "./stage-pwa.js": "29ce2bec21540bbbea0b6cac4cae0260d1283d4a20561e7d9f76129022202585",
   "./stage-q-link-model.js": "8a090f4f7b08a13337cb6c3fb7ad8e62a79cb68179a9098413def40ee63229b3",
   "./stage-q-link-owner.js": "26f908e5c711a76dad6b11161b5fc302d6bec2438e4ceffcb7e668add587d303",
   "./stage-q-link.css": "530051cc3cb4d3f74d8363c282062088ae0740b41298b3a4e7c3444f4f083478",
+  "./stage-refusal.js": "0085aa449ca99fe501b7a9a247ee9550288a4ab95dfaf9e191b60743df4db866",
   "./stage-rehearsal-export.js": "d5c022663e853619b7adec53db5d14bc386192a0f1dcc2ea8a6fd264dda1b8c3",
   "./stage-reorder-motion.js": "1d0583d1231c48226ac371cf89dd7a446f4143bc5e512cdaff66d6c4aefa626f",
   "./stage-reorder-warning.js": "a0f999a4d64c00ddd54db637223c7584b8cd10c23d54c0ccbeaea9b38812d61c",
   "./stage-run-of-show-distribution.js": "150a0c9a752899e0408f0aaf0b3a878210d461b068783bf81c91689778715a8a",
   "./stage-run-of-show-files.js": "7cdf9fbb25124beb47a9ca8d51e0031bb6c8f6ced438fe281a2d8b583a8f3be0",
   "./stage-run-of-show-model.js": "c819ed7931b6c2a4f2f8669bc501b1e8d3ddbefc6e8c80c93b92ef3b622de660",
-  "./stage-run-of-show-pane.js": "c7d18d7eb061782935b862d5440a61bd705cf8202ee890e03900e0d1fedca54a",
+  "./stage-run-of-show-pane.js": "8916d95d1f1a893e5f962a1ae0f2726f72200d878f92e9c8323a8e50f2ecd2e7",
   "./stage-run-of-show.css": "763313d332d78ca8d875f2732ae7c079aeab4b4caf6c12b21388b35e84cbe793",
   "./stage-runtime.js": "75f144316d166a57ba5df4abb92082b76e2c33fea2a8926871b6b96a4503d4da",
-  "./stage-samples/catalog.js": "82e0b12730a4c2698fe4b583f24d1eaf637c1794a10a143f1115849aa0e576e3",
+  "./stage-samples/catalog.js": "edd39edc7b7fd96661d244b59d6f0456757453da882dad28a02ac9b470376bc6",
   "./stage-samples/index.js": "466811dc14282d2378d8a8ae6470ae79cd354e90f3e7dd9bd1e4569c3f4dc158",
   "./stage-save-lifecycle.js": "0f524d972696fe0c05a92819222619d4bef855e7db3297808b0fa752f20feb0a",
   "./stage-scene-alternatives-ui.js": "884213e1ce464c88acb3cb4f0922e77bb21a92d84199729bd5280981a16829b5",
@@ -416,27 +416,27 @@ const APP_SHELL_DIGESTS = {
   "./stage-scrim.js": "cc0e413ff6f39855e3c3ae90270fdf82cbced0cf4d939759d1ef63844fba502e",
   "./stage-script-editor.css": "c728c484cafdb254ffb76bb3e7f52b607c8da9f483218c6e8b299cf556c75562",
   "./stage-script-editor.js": "47c6d2c5c237aa2e97edc510df117e6aa9e5ead474f182ec7190a7307e3adcd9",
-  "./stage-session.js": "f1d1383be4a85241f3d5daa0019ccb74c82c097d41ebb96fd4282f946becff05",
+  "./stage-session.js": "654e20ea53a53f2026032df6c2e0c2ba789597062ef0ccd63527c09836fc4036",
   "./stage-set-builder.js": "492e0a4c0bd9e7be0b1776968b5e51a4637016c9e3153b01210fb9d5c06b6341",
   "./stage-set-model.js": "8a8c1966643451c7555124c67feaed931fb95c35ca771b3e4411df27f6dc2bd7",
   "./stage-shortcuts.js": "7d66bb0a4435d8fd9936460d7f4a82036f6abd0a3afcd2924228de70958fa4b0",
   "./stage-show-overview.css": "e1bf5440ff7cc01fd0e9a520c759ae21d109faea946a7bd0a5d0c4eca9bc2023",
   "./stage-show-overview.js": "4161bf82d0b1dea5146bba402e2a6f2b44a7cdce7ef88d64d9c688bcada39d90",
-  "./stage-sketch.js": "5cbef660f606c36bf5cb3588d2233d4cc15e9d46ba61f88ee26fbd180617416e",
+  "./stage-sketch.js": "a742041f7d0e91fb068478e79b5e0e9c4de936e4ce7242cbe68af315a216fda6",
   "./stage-sketch.webmanifest": "0ab8e36686ac90b28d77fce032662c29edff3f338720211f729d717220c19921",
   "./stage-storage-codec.js": "077dd1f6fe2f2b2127971b9083e4aa6c3968390c8a9b3047d59fa554472b1ac3",
   "./stage-storage-hygiene.js": "4ea309a5880f6e2bbf47d5fe47f37e2b81f65acc0404683c6164f3b8e8c35ee6",
   "./stage-storage-pressure.js": "973627ffbb2f34a99ccbda95729df1f15f1fb119927837f458193cdb2a638000",
   "./stage-storage-recovery.js": "e9654fa9a19e2559787f994a08818a15b8133a135040d8f2cafb78f325402f08",
   "./stage-study-export.js": "e02093b262bd7845a3d444cd9141d2539ba171beb69d29a6fc1a404b5e4b9e9e",
-  "./stage-study-owner.js": "adbd753e416d72a7666516862d5fa8dbd56c5d385fff661b5243078950814582",
+  "./stage-study-owner.js": "e07b79090a0c6c1984921aab14880c7657f347be230bb4ef4582ef0aacc50543",
   "./stage-study-pen.js": "449f63be4a76e12b7f1b544b157a1de6dcab20a9449303ef6d62fdb304434b0f",
   "./stage-study-reply-import.js": "afaf2f92d0346a1d397cb9216763e67fcb925759383d6676757c96f3480a4404",
   "./stage-study-reply-store.js": "ca8a5d5747a3263bb11eda2653230fddc55d613ae6ee7665b7d9a726b10f59f5",
   "./stage-study-reply.js": "4fb3c09b35ee115ba714e05673257ca801621297b6f0d6281e7d8da2eb52c126",
   "./stage-study-scene-keys.js": "87e2bec0d2616bee684c2c8808df902b06258c56f8734dfb15356f6e6fc38084",
   "./stage-study-sticky.js": "d31a597be702c19d36a5b192c30862bc7f560a3587bf443b802bb5ce096b0bbb",
-  "./stage-study.css": "17de3e78c5f3e752e24404d711fb28e64c1cdb0e5d0cc0077f0c8f335bf250a8",
+  "./stage-study.css": "c8c9cc198460027dce701f17e0a56bcf7b3c1fc5ab884b60f9259e61a12f026a",
   "./stage-time-domain.js": "dd79d28cd9150ecd1233278566bd8b660114a024be7b8cb0625878c15987a757",
   "./stage-timecode.css": "839eb919d6851f26c41cdb565f05272cb28218c781bf04776abeaab0cd6ec0cc",
   "./stage-timecode.js": "7e94575752046f881ead5b60c0eb1a6845a4d5f31d7385046e68e5d91b0a73fd",
@@ -444,7 +444,7 @@ const APP_SHELL_DIGESTS = {
   "./stage-tool-themes.js": "2bdd54acb7e5e0ddbb4d877467dacd0c5509b6de26724391f05957bc2dcd27f1",
   "./stage-usage.js": "a0aafe021cec0ee6bafa1fbdef764a499dd044ea45a747147a9b621c026f7566",
   "./stage-venue-curtains.js": "72a70f62b1099e9ec395cd90bf90d00baf7650ffc48a8034c2d4ec52e36b3114",
-  "./stage-venue-editor.js": "e37a3a3396a2b0a95e236cb9585ccc2f2b9f6b488e707d0a96445c7135d2745a",
+  "./stage-venue-editor.js": "f50e3ee1ad2431a23199b5edd7cb69d9873562858c6d4793c1e186335e1ca057",
   "./stage-venue-lines.js": "cf56b94644d25f0cd9d90ff54558e4239ca119aacf78cf453504b2a3a3ae04c7",
   "./stage-venue-preview.css": "9de7f7e37ea52905ad9bd73e8c636c818e25129b197a572899991c39ccf06d2f",
   "./stage-venue-preview.js": "04bbe91addb395c0576437487c2d41de6f08302fae63b662eea108d9c71eda47",
@@ -457,28 +457,28 @@ const APP_SHELL_DIGESTS = {
   "./stage-vox-panel.css": "1963ebb7b3ea7640269c300839b88bfd7f664214958b7d5d5a2376e95a5faa14",
   "./stage-vox-panel.js": "4fe30f1118e638c1e355ccb7eef12f4a9698f9664a863cac1756b34f922d3ed2",
   "./stage-web-analytics.js": "d5f98f2e51b0be8e633eb22f56a1600087c57014c615dcf074163ca7065c811e",
-  "./stage-welcome.css": "4884f6162dce05f6035b12db795c5e4ba911717926e32edb6abc891fb31c75a4",
-  "./stage-welcome.js": "5971eb2f77bbfac3de574e4c87eed266c4f6397ca1b251b377f3c619a27ecb0a",
-  "./stage.html": "8fece65823819c7820599ba72841f9c388d3296b523b0281ceace2be2e6d762b",
-  "./storage-recovery-ui.js": "741abf3220f5ed1bc8ceaee97e9237dcfba105c4d3500990c58efb65e72e732e",
-  "./storage-recovery.html": "73919d9df3e7bf3469d78b376258cb00a004c2f9b3e8a308c49c0cda93a98161",
+  "./stage-welcome.css": "28793f7a96d06a074e560421fd0ac4a6e38049453cda095b1d19cdf2d5f06250",
+  "./stage-welcome.js": "15d26c1b4f8348596658ee6dcb156b2d788bcab15db19ffd8e87feaec41f70e3",
+  "./stage.html": "81ca91c90a7f5519df17ad73eba9a6837a545f8505c1cab2596d5c8ef18e6255",
+  "./storage-recovery-ui.js": "aa3aac9abc39f93d4970a8fa8973f0e173a526104e338344bc65ce9eae54a750",
+  "./storage-recovery.html": "19e0f235fcead66a7f00b13be0702fe969472a344e0167d723d6e7bbb407ef49",
   "./style.css": "ef34c66bde5878a4a0e3f27a37b99522bd73f2c15e76f6d4492284b04de0a015",
   "./stage-bundle-head-runtime.85edb29ecfa311014d2a5f89f84119ff653839fa44934def1c012a98ee949efb.js": "85edb29ecfa311014d2a5f89f84119ff653839fa44934def1c012a98ee949efb",
-  "./stage-bundle-head-edition.1549cb3ae518fa2a0e98cbd005a068db4e945225e6dfd6cda9097cfa4cbc9a74.js": "1549cb3ae518fa2a0e98cbd005a068db4e945225e6dfd6cda9097cfa4cbc9a74",
+  "./stage-bundle-head-edition.f0d9e5d1d565912adeefb578db83b76ee3e1789a89240b80660c1c06c3b97b51.js": "f0d9e5d1d565912adeefb578db83b76ee3e1789a89240b80660c1c06c3b97b51",
   "./stage-bundle-head-light.97a059967d9e4417626aa854852f1e1f328f0bce9533e66c1a0c8f95f2685162.js": "97a059967d9e4417626aa854852f1e1f328f0bce9533e66c1a0c8f95f2685162",
-  "./stage-bundle-body-before-manual.48ca76aaf6e60171933be37f5515f7567efd712e1ebb4f3d70a1d284e4805af5.js": "48ca76aaf6e60171933be37f5515f7567efd712e1ebb4f3d70a1d284e4805af5",
+  "./stage-bundle-body-before-manual.3c044fd765c7375ed12fbb28a62da0b2fbafbb801853f1dd5e31e6b5f78729b6.js": "3c044fd765c7375ed12fbb28a62da0b2fbafbb801853f1dd5e31e6b5f78729b6",
   "./stage-bundle-manual-scope.0537abee0b7acb692a76a4ed031825da3d1dc47c68cd17fe0346015a0099b5c3.js": "0537abee0b7acb692a76a4ed031825da3d1dc47c68cd17fe0346015a0099b5c3",
-  "./stage-bundle-manual-meta.a0eb6748b3e493ba8ca0d7da98d91de9be2019733ec71cecb3aa80fcc4fa6216.js": "a0eb6748b3e493ba8ca0d7da98d91de9be2019733ec71cecb3aa80fcc4fa6216",
-  "./stage-bundle-body-before-language-1.45cbbe90a6d9a68a352adacf31020aa83d1adfc06a5898bf64caaf346fbc7b70.js": "45cbbe90a6d9a68a352adacf31020aa83d1adfc06a5898bf64caaf346fbc7b70",
+  "./stage-bundle-manual-meta.8aeef83a092811dc07db2adf6ab651cda480a7fe80b05fc355f7ad4a2d92aa69.js": "8aeef83a092811dc07db2adf6ab651cda480a7fe80b05fc355f7ad4a2d92aa69",
+  "./stage-bundle-body-before-language-1.d06a32a8a508fe1e6fcd9e749609c4be769dc6ddef9b1b37cd13a0591e4129fd.js": "d06a32a8a508fe1e6fcd9e749609c4be769dc6ddef9b1b37cd13a0591e4129fd",
   "./stage-bundle-body-before-language-2.3492c318153e08fbb3e30146a1fd7baeebbe38f5aed4a0f33210252f8145c602.js": "3492c318153e08fbb3e30146a1fd7baeebbe38f5aed4a0f33210252f8145c602",
   "./stage-bundle-body-before-language-3.c3670eb37f9d06bbbed5d20727e22425b240c3b11f1c307a25522992c463b603.js": "c3670eb37f9d06bbbed5d20727e22425b240c3b11f1c307a25522992c463b603",
-  "./stage-bundle-language-loader.9630af5388c4c59974cafe420f4b58e5b756a67e08a2767ade3248a14d598b8f.js": "9630af5388c4c59974cafe420f4b58e5b756a67e08a2767ade3248a14d598b8f",
-  "./stage-bundle-body-after-language.0626ddf56a00c11bf4472c672906874e89031b061eae5b72b66be425b7923f19.js": "0626ddf56a00c11bf4472c672906874e89031b061eae5b72b66be425b7923f19",
-  "./stage-bundle-body-after-field-css-1.a800204d255fb51c5f19e6ce4b7ccd8a8d479950032c8bd3a0234fbd3898c4be.js": "a800204d255fb51c5f19e6ce4b7ccd8a8d479950032c8bd3a0234fbd3898c4be",
+  "./stage-bundle-language-loader.e353cc559805d68fc6e8e97fd69f19b914755e07b967f653ca398e266d9d809b.js": "e353cc559805d68fc6e8e97fd69f19b914755e07b967f653ca398e266d9d809b",
+  "./stage-bundle-body-after-language.70f7b816212de85dafe579fc311cb121159749ef0cb51797ca9ab7acc74e4816.js": "70f7b816212de85dafe579fc311cb121159749ef0cb51797ca9ab7acc74e4816",
+  "./stage-bundle-body-after-field-css-1.21dda03a5eab1d758aea7185220b971b5eaadad8145d9210903c241e48bf2571.js": "21dda03a5eab1d758aea7185220b971b5eaadad8145d9210903c241e48bf2571",
   "./stage-bundle-body-after-field-css-2.bec39f12e3df29b217a67942679c238c6c9224b1e0a770049eaef90e5df79eb0.js": "bec39f12e3df29b217a67942679c238c6c9224b1e0a770049eaef90e5df79eb0",
   "./stage-bundle-body-after-field-css-3.80fb1161611b5e9a2dfbb855101ff8198e9bfc48c57f13ddc03e148e58dec66c.js": "80fb1161611b5e9a2dfbb855101ff8198e9bfc48c57f13ddc03e148e58dec66c",
   "./stage-bundle-base.a29b6e9b503758e9a82c4fdcefc3613d3cc0621aeb8c79d17f6e1af4b59d66b9.css": "a29b6e9b503758e9a82c4fdcefc3613d3cc0621aeb8c79d17f6e1af4b59d66b9",
-  "./stage-bundle-head-before-light.dcdbdf3fbf144a449240a7b77546e4bb61d4c1eae37f20e952b616eda5e881f8.css": "dcdbdf3fbf144a449240a7b77546e4bb61d4c1eae37f20e952b616eda5e881f8",
+  "./stage-bundle-head-before-light.4d2632c2ba2def33b867257f12e07ce0ab910539d66b1f17d33c3d72109f6b1a.css": "4d2632c2ba2def33b867257f12e07ce0ab910539d66b1f17d33c3d72109f6b1a",
   "./stage-bundle-head-after-light.0221218f31ac43b4961f8733b15b712103193c5dd49107d3931a74d6528ef0cb.css": "0221218f31ac43b4961f8733b15b712103193c5dd49107d3931a74d6528ef0cb",
   "./stage-bundle-field.abe3a0c820e9d04bafcee1655ae8bd324132d053e220de16db302d2f0b019d2d.css": "abe3a0c820e9d04bafcee1655ae8bd324132d053e220de16db302d2f0b019d2d",
   "./docs/proscenium-lighting-presets-2026-09-15/proscenium-large.shosai-light-design.json": "1f7e6cfbe8fc4aeaebfb98091927975bdd5b70abee01732a8507abb1f9b15f80",
@@ -487,9 +487,9 @@ const APP_SHELL_DIGESTS = {
   "./docs/proscenium-lighting-presets-2026-09-15/proscenium-small.shosai-light-design.json": "4b47f2cbdb53f808e177fccff5cd469bb5ffdeb5131d59f04f548df233cfc670",
   "./light-design/app.js": "5790efaa86c02e73e630f1f4ac1a03e17ef0de104cf3e8b4058d1459f962b40a",
   "./light-design/assist.js": "50cee42d026114b933d129dbcedb3f7b127accac9b974e81d46e644d05873bf0",
-  "./light-design/embed.css": "241705fc3f7e4d95736001ab0d60656ba93ce4cfeaa54e846c389e059a7fce18",
+  "./light-design/embed.css": "0a1e57e751703d4852ee64f62652c42550b9ed9eb65e4650766229ff923805e0",
   "./light-design/embed.js": "0760ab0ef8946bcb8881c56bcf638d0d4ca16782548e85657b3fcd485ecf6208",
-  "./light-design/index.html": "520b4272452e32746b9dd02cce0b7567878babe967adeccd062838608ee65ab4",
+  "./light-design/index.html": "24003b198b7073d6dca51b3cf11bc297b2db8d87a00aefe17fa6ed8675e46dd5",
   "./light-design/laser-effects-ui.js": "d54086b10aa3f0002e8f83875124a1a96d36f9abb391e612ebae3cf119c21b20",
   "./light-design/light-presets-ui.js": "f9e82f4c3310e45a565f8893804e1d7c990f494625265c85121013f41b56a80c",
   "./light-design/light-presets.js": "fb83c21851b59cbedbdc14bd1cf027c8f2486542136e447c1ea231de7e4a1551",
@@ -500,32 +500,32 @@ const APP_SHELL_DIGESTS = {
   "./light-design/position-placement-ui.js": "5575f6cd6dae18301951cfe264835343958010686d6538eab3d60d1e27e76b94",
   "./light-design/selected-light-presets-engine.js": "2d523c4fa0597b84b467d4d94a93fea67caca66b0aad881e4c2d15d63b00b6c0",
   "./light-design/selected-light-presets-ui.js": "f102e610a21b4bfe66816a7582350e0080c211a240217db79564995831add835",
-  "./light-design/simple-lighting-ui.js": "7069c74b7f39d91dfa7c8e09263f750efa33c21a61036a19a864bde60cc4e900",
+  "./light-design/simple-lighting-ui.js": "133e48622e3984c17d7b79b7bb49dfc5a169eac5ee04e8a36cb2afc63473808a",
   "./light-design/simple-lighting.css": "5c7d3247d929d44ca12b225013ad98ff6c7a76283013a87568335875980c3798",
   "./light-design/stage-figure.js": "1bcf924d9d12af49d733fcbf2f158c92b1795fdd62ed3bf59bb5ec1b9b76f512",
   "./light-design/ui-i18n.js": "c03d35abfb65aa6d2536c59444efbd6a21eabf212e32c8569e27765abf1ddc05",
   "./light-design/volume-light.js": "a18410732f103395036d02a903bc5d357e9d442469ba3081f7f71ad93e2654f5",
   "./stage-set-render.js": "f50cacd9bf6272e78ed90203439d1245da13411a40fbc58f3ecf60feb042434d",
-  "./formation/presets/editor.css": "c0f449394ca7ca1b3b608f5e7a8af295ba7a73c0277195861b8a04b48c39a764",
-  "./formation/presets/editor.html": "c830bfd8ec89110d7f09191e2dde8851f2b58a0b43b54d9f67848b34d60bc453",
+  "./formation/presets/editor.css": "3e015bad831d42eefe27cc2c64f319b569a0a6fad2e654a1722a712595b4495f",
+  "./formation/presets/editor.html": "53b539344ae1a538e686979f04aa38b32ae98897267536e03663d7cf364409f7",
   "./formation/presets/editor.js": "968352ff812739b1f186048a03277cab8d96d35d5c1aacd0210e45e7bf52c16f",
   "./gamma-ui-i18n.ko.js": "f48754306c41a2e2f24333a2d1a09d173304614564a9f8c4c0b6684ccfaaa9ee",
-  "./stage-i18n.ko.js": "31194fcf1635fa4f06a23994639afc6fb0e82f5a370b586f885394880d87a36b",
-  "./stage-i18n.zh-Hans.js": "e7876f52360034df9d79b7161327f281ea9e1375b06157d1e5b8e323b669ce88",
-  "./stage-i18n.zh-Hant.js": "c071d0ee5dcdd6d7bac20667eabe3eac902ceb0fe3181031a0eb139fc77a7f6d",
-  "./manual-gamma/index.html": "90a12ad3b952cb747c6ebc4bca7dc77c572eb1040955641350c1b1801754b100",
+  "./stage-i18n.ko.js": "5e0664789f4cc81f30f92e3966e119cca281aac638b182e70a69585dafb0d092",
+  "./stage-i18n.zh-Hans.js": "3e4e22ab7a3877195757b6b3a26e793e6fab64d3db5e14f054a75533f34065fc",
+  "./stage-i18n.zh-Hant.js": "4475221b4ed893e572934758dd5d7b41953ca306a56086f881174b5fec5c753a",
+  "./manual-gamma/index.html": "efa6dcb8fa51b852ce03a604d70472154cea7c9a3e6fda1e43059e702a1c5c4b",
   "./manual/manual-content.js": "d079d7c5546410974e7bd7f66943ce76916bcecfbc880a3ce13e23bdbbe488e6",
   "./manual/manual-page.js": "30034efb5f6c06d7b2a1f8e9f78b06e8a6303a97762ca26374f828e954080134",
-  "./manual/manual.html": "9bd708c49612d25b9c820c2ab2ceb6f3fdd082e5510682d9725d6b51b82d7c63",
-  "./manual/quick-en.html": "71086b6551639c6abae6af1f431b0213eba7db1eb07c8f353fc883d03e23ee75",
+  "./manual/manual.html": "c7d6ae927ca03060b6588fa72b2de8edbde1d709d12b48b4a46ae7868c3009b3",
+  "./manual/quick-en.html": "b602354e1ac677662b5d2b1e15bad768b924a157cd2729fcb8a173203d9c41f6",
   "./manual/quick-en.js": "c280816d754f60b43f67ef81fba0117338f7059b4215b52589ca2ee7e008e3d6",
-  "./manual/quick.html": "0cf133965f745f5c124b8097d930a7121b7328fcdf697303dcd50581d2c9805f",
+  "./manual/quick.html": "5d5703716aae1493ca67482903982eec4af60e734cb2bf4667662bfad7ab432c",
   "./manual/quick.js": "c280816d754f60b43f67ef81fba0117338f7059b4215b52589ca2ee7e008e3d6",
   "./run-of-show/distribution.js": "307335e4156318a0928bd382937eb83c189ff00cb800bd310047945fd315e40f",
   "./run-of-show/editor.css": "809634de98757efe704cac8ef0f1118c34ad144e7bf53a00bb8abe7095ad760a",
-  "./run-of-show/editor.js": "b31f4256f2406f04414c86acc16de8d4ca57e4a00ee5db3901d2169094d01a0c",
+  "./run-of-show/editor.js": "b2eaf5b524ef7446f37922fed6de89d63bc1eb2ee3f6e5459c66b20cb6a20ef6",
   "./run-of-show/images.js": "491a472fb91d1650cff1af4513c7ae4c774ef6efb8219c6e2c51460f4bea63ce",
-  "./run-of-show/index.html": "adb26e52813de4f067865ac93881526d8b5f0a30deb151f95e5655b7d13253f1",
+  "./run-of-show/index.html": "4a50e880dec212287faf2303cfce756e45d46d7abafe3f0ef481d203dc3e4042",
   "./run-of-show/layout.js": "a390eaa1ba7e72fcc886d01b64b057cb9714fbf8880a1344d589909ace39d650",
   "./run-of-show/pagination.js": "e1c0b66af7d1d1a6fed74b06e45b56e5d71239ed10bb7b6f3bc89d6aefd7f07a",
   "./run-of-show/panels.js": "b019b340aee5d9b9781b2809576d972465633a08fb77937c6e50682bf8f25271",
@@ -575,6 +575,22 @@ for (const url of APP_SHELL) {
   shellAliases.get(path).push(url);
 }
 const shellKeys = new Map(APP_SHELL.map(url => [new URL(url, self.location.href).href, url]));
+// R-4（本人決定 2026-12-13 の1）: 照明・進行表・フォーメーションの画面は、本体が要求した版の本文だけを返す。
+// 版がそろわない時は編集画面を起動せず、理由の案内だけを返す（フォーメーションは同じ型として 12-13 に追加決定）。
+const VERSION_PINNED_GROUPS = new Set(["light", "runOfShow", "formation"]);
+// 案（文言は下書き・本人確認前）。
+const FEATURE_VERSION_TEXT = {
+  "ja": "この画面の版が本体と一致しないため、開いていません。保存済みのショーは変更していません。保存と控えを確かめてから、ご自分で開き直してください。",
+  "en": "This screen's version does not match the main app, so it has not been opened. Your saved show has not been changed. Check your saves and backups, then reopen the app yourself.",
+  "ko": "이 화면의 버전이 본체와 일치하지 않아 열지 않았습니다. 저장된 공연은 변경하지 않았습니다. 저장과 백업을 확인한 뒤 직접 다시 열어 주세요.",
+  "zh-Hans": "此画面的版本与主程序不一致，因此未打开。已保存的演出未作更改。请确认保存和备份后，自行重新打开。",
+  "zh-Hant": "此畫面的版本與主程式不一致，因此未開啟。已儲存的演出未作更改。請確認儲存和備份後，自行重新開啟。"
+};
+// R-5（本人決定 2026-12-13 の2）: 旧版・版不明の画面が開いている間は旧版の部品を消さない。
+// 画面は stage-pwa.js から読み込んだ URL を答える。答えない画面は版不明として扱う。
+const CLIENT_SHELL_QUERY_MS = 2000;
+const SELECT_STYLE_ALIAS = "?v=20261012-select-local";
+const SHELL_BUNDLE = /^stage-bundle-[^/]+\.[0-9a-fA-F]{64}\.(?:js|css)$/;
 
 function responseMime(response) {
   return (response.headers.get("Content-Type") || "").split(";", 1)[0].trim().toLowerCase();
@@ -900,23 +916,109 @@ async function inheritOpenedGroups(previousNames, current) {
   }
   return true;
 }
+// True when a page reports a versioned shell URL or bundle that this SW does not list,
+// or when its answer is missing or malformed.
+function needsPreviousShell(urls) {
+  if (!Array.isArray(urls)) return true;
+  return urls.some(value => {
+    let url;
+    try { url = new URL(value); } catch (_) { return false; }
+    if (url.origin !== self.location.origin || !url.pathname.startsWith(SHELL_DIRECTORY)) return false;
+    url.hash = "";
+    if (APP_SHELL_URLS.has(url.href)) return false;
+    if (url.search === SELECT_STYLE_ALIAS && url.pathname.endsWith("/gamma-select.css")) return false;
+    if (APP_SHELL_PATHS.has(url.pathname)) return url.searchParams.has("v");
+    return !url.search && SHELL_BUNDLE.test(url.pathname.slice(SHELL_DIRECTORY.length));
+  });
+}
+// A suspended worker may not run its timers. Every cleanup trigger also ends
+// queries older than the limit, so one silent window cannot hold cleanup forever.
+const pendingShellQueries = new Set();
+function expireShellQueries() {
+  const now = Date.now();
+  for (const query of pendingShellQueries) if (now - query.started >= CLIENT_SHELL_QUERY_MS) query.finish(null);
+}
+function askPageShellUsage(client) {
+  return new Promise(resolve => {
+    let channel;
+    const query = { started: Date.now() };
+    const finish = value => {
+      if (!pendingShellQueries.delete(query)) return;
+      clearTimeout(timer);
+      try { channel?.port1.close(); } catch (_) { /* closed */ }
+      resolve(value);
+    };
+    query.finish = finish;
+    pendingShellQueries.add(query);
+    const timer = setTimeout(() => finish(null), CLIENT_SHELL_QUERY_MS);
+    try {
+      channel = new MessageChannel();
+      channel.port1.onmessage = event => finish(event.data?.type === "stage-shell-usage" ? event.data.urls : null);
+      client.postMessage({ type: "stage-shell-usage" }, [channel.port2]);
+    } catch (_) {
+      finish(null);
+    }
+  });
+}
+// Top-level app pages only; their frames are reported by the page itself.
+async function openPagesNeedPreviousShell() {
+  let clients;
+  try {
+    clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  } catch (_) {
+    return true;
+  }
+  const pages = clients.filter(client => {
+    if (client.frameType === "nested") return false;
+    try {
+      const url = new URL(client.url);
+      return url.origin === self.location.origin
+        && (STAGE_PATHS.has(url.pathname) || url.pathname === STORAGE_RECOVERY_PATH);
+    } catch (_) {
+      return false;
+    }
+  });
+  const answers = await Promise.all(pages.map(askPageShellUsage));
+  return answers.some(needsPreviousShell);
+}
+
+// Each trigger (activate, app-shell-ready, ensure-group) gets an evaluation that
+// starts after it: a trigger during a running cleanup queues one more pass
+// instead of reusing answers collected before it (e.g. before an old tab closed).
 let cleanupJob = null;
-async function removePreviousCachesWhenReady() {
+let cleanupRequested = false;
+function removePreviousCachesWhenReady() {
+  expireShellQueries();
+  cleanupRequested = true;
   if (cleanupJob) return cleanupJob;
   cleanupJob = (async () => {
-    const cache = await caches.open(CACHE_NAME);
-    if (!await hasCompleteAppShell(cache)) return false;
-    const previousNames = (await caches.keys()).filter(olderShellName);
-    if (!await inheritOpenedGroups(previousNames, cache)) return false;
-    const entries = await cache.keys();
-    await Promise.all(entries.filter(request => {
-      const url = new URL(request.url);
-      return APP_SHELL_PATHS.has(url.pathname) && !APP_SHELL_URLS.has(url.href);
-    }).map(request => cache.delete(request)));
-    await Promise.all(previousNames.map(key => caches.delete(key)));
-    return true;
+    let result = false;
+    try {
+      while (cleanupRequested) {
+        cleanupRequested = false;
+        result = await removePreviousCachesOnce();
+      }
+      return result;
+    } finally {
+      cleanupJob = null;
+    }
   })();
-  try { return await cleanupJob; } finally { cleanupJob = null; }
+  return cleanupJob;
+}
+async function removePreviousCachesOnce() {
+  const cache = await caches.open(CACHE_NAME);
+  if (!await hasCompleteAppShell(cache)) return false;
+  const previousNames = (await caches.keys()).filter(olderShellName);
+  if (!await inheritOpenedGroups(previousNames, cache)) return false;
+  // Checked right before deleting; a later ready/ensure-group message re-evaluates.
+  if (await openPagesNeedPreviousShell()) return false;
+  const entries = await cache.keys();
+  await Promise.all(entries.filter(request => {
+    const url = new URL(request.url);
+    return APP_SHELL_PATHS.has(url.pathname) && !APP_SHELL_URLS.has(url.href);
+  }).map(request => cache.delete(request)));
+  await Promise.all(previousNames.map(key => caches.delete(key)));
+  return true;
 }
 
 const STAGE_DOCUMENT_KEYS = new Map([["stage.html","./stage.html"],["stage","./stage.html"],["company.html","./company.html"],["company","./company.html"],["run.html","./run.html"],["run","./run.html"]]);
@@ -976,7 +1078,8 @@ self.addEventListener("message", (event) => {
   if (event.data.type === "app-shell") {
     const port = event.ports && event.ports[0];
     if (!port) return;
-    const shell = { cacheName: CACHE_NAME, urls: APP_SHELL_WARM_URLS, groups: APP_SHELL_GROUPS };
+    // pinnedFeatures: ensure-group answers whether an exact pinned feature URL can be served.
+    const shell = { cacheName: CACHE_NAME, urls: APP_SHELL_WARM_URLS, groups: APP_SHELL_GROUPS, pinnedFeatures: true };
     if (VERIFY_SHELL) shell.verifiesAppShell = true;
     else if (SEALING) shell.entries = APP_SHELL_ENTRIES;
     port.postMessage(shell);
@@ -997,11 +1100,18 @@ self.addEventListener("message", (event) => {
   }
   if (event.data.type === "ensure-group") {
     const port = event.ports && event.ports[0];
-    const job = ensureGroup(event.data.group).then(result => {
+    const pinnedUrl = typeof event.data.url === "string" ? event.data.url : null;
+    const job = ensureGroup(event.data.group).then(async result => {
+      if (pinnedUrl !== null) result = { ...result, exact: await pinnedFeatureAvailable(event.data.group, pinnedUrl, result.ready) };
       port?.postMessage(result);
       if (result.ready) return removePreviousCachesWhenReady();
     }).catch(() => port?.postMessage({ group: event.data.group, ready: false }));
     if (typeof event.waitUntil === "function") event.waitUntil(job);
+    return;
+  }
+  if (event.data.type === "shell-usage-check") {
+    // A page asks after controllerchange whether it still runs on another version.
+    event.ports?.[0]?.postMessage({ previous: needsPreviousShell(event.data.urls) });
     return;
   }
   if (event.data.type === "app-shell-ready") {
@@ -1029,13 +1139,54 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-function offlineFeatureResponse(request) {
+function offlineFeatureResponse(request, texts = APP_SHELL_OFFLINE_TEXT, marker = '') {
   const url = new URL(request.url);
   const requested = url.searchParams.get('lang') || request.headers?.get('Accept-Language')?.split(',')[0] || 'ja';
   const lang = requested.startsWith('zh') ? (/Hant|TW|HK/i.test(requested) ? 'zh-Hant' : 'zh-Hans') : requested.startsWith('ko') ? 'ko' : requested.startsWith('ja') ? 'ja' : 'en';
-  const text = APP_SHELL_OFFLINE_TEXT[lang].replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+  const text = texts[lang].replaceAll('&', '&amp;').replaceAll('<', '&lt;');
   // 未取得の編集画面を起動しない。JS・保存処理を持たない案内だけを返す。
-  return new Response('<!doctype html><html lang="' + lang + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + text + '</title><body><p>' + text + '</p></body></html>', {status:503, headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+  return new Response('<!doctype html><html lang="' + lang + '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' + marker + '<title>' + text + '</title><body><p>' + text + '</p></body></html>', {status:503, headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+}
+
+function featureVersionResponse(request) {
+  return offlineFeatureResponse(request, FEATURE_VERSION_TEXT, '<meta name="gamma-feature-version" content="mismatch">');
+}
+
+// A versioned URL names one version; an exact copy in any generation is that version.
+async function exactShellCopy(request) {
+  const keys = await caches.keys().catch(() => []);
+  for (const key of keys) {
+    if (!/^stage-sketch-gamma-(?:pwa|shell)-/.test(key)) continue;
+    try {
+      const response = await (await caches.open(key)).match(request);
+      if (response?.ok) return response;
+    } catch (_) {
+      // Another generation may still hold the exact copy.
+    }
+  }
+}
+
+function pinnedFeatureCanonical(group, url) {
+  if (!VERSION_PINNED_GROUPS.has(group)) return null;
+  return APP_SHELL_GROUPS[group].find(u => new URL(u, self.location.href).pathname === url.pathname) || null;
+}
+
+// Requests without v keep the existing canonical path (e.g. run-of-show/index.html?host=run).
+function sameFeatureVersion(url, canonical) {
+  const pinned = url.searchParams.get('v');
+  return pinned === null || pinned === new URL(canonical, self.location.href).searchParams.get('v');
+}
+
+async function pinnedFeatureAvailable(group, value, ready) {
+  try {
+    const url = new URL(value, self.location.href);
+    const canonical = pinnedFeatureCanonical(group, url);
+    if (!canonical || url.origin !== self.location.origin) return false;
+    if (sameFeatureVersion(url, canonical)) return Boolean(ready);
+    return Boolean(await exactShellCopy(url.href));
+  } catch (_) {
+    return false;
+  }
 }
 
 function isServerUnavailable(response) {
@@ -1174,6 +1325,13 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === 'navigate') {
     if (featureGroup) {
+      const pinned = pinnedFeatureCanonical(featureGroup, url);
+      if (pinned && !sameFeatureVersion(url, pinned)) {
+        // Before preparing or repairing this generation's group: never substitute its HTML.
+        event.respondWith(exactShellCopy(request)
+          .then(exact => exact || featureVersionResponse(request), () => featureVersionResponse(request)));
+        return;
+      }
       event.respondWith(ensureGroup(featureGroup).then(async result => {
         if (!result.ready) return offlineFeatureResponse(request);
         const cache = await caches.open(CACHE_NAME);
@@ -1201,12 +1359,17 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetchVerifiedShell(request, canonical));
     return;
   }
+  // R-5: an open older page asks for its own versioned URL. Its exact copy is that
+  // version; the delivery layer may answer any v with the newest file.
+  const otherVersion = !APP_SHELL_URLS.has(url.href) && url.searchParams.has("v");
   let initialLookupFailed = false;
   event.respondWith(
     (VERIFY_SHELL ? Promise.resolve() : caches.open(CACHE_NAME).then(cache => cache.match(request))).catch(() => {
       initialLookupFailed = true;
-    }).then((cached) => {
+    }).then(async (cached) => {
       if (cached) return cached;
+      const previous = otherVersion && await exactShellCopy(request);
+      if (previous) return previous;
       return fetch(request).then((response) => {
         if (isServerUnavailable(response)) {
           return cachedAppShellResponse(request)

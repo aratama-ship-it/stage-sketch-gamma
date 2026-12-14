@@ -668,8 +668,18 @@
           const projectedWidth = Math.abs((edge.x - to.x) * (-dy / len) + (edge.y - to.y) * (dx / len));
           const toeDepth = Math.max(0.6, FOOT_R * 0.62 * (to.s || ux));
           const toeWidth = Math.max(toeDepth, projectedWidth);
-          taperedChain(target, [heel, from, to],
-            [Math.max(0.8, FOOT_R * 0.75 * (from.s || ux)), Math.max(0.8, FOOT_R * (from.s || ux)), toeWidth], 1, -1, toeDepth / toeWidth);
+          const footRadii = [Math.max(0.8, FOOT_R * 0.75 * (from.s || ux)), Math.max(0.8, FOOT_R * (from.s || ux)), toeWidth];
+          taperedChain(target, [heel, from, to], footRadii, 1, -1, toeDepth / toeWidth);
+          // A floor-length hem continues over the instep without changing the foot silhouette.
+          if (clothes?.length > 1) {
+            target.save();
+            target.clip();
+            target.fillStyle = partPaint(part, clothes.bottomColor, far);
+            const legLength = Math.hypot(nodes[0].x - nodes[2].x, nodes[0].y - nodes[2].y)
+              + Math.hypot(nodes[2].x - from.x, nodes[2].y - from.y);
+            paintGarment([from, to], footRadii.slice(1), legLength * (clothes.length - 1) / len, 0, -1);
+            target.restore();
+          }
           // A folded foot behind its own thigh must not paint over the trousers.
           const thighDepth = (P[part.limb.pts[0]].z + P[part.limb.pts[1]].z) / 2;
           if (folded && clothes?.length > 0 && Math.max(from.z,to.z) < thighDepth-.02) {

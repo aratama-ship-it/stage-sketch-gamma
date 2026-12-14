@@ -4128,7 +4128,7 @@
       const width = side.maxX - side.minX;
       return side.maxX === old.minX ? [minX - width, minX] : [maxX, maxX + width];
     });
-    // Keep both wings the same depth if an unchanged audience or extra floor
+    // Keep both wings the same depth if the audience or extra floor
     // occupies the new front end. If neither can attach, keep the preset pair.
     for (const [left, right] of sidesAtStage) {
       const rectangle = rectangleFromPoints([left, minY], [right, front], value => value);
@@ -4162,8 +4162,28 @@
     const point = p => [box.minX + (p[0] - box.minX) * kx, box.minY + (p[1] - box.minY) * ky];
     result.floor.outline = result.floor.outline.map(point);
     for (const extension of result.floor.extensions || []) extension.polygon = extension.polygon.map(point);
-    if ((kx !== 1 || ky !== 1) && variant.stageWings && library.isPreset(venue.id)) {
-      result.stageWings = alignedPresetWings(variant, result, result.room || venue.room);
+    const preset = library.isPreset(venue.id);
+    const room = result.room || venue.room;
+    if (preset && kx > 1 && result.audience?.length) {
+      // Follow the stage center with preset seating that was already centered.
+      // Translate the whole house so seat blocks and aisles keep their dimensions.
+      const stage = polygonBounds(variant.floor.outline);
+      const audience = polygonBounds(result.audience.flatMap(area => area.polygon));
+      const stageCenterX = (stage.minX + stage.maxX) / 2;
+      const audienceCenterX = (audience.minX + audience.maxX) / 2;
+      if (Math.abs(stageCenterX - audienceCenterX) <= GEOMETRY_EPSILON) {
+        const [newStageCenterX] = point([stageCenterX, box.minY]);
+        const dx = newStageCenterX - audienceCenterX;
+        const shifted = result.audience.map(area => ({
+          ...area, polygon: area.polygon.map(([x, y]) => [x + dx, y]),
+        }));
+        if (!room?.outline || shifted.every(area => roomContains(area.polygon, room.outline))) {
+          result.audience = shifted;
+        }
+      }
+    }
+    if ((kx !== 1 || ky !== 1) && variant.stageWings && preset) {
+      result.stageWings = alignedPresetWings(variant, result, room);
     }
     if (Number.isFinite(dims.height) && dims.height > 0) result.ceiling = {...clone(result.ceiling || venue.ceiling), heightM: dims.height};
     return result;

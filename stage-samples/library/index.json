@@ -21,12 +21,12 @@
         "zh-Hant": "用於檢查功能與儲存的48個場景，含音源B。",
         "ko": "기능과 저장을 확인하는 48개 장면. 음원 B 포함."
       },
-      "bytes": 873347,
+      "bytes": 873368,
       "version": "v2",
       "libraryVersion": "2026-10-14",
       "hasAudio": true,
       "file": "feature-test.stageproj.zip",
-      "sha256": "90c114cce01a47a23493a5215a256e4c0614a76f52fd4d6d41293e9b5dc60816"
+      "sha256": "af135f4909033453e8a35c09d15ef78936438537db2e9f42801a6c3de040256f"
     },
     {
       "id": "feature-test-2",
@@ -51,7 +51,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "feature-test-2.stageproj.zip",
-      "sha256": "f095e7c5657bf9bf9e97340737c2d8be2c59e371a6794402fac18d1eeba48171"
+      "sha256": "a6f88bfac5640d7aed08c96d1989c81404b4647ff7da814d5b7831ef2c5a7a18"
     },
     {
       "id": "eight-circus",
@@ -75,7 +75,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "eight-circus.stageproj.zip",
-      "sha256": "630dc9de1d8af6fdde584c077c60365cb1c2f2dcbfc66fa1d19c06741687ca24"
+      "sha256": "ecb146cd9da96996122e2069f1751f49e7e935fb1ac8eb430bb9d5dbf43f58ca"
     },
     {
       "id": "seam-garden",
@@ -99,7 +99,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "seam-garden.stageproj.zip",
-      "sha256": "cc1b133fd3eed0ba642bb315cb06954a32249668bb01258f74e35fecd9c6e038"
+      "sha256": "3c4ae5f2e0db6d33a5eed248d0dc1fdb87282c4c3e3d82cdeadb589ff616fc82"
     },
     {
       "id": "romeo-juliet-cued",
@@ -123,7 +123,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "romeo-juliet-cued.stageproj.zip",
-      "sha256": "5f20e03f771a76f93d793da9187ff294343b2ac3b6f94b368e8e4607f46f240a"
+      "sha256": "933e6dd1cbff70a7573fc8392c99441822dd873fc8ecc6cd67a827c8456aafc9"
     },
     {
       "id": "romeo-juliet-second",
@@ -147,7 +147,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "romeo-juliet-second.stageproj.zip",
-      "sha256": "21b8da96c4cd9f9b226f8163a983db254549d629a9bee5c8a7fca10d06dbf106"
+      "sha256": "2617587b9fd467a7b933d91fa1d8cb932fc2b816d4fe5c95e01efa34c4ddcf08"
     },
     {
       "id": "midsummer-rehearsal",
@@ -171,7 +171,7 @@
       "libraryVersion": "2026-10-14",
       "hasAudio": false,
       "file": "midsummer-rehearsal.stageproj.zip",
-      "sha256": "77043627dce1c3ea05ee786ec61c190beb47ed6de95a59c6551af21279a8e6ed"
+      "sha256": "8579f001e841a2703f6dcf3e59c608f34118211c890271b718ce25ff3c8ab063"
     }
   ]
 }

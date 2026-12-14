@@ -23,11 +23,15 @@
     });
   }
   const offlineCopy = 'この機能はまだオフラインで使えません。一度オンラインで開いてから、もう一度お試しください。保存済みのショーは変更していません。';
+  // R-4（本人決定 2026-12-13 の1）。案（文言は下書き・本人確認前）。
+  const featureVersionCopy = 'この機能の画面の版を本体とそろえられなかったため、開いていません。保存済みのショーは変更していません。少し待ってから再試行してください。解決しない時は、保存と控えを確かめてから、ご自分で開き直してください。';
+  // R-5（本人決定 2026-12-13 の2）。案（文言は下書き・本人確認前）。自動では読み直さない。
+  const updateReadyCopy = '新しい版の準備ができました。この画面はこのまま使えます。保存と控えを確かめてから、ご自分で開き直してください。';
   function offlineText(source) {
     const language = document.documentElement.lang || 'ja';
     return window.SHOSAI_STAGE_I18N_MODEL?.text(language, source) || source;
   }
-  function showFeatureUnavailable(source = offlineCopy) {
+  function showFeatureUnavailable(source = offlineCopy, {retry = null} = {}) {
     if (document.getElementById('stage-offline-feature-notice')) return;
     const returnFocus = document.activeElement;
     const backdrop = document.createElement('div'); backdrop.className = 'stage-modal-backdrop';
@@ -43,17 +47,47 @@
     let releaseFocus;
     const dismiss = () => { backdrop.remove(); box.remove(); releaseFocus?.(); };
     close.addEventListener('click', dismiss); backdrop.addEventListener('click', dismiss);
-    body.append(note); actions.append(close); box.append(body, actions); document.body.append(backdrop, box);
+    body.append(note);
+    if (typeof retry === 'function') {
+      // 利用者が押した時だけ同じ入口をもう一度試す。画面は読み直さない。
+      const again = document.createElement('button'); again.type = 'button'; again.className = 'btn-quiet';
+      again.textContent = offlineText('再試行');
+      again.addEventListener('click', () => { dismiss(); retry(); });
+      actions.append(again);
+    }
+    actions.append(close); box.append(body, actions); document.body.append(backdrop, box);
     releaseFocus = window.GAMMA_UI?.containDialog(box, {initialFocus: close, returnFocus, onCancel: dismiss});
     if (!releaseFocus) { close.focus(); box.addEventListener('keydown', event => { if (event.key === 'Escape') dismiss(); }); }
   }
-  async function ensureFeatureGroup(group, {notify = true} = {}) {
+  // url: the version-pinned feature HTML the page is about to load in an iframe.
+  async function ensureFeatureGroup(group, {notify = true, url = null, retry = null} = {}) {
     // ネイティブ版・file:// は同梱資産を使う。SW のない環境は従来の読み込み経路。
     if (window.STAGE_RUNTIME.isMac() || window.location.protocol === 'file:' || !('serviceWorker' in navigator)) return true;
     try {
-      const worker = navigator.serviceWorker.controller || (await navigator.serviceWorker.getRegistration())?.active;
+      // An iframe navigation is answered by the registration's active worker, not the page's controller.
+      const worker = url
+        ? (await navigator.serviceWorker.getRegistration())?.active || navigator.serviceWorker.controller
+        : navigator.serviceWorker.controller || (await navigator.serviceWorker.getRegistration())?.active;
       if (!worker) return true;
       const shell = await requestWorker(worker, {type: 'app-shell'});
+      if (url) {
+        // R-4: open only when this worker can serve the exact version the page asks for.
+        const wanted = new URL(url, document.baseURI).href;
+        const listed = shell && (shell.groups ? shell.groups[group] : shell.urls);
+        const same = Array.isArray(listed) && listed.some(value => new URL(value, worker.scriptURL || document.baseURI).href === wanted);
+        if (same && !shell.groups) return true; // A previous all-assets SW listed this exact URL.
+        if (same || shell?.pinnedFeatures === true) {
+          const result = await requestWorker(worker, {type: 'ensure-group', group, url: wanted}, 20000);
+          if (same ? result?.ready : result?.exact === true) return true;
+          if (same) {
+            if (notify) showFeatureUnavailable();
+            return false;
+          }
+        }
+        // 版を確かめられない間は編集画面を起動しない（自動保存も始まらない）。
+        if (notify) showFeatureUnavailable(featureVersionCopy, {retry});
+        return false;
+      }
       // 前の版の SW は全一覧を保持し、groups を知らない（後方互換）。
       if (shell && !shell.groups) return true;
       const result = shell && await requestWorker(worker, {type: 'ensure-group', group}, 20000);
@@ -62,13 +96,45 @@
     if (notify) showFeatureUnavailable();
     return false;
   }
-  window.SHOSAI_STAGE_OFFLINE = Object.freeze({ensureGroup: ensureFeatureGroup, showUnavailable: showFeatureUnavailable});
+  window.SHOSAI_STAGE_OFFLINE = Object.freeze({ensureGroup: ensureFeatureGroup, showUnavailable: showFeatureUnavailable, versionCopy: featureVersionCopy});
 
   // file:// では Service Worker を登録できない。公開URLやローカルHTTPでは
   // 同じ stage.html をそのままPWAとして使える。
   if (window.STAGE_RUNTIME.isMac()
     || !("serviceWorker" in navigator)
     || window.location.protocol === "file:") return;
+
+  /* R-5（本人決定 2026-12-13 の2）: SW は旧版の部品を片付ける前に、開いている画面へ
+     使っている版付き URL を尋ねる。答えた URL がすべて新しい一覧にある時だけ片付ける。
+     iframe の src も含める（照明・進行表の画面の版は src の v で分かる）。 */
+  function pageShellUrls() {
+    const urls = new Set();
+    const add = value => {
+      try { if (value) urls.add(new URL(value, document.baseURI).href); } catch (_) { /* Not a URL. */ }
+    };
+    for (const node of document.querySelectorAll('script[src]')) add(node.src);
+    for (const node of document.querySelectorAll('link[href]')) add(node.href);
+    for (const node of document.querySelectorAll('iframe[src]')) add(node.getAttribute('src'));
+    for (const entry of window.performance?.getEntriesByType?.('resource') || []) add(entry.name);
+    for (const url of window.SHOSAI_LANGUAGE_LOADER?.loadedUrls?.() || []) add(url);
+    for (const url of window.SHOSAI_LANGUAGE_LOADER?.deferredUrls?.() || []) add(url);
+    return [...urls];
+  }
+  navigator.serviceWorker.addEventListener?.('message', event => {
+    if (event.data?.type !== 'stage-shell-usage') return;
+    try { event.ports?.[0]?.postMessage({type: 'stage-shell-usage', urls: pageShellUrls()}); } catch (_) { /* Port closed. */ }
+  });
+  navigator.serviceWorker.startMessages?.();
+  // 更新後の新しい SW がこの画面の版を扱えない時だけ知らせる。読み直しは利用者が選ぶ。
+  let hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener?.('controllerchange', async () => {
+    const updated = hadController;
+    const worker = navigator.serviceWorker.controller;
+    hadController = Boolean(worker);
+    if (!updated || !worker) return;
+    const answer = await requestWorker(worker, {type: 'shell-usage-check', urls: pageShellUrls()});
+    if (answer?.previous === true) showFeatureUnavailable(updateReadyCopy);
+  });
 
   /* ベータ版の締め出し。起動のたびに一度だけサーバーへ確認する。
      終了を確認できたときだけ入口を閉じる。確認できないときは、すでに保存済みの

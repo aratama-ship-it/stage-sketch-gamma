@@ -452,6 +452,7 @@
       costumeTopColor: document.getElementById("stage-costume-top-color"),
       costumeBottom: document.getElementById("stage-costume-bottom"),
       costumeBottomColor: document.getElementById("stage-costume-bottom-color"),
+      costumeBottomLength: document.getElementById("stage-costume-bottom-length"),
       costumeHair: document.getElementById("stage-costume-hair"),
       costumeHairColor: document.getElementById("stage-costume-hair-color"),
       costumeHat: document.getElementById("stage-costume-hat"),

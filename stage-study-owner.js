@@ -7,7 +7,7 @@
   }
   const bridge = window.SHOSAI_STAGE_STUDY_OWNER;
   if (!bridge) return;
-  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'stage-study.css?v=20261213-v0424'; document.head.append(css);
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'stage-study.css?v=20261214-v0425'; document.head.append(css);
   const en = () => bridge.isEnglish();
   const t = (ja, english) => {
     const language = document.documentElement.lang || (en() ? 'en' : 'ja');

@@ -3,6 +3,8 @@
   if(!window.SHOSAI_STAGE_RUN_OF_SHOW_HOST){window.addEventListener('stage-gamma-runtime-ready',initRunOfShowPane,{once:true});return;}
   const frame=document.getElementById('gamma-run-of-show-frame');
   let loaded=false;
+  // R-4: the workspace asks the SW for exactly this version before the frame loads.
+  const FRAME_SRC='run-of-show/index.html?v=20261214-v0425';
   const lite=window.GAMMA_EDITION==='lite';
   let summary=null,returnRow=null,openingFromPaper=false;
   const text=key=>{const model=window.SHOSAI_STAGE_I18N_MODEL,lang=document.documentElement.lang||'ja',specific=model?.text(lang,'Lite: '+key);return specific&&specific!=='Lite: '+key?specific:model?.text(lang,key)||key;};
@@ -41,6 +43,14 @@
   }
   frame?.addEventListener('load',()=>{
     if(!loaded)return;
+    // The SW answered with a version notice instead of the editor (an update raced the check).
+    if(!editor()&&frame.contentDocument?.querySelector('meta[name="gamma-feature-version"]')){
+      loaded=false;loadingObserver?.disconnect();loadingObserver=null;workspace.dataset.loading='false';
+      pendingCueSheet=null;
+      if(pendingPrint){const job=pendingPrint;pendingPrint=null;job.reject(Error(window.SHOSAI_STAGE_OFFLINE?.versionCopy||''));}
+      window.SHOSAI_STAGE_OFFLINE?.showUnavailable(window.SHOSAI_STAGE_OFFLINE.versionCopy,{retry:()=>{if(document.body.dataset.gammaWorkspace==='run-of-show')void window.GAMMA_WORKSPACE?.select?.('run-of-show');}});
+      return;
+    }
     loadingObserver?.disconnect();syncLoading();
     if(workspace.dataset.loading==='true'&&frame.contentDocument?.body){
       loadingObserver=new MutationObserver(syncLoading);loadingObserver.observe(frame.contentDocument.body,{attributes:true,attributeFilter:['class']});
@@ -48,7 +58,8 @@
     }
   });
   window.GAMMA_RUN_OF_SHOW_PANE={
-    open(){if(!loaded){workspace.dataset.loading='true';syncLoading();frame.src='run-of-show/index.html?v=20261213-v0424';loaded=true;}else if(!editor()?.hasDraft())editor()?.refreshIfChanged?.();},
+    frameSource(){return loaded?null:FRAME_SRC;},
+    open(){if(!loaded){workspace.dataset.loading='true';syncLoading();frame.src=FRAME_SRC;loaded=true;}else if(!editor()?.hasDraft())editor()?.refreshIfChanged?.();},
     printRunOfShow(win){
       if(pendingPrint)return Promise.reject(Error(text('印刷用ページを準備しています…')));
       return new Promise((resolve,reject)=>{pendingCueSheet=null;pendingPrint={win,resolve,reject};this.open();syncLoading();});

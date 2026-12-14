@@ -12,6 +12,16 @@ document.documentElement.lang = window.MANUAL_LANG;
 // The app booklet builder and Mac bundler also read this chapter list from index.html.
 const FILES = JSON.parse(document.getElementById("manual-chapter-files").textContent.match(/\[[^\]]*\]/)[0]);
 (async function load() {
+  window.MANUAL_PAGES_TRIAL = location.hostname === 'aratama-ship-it.github.io'
+    && location.pathname.startsWith('/stage-sketch-gamma/');
+  if (!window.MANUAL_PAGES_TRIAL && !window.GAMMA_MAC_GUIDANCE) {
+    await new Promise(resolve => {
+      const script = document.createElement('script');
+      script.src = '../download/subscriber-guidance.js';
+      script.onload = script.onerror = resolve;
+      document.body.appendChild(script);
+    });
+  }
   window.MANUAL_SUBSCRIBER_DOWNLOADS = window.GAMMA_MAC_GUIDANCE ? await window.GAMMA_MAC_GUIDANCE.load() : false;
   const base = window.MANUAL_LANG === "en" ? "content/en/" : "content/";
   const list = ["content/_img-sizes.js", "content/_helpers.js"].concat(FILES.map((f) => base + f + ".js"));

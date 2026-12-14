@@ -6,6 +6,24 @@
   const skins = {dark:'warm-black', blue:'blue-black', light:'paper-light'};
   let payload = null, selected = 0, revision = 0, previousFocus = null, editorInert = false;
   let update = null, locale = 'ja', renderedLocale = null;
+  let welcomeStyle;
+  function loadWelcomeStyle() {
+    if (!welcomeStyle) {
+      welcomeStyle = new Promise((resolve, reject) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'stage-welcome.css?v=20261214-v0425';
+        link.onload = resolve;
+        link.onerror = () => {
+          link.remove();
+          welcomeStyle = undefined;
+          reject(new Error('Could not load the welcome screen stylesheet'));
+        };
+        document.head.append(link);
+      });
+    }
+    return welcomeStyle;
+  }
   const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
   // Shell payloads may carry a language map instead of a string (review R5).
   const pickText = v => typeof v === 'string' ? v : (v && typeof v === 'object' ? (v[locale] || v.ja || v.en || Object.values(v).find(x => typeof x === 'string') || '') : '');
@@ -138,9 +156,57 @@
       [...box.children].forEach(node => { if (node !== notice) node.hidden = true; });
     }
   }
+  // 0425 案1 (2026-12-13): the signed-out notice the editor shows above the work
+  // area, repeated here because this surface covers the editor. Copy and state
+  // come from the editor (window.GAMMA_CONTRACT); this owns presentation only.
+  let signInBand = null;
+  function syncSignIn() {
+    const notice = window.GAMMA_CONTRACT?.signInNotice?.() || null;
+    let band = signInBand;
+    if (!notice || !payload) { band?.remove(); signInBand = null; return; }
+    if (!band) {
+      band = el('section', 'stage-welcome-signin'); band.setAttribute('aria-labelledby', 'stage-welcome-signin-heading');
+      const copy = el('div', 'stage-welcome-signin-copy'), heading = el('h2'); heading.id = 'stage-welcome-signin-heading';
+      const body = el('p'); body.setAttribute('role', 'status'); copy.append(heading, body);
+      const open = el('button', 'stage-welcome-button'); open.type = 'button';
+      open.setAttribute('data-contract-recovery', ''); open.setAttribute('aria-haspopup', 'dialog');
+      open.onclick = () => openSignIn();
+      band.append(copy, open);
+      (root.querySelector('.stage-welcome-header') || root.firstChild)?.after(band);
+      signInBand = band;
+    }
+    const [heading, body, open] = [band.querySelector('h2'), band.querySelector('p'), band.querySelector('button')];
+    if (heading.textContent !== notice.heading) heading.textContent = notice.heading;
+    if (body.textContent !== notice.body) body.textContent = notice.body;
+    if (open.textContent !== notice.action) open.textContent = notice.action;
+  }
+  // The licence settings belong to the shared modal layer (z-index 70 and up).
+  // Lower the welcome below it while the form is open, as the AI draft does.
+  function openSignIn() {
+    const modal = document.getElementById('stage-prefs-modal');
+    if (!modal || typeof window.GAMMA_CONTRACT?.openSignIn !== 'function') return;
+    root.inert = true;
+    window.GAMMA_CONTRACT.openSignIn();
+    const restore = () => {
+      if (!modal.hidden) return;
+      watch.disconnect(); root.inert = false;
+      if (!root.hidden) (signInBand?.querySelector('button') || root.querySelector('button'))?.focus({preventScroll:true});
+    };
+    const watch = new MutationObserver(restore);
+    watch.observe(modal, {attributes:true, attributeFilter:['hidden']});
+    restore();
+  }
+  function emphasizeSignIn() {
+    if (root.hidden) return false;
+    syncSignIn();
+    const band = signInBand;
+    if (!band) return false;
+    band.classList.remove('is-attention'); void band.offsetWidth; band.classList.add('is-attention');
+    return true;
+  }
   function render() {
     renderedLocale = locale;
-    root.replaceChildren();
+    root.replaceChildren(); signInBand = null;
     const header = el('header', 'stage-welcome-header'), brand = el('div', 'stage-welcome-brand');
     const logo = el('img'); logo.src = 'assets/brand/logo-jp-gamma-inline-white.svg'; logo.alt = 'Stage Sketch γ'; brand.append(logo);
     const nav = el('nav', 'stage-welcome-actions'); nav.setAttribute('aria-label',tx('プロジェクト操作'));
@@ -181,7 +247,7 @@
     foot.append(el('span','', ['Mac',payload.appVersion,payload.build != null ? 'build ' + payload.build : ''].filter(Boolean).join(' · ')));
     const notice = el('div','stage-welcome-update'); notice.setAttribute('role','status'); foot.append(notice);
     if (payload.recent.length) foot.append(el('span','stage-welcome-keys',tx('↑↓ 選択　⏎ 開く')));
-    root.append(header,main,foot); if (payload.recent.length) select(selected); renderUpdate();
+    root.append(header,main,foot); syncSignIn(); if (payload.recent.length) select(selected); renderUpdate();
   }
   async function show(input) {
     if (!input || !Array.isArray(input.recent)) throw new Error('Invalid welcome payload');
@@ -198,6 +264,9 @@
     // start-up (v0.3.84 L-01).
     const requestedAgainst = document.documentElement.lang, normalize = value => window.SHOSAI_LANGUAGE_LOADER?.normalize(value);
     let nextLocale = normalize(input.locale || requestedAgainst) || 'ja', pageChanged = false;
+    // Request the welcome stylesheet alongside the language pack; the editor stays
+    // visible until both are ready (including the sign-in band's styles).
+    const styled = loadWelcomeStyle(); styled.catch(() => {});
     for (;;) {
       if (window.SHOSAI_LANGUAGE_LOADER) await window.SHOSAI_LANGUAGE_LOADER.ensure(nextLocale);
       if (token !== revision) return false;
@@ -208,6 +277,8 @@
       if (!current || current === nextLocale) break;
       nextLocale = current;
     }
+    await styled;
+    if (token !== revision) return false;
     locale = nextLocale;
     const oldId = wasHidden ? null : payload?.recent[selected]?.id;
     payload = {...input, recent:input.recent.map(item => ({...item}))};
@@ -272,7 +343,8 @@
   new MutationObserver(refreshLanguage).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
   window.addEventListener('stage-language-assets-ready', refreshLanguage);
   window.addEventListener('stageSketchProject:nativeUpdate', event => nativeUpdate(event.detail));
-  window.STAGE_WELCOME = Object.freeze({show,hide,nativeUpdate,syncAiDraftEntry,get visible(){return !root.hidden;}});
+  window.addEventListener('gamma-contract-change', () => { if (payload && !root.hidden) syncSignIn(); });
+  window.STAGE_WELCOME = Object.freeze({show,hide,nativeUpdate,syncAiDraftEntry,emphasizeSignIn,get visible(){return !root.hidden;}});
 
   // Local-only fixture preview. No browser database or real file is touched.
   const params = new URLSearchParams(location.search);

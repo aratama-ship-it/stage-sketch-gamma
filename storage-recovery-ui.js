@@ -2,10 +2,13 @@
   "use strict";
   if (window.GAMMA_BROWSER_PREVIEW?.active) {
     // No reads, migration, export or cleanup of the pre-existing device store.
-    for (const href of ['style.css?v=20261213-v0424', 'gamma.css?v=20261213-v0424']) {
+    for (const href of ['style.css?v=20261214-v0425', 'gamma.css?v=20261214-v0425']) {
       const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href;
       document.head.append(link);
     }
+    window.SHOSAI_STAGE_I18N_MODEL = Object.freeze({
+      text: (lang, source) => window.GAMMA_EDITIONS?.previewGuideText?.(lang, source) || source,
+    });
     window.GAMMA_BROWSER_PREVIEW.showGuide();
     return;
   }

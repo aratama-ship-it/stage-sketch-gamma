@@ -2558,6 +2558,27 @@ body[data-gamma-workspace="rehearsal"] #stage-backup-notice { display:none; }
 #stage-backup-notice [data-backup-close] { width:var(--backup-notice-hit); padding:0; }
 #stage-contract-status :focus-visible,
 #stage-backup-notice :focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+/* 0425 案1 (2026-12-13): while signed out the same band is larger, with a
+   heading and the sign-in entry. Text stays --storage-band-red on --paper. */
+#stage-contract-status.is-prominent { padding:12px 16px; border-left-width:8px; font-size:var(--fs-7); }
+#stage-contract-status.is-prominent .stage-contract-heading:not([hidden]) { display:block; font-size:var(--fs-8); font-weight:700; line-height:1.4; }
+#stage-contract-status.is-prominent #stage-contract-recovery { padding:8px 16px; font-weight:700; }
+/* A refused edit points at the visible notice instead of opening another window. */
+#stage-contract-status.is-attention { animation:stage-contract-attention .6s ease-out 2; }
+@keyframes stage-contract-attention { 50% { box-shadow:inset 0 0 0 3px var(--storage-band-red); } }
+/* The update notice in Settings is also used when the Mac welcome is closed. */
+#stage-native-update { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:var(--fs-4); color:var(--milk); }
+#stage-native-update[hidden] { display:none!important; }
+#stage-native-update * { box-sizing:border-box; }
+#stage-native-update p { margin:0; }
+#stage-native-update[data-update-kind="olderCopy"] p { white-space:normal; overflow-wrap:anywhere; }
+#stage-native-update button {
+  font:inherit; color:inherit; cursor:pointer; border-radius:0; box-shadow:none;
+  min-height:var(--ctrl-md); padding:0 12px; border:1px solid transparent; background:transparent;
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; line-height:1.5;
+}
+#stage-native-update button:hover { background:var(--desk-3); }
+#stage-native-update button:focus-visible { outline:2px solid var(--milk); outline-offset:-3px; }
 @media (max-width:600px) {
   #stage-contract-status:not([hidden]) { grid-template-columns:minmax(0,1fr); }
   #stage-contract-status .stage-contract-copy { max-height:var(--backup-notice-text-max); overflow:auto; }

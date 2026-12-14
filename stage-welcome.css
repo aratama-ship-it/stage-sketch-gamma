@@ -5,18 +5,18 @@
   grid-template-rows:64px minmax(0,1fr) var(--ctrl-lg);
   background:var(--desk); color:var(--milk); font:var(--fs-5)/1.5 var(--sans);
 }
-#stage-welcome[hidden], #stage-welcome [hidden], #stage-native-update[hidden] { display:none!important; }
+#stage-welcome[hidden], #stage-welcome [hidden] { display:none!important; }
 /* The shared modal layer starts at 70 and owns its own order. */
 #stage-welcome[inert] { z-index:69; }
-#stage-welcome *, #stage-native-update * { box-sizing:border-box; }
+#stage-welcome * { box-sizing:border-box; }
 #stage-welcome :is(h1,h2,p,figure) { margin:0; }
-#stage-welcome button, #stage-native-update button {
+#stage-welcome button {
   font:inherit; color:inherit; cursor:pointer; border-radius:0; box-shadow:none;
   min-height:var(--ctrl-md); padding:0 12px; border:1px solid transparent; background:transparent;
   display:inline-flex; align-items:center; justify-content:center; gap:8px; line-height:1.5;
 }
-#stage-welcome button:hover, #stage-native-update button:hover { background:var(--desk-3); }
-#stage-welcome :is(button, [role="option"]):focus-visible, #stage-native-update button:focus-visible {
+#stage-welcome button:hover { background:var(--desk-3); }
+#stage-welcome :is(button, [role="option"]):focus-visible {
   outline:2px solid var(--milk); outline-offset:-3px;
 }
 #stage-welcome svg { width:var(--gamma-icon-glyph); height:var(--gamma-icon-glyph); fill:none; stroke:currentColor; stroke-width:var(--gamma-icon-stroke); flex:none; }
@@ -74,16 +74,33 @@ html[data-stage-skin="paper-light"] .stage-welcome-brand img { filter:brightness
 .stage-welcome-keys { margin-left:auto; }
 .stage-welcome-update { display:flex; min-width:0; align-items:center; gap:8px; margin-left:auto; }
 .stage-welcome-update p { margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#stage-native-update { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:var(--fs-4); color:var(--milk); }
-#stage-native-update p { margin:0; }
 #stage-welcome:has(.stage-welcome-update[data-update-kind="olderCopy"]) {
   grid-template-rows:64px minmax(0,1fr) minmax(var(--ctrl-lg),auto);
 }
-[data-update-kind="olderCopy"] p {
+.stage-welcome-update[data-update-kind="olderCopy"] p {
   white-space:normal; overflow-wrap:anywhere;
 }
 .stage-welcome-update[data-update-kind="olderCopy"] { padding-block:4px; }
 .stage-welcome-update[data-update-kind="olderCopy"] button { flex:none; }
+/* 0425 案1 (2026-12-13): same signed-out notice as the editor band (gamma.css). */
+#stage-welcome:has(> .stage-welcome-signin) { grid-template-rows:64px auto minmax(0,1fr) var(--ctrl-lg); }
+#stage-welcome:has(> .stage-welcome-signin):has(.stage-welcome-update[data-update-kind="olderCopy"]) {
+  grid-template-rows:64px auto minmax(0,1fr) minmax(var(--ctrl-lg),auto);
+}
+.stage-welcome-signin {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px;
+  margin:24px var(--welcome-edge) 0; padding:12px 16px; border-left:8px solid var(--storage-band-red);
+  background:var(--paper); color:var(--storage-band-red); font-size:var(--fs-7); line-height:1.5;
+}
+#stage-welcome .stage-welcome-signin h2 { font-size:var(--fs-8); font-weight:700; line-height:1.4; }
+.stage-welcome-signin-copy { min-width:0; overflow-wrap:anywhere; }
+#stage-welcome .stage-welcome-signin button {
+  min-height:var(--ctrl-lg); padding:8px 16px; border-color:currentColor; font-weight:700; white-space:normal;
+}
+#stage-welcome .stage-welcome-signin button:hover { background:transparent; text-decoration:underline; }
+#stage-welcome .stage-welcome-signin button:focus-visible { outline-color:currentColor; }
+.stage-welcome-signin.is-attention { animation:stage-contract-attention .6s ease-out 2; }
+@media(max-width:600px) { .stage-welcome-signin { grid-template-columns:minmax(0,1fr); } }
 @media(max-width:1040px) {
   #stage-welcome { --welcome-edge:24px; --welcome-index:304px; --welcome-row:52px; }
   .stage-welcome-header { gap:12px; }

@@ -9,11 +9,14 @@
   if (!host) return;
   let dialog = null, returnFocus = null;
   const buttons = [];
+  // R-4（本人決定 2026-12-13・照明／進行表と同じ扱い）: SW がこの版を出せると確かめてから開く。
+  const FORMATION_FRAME_SRC = 'formation/presets/editor.html?v=20261214-v0425';
   function close() { if (dialog?.open) dialog.close(); }
   async function open(button) {
     const availability = host.availability();
     if (!availability.enabled) return;
-    if (window.SHOSAI_STAGE_OFFLINE && !await window.SHOSAI_STAGE_OFFLINE.ensureGroup('formation')) return;
+    const retry = () => { void open(button); };
+    if (window.SHOSAI_STAGE_OFFLINE && !await window.SHOSAI_STAGE_OFFLINE.ensureGroup('formation', {url: FORMATION_FRAME_SRC, retry})) return;
     if (!host.availability().enabled) return;
     if (!dialog) {
       dialog = document.createElement('dialog');dialog.id = 'gamma-formation-dialog';dialog.setAttribute('aria-label', 'フォーメーション');
@@ -26,7 +29,13 @@
     }
     if (dialog.open) return;
     returnFocus = button;
-    const frame = document.createElement('iframe');frame.setAttribute('aria-label', 'フォーメーションの選択と人物の入れ替え');frame.src = 'formation/presets/editor.html?v=20261213-v0424';
+    const frame = document.createElement('iframe');frame.setAttribute('aria-label', 'フォーメーションの選択と人物の入れ替え');frame.src = FORMATION_FRAME_SRC;
+    // The SW answered with a version notice instead of the editor (an update raced the check).
+    frame.addEventListener('load', () => {
+      if (!frame.contentDocument?.querySelector('meta[name="gamma-feature-version"]')) return;
+      close();
+      window.SHOSAI_STAGE_OFFLINE?.showUnavailable(window.SHOSAI_STAGE_OFFLINE.versionCopy, {retry});
+    });
     dialog.append(frame);dialog.showModal();
   }
   /* T-02（2026-09-18 本人要望）: 入口は「選んだもの」パネルの最下部だけにする。

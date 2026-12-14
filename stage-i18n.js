@@ -32,6 +32,32 @@
 
   const TEXT = {
 
+    "演者の衣装で「下衣の丈」を選べます。長ズボンやスカートの丈を調整できます。": "In a performer’s costume settings, you can now use “Bottom length” to adjust the length of trousers and skirts.",
+
+    "組み込みの劇場で舞台の幅を広げたとき、客席が舞台の中央にそろうようにしました。前の版で作ったショーでは、客席が少し左右に動いて見えることがあります。": "When you increase the stage width in a standard theatre, the house seating now stays centred on the stage. In shows created in an earlier version, the seating may appear slightly farther left or right.",
+
+    "かんたん照明が使えないシーンで、未適用の変更や控えの表示が出入りしても、照明の平面図の高さが変わらないようにしました。": "In scenes where Simple lighting is unavailable, the lighting plan view now stays the same height when notices about unapplied changes or backups appear or disappear.",
+
+    "お支払いを確認している間は閲覧のみになり、確認が済むと編集できます。確認中は画面に案内を表示します。": "The app displays a notice while it confirms your payment. You have view-only access during this time and can edit once your payment is confirmed.",
+
+    "お支払いの手続きに問題がある場合は、閲覧と書き出しが使えることと、お問い合わせ先を表示します。": "If there’s a problem processing your payment, the app tells you that viewing and export remain available and provides contact details.",
+
+    "照明・進行表・フォーメーションの画面と本体の版をそろえられないときは、その画面を開く前に理由と「再試行」を表示します。": "If the Lights, Run of show, or Formation screen can’t be matched to the main app version, the app explains why and shows “Try again” before opening that screen.",
+
+    "古い版のタブを開いたまま新しい版の準備ができると、保存と控えを確かめてから開き直せるよう案内します。タブはそのまま使えます。": "If a new version is ready while a tab is still running an older version, the app prompts you to check your saves and backups before reopening it. You can keep using the tab.",
+
+    "ブラウザの体験版にある「舞台スケッチγ」から、料金とログインの案内へ進めます。": "In the browser trial, select “Stage Sketch Gamma” to find pricing and sign-in information.",
+
+    "以前の Mac 版ダウンロードページから、新しいダウンロードページへ進めます。": "You can now go to the new download page from the previous Mac download page.",
+
+    "パスワードを保存したアカウントでは、パスワード欄を空にしたまま「ログイン」を押し、本人確認をするとログインできます。": "If you’ve saved a password for your account, leave the password field blank, click “Sign in”, and verify your identity to sign in.",
+
+    "ログアウト中は、編集画面と「ようこそ」画面に「ログインしていません」と表示し、ログインを案内します。": "When you’re signed out, the editor and the welcome window display “You are signed out.” and prompt you to sign in.",
+
+    "ログアウト中も、⌘W で開いているショーを閉じられます。": "You can still close the open show with ⌘W while signed out.",
+
+    "ログアウト中に使えないボタンなどを押すと、その近くに「ログインが必要です」と表示します。": "While you’re signed out, if you click a button or use another control that requires sign-in, “You need to sign in.” appears next to it.",
+
     "広がりの欄の上限を灯体の種類に合わせました（スポット 50°・ウォッシュ 60°・混ざった時は両方を表示）。": "The maximum beam spread now depends on the fixture type: 50° for spots and 60° for washes. Both limits are shown when the two types are mixed.",
 
     "正面図で、光が灯体のレンズから出るようにしました。": "In Front view, light now comes from the fixture’s lens.",
@@ -40,7 +66,7 @@
 
     "狭い画面でも、全体表の操作欄と紙面を別々にスクロールできます。": "On narrow screens, you can scroll the Master sheet’s controls and pages independently.",
 
-    "Qシートの長い部門別メモは、A4の次のページへ続けて印刷できます。": "Long department notes in the Q sheet can now continue onto the next A4 page when printed.",
+    "Qシートの長い各部の指示は、A4の次のページへ続けて印刷できます。": "Long department instructions in the Q sheet can now continue onto the next A4 page when printed.",
 
     "Qシートの印刷用の表示を読み込めないときは、理由を知らせます。": "If the Q sheet’s print view can’t load, the app tells you why.",
 
@@ -548,6 +574,8 @@
     "ログインと端末の管理": "Sign-in and devices",
     "端末登録は既定3台です。保存領域を消去すると再ログインが必要です。端末を解除してもショーは消えません。": "The default limit is 3 devices. Clearing storage requires signing in again. Removing a device does not delete shows.",
     "ログインして契約を確認": "Sign in and check contract",
+    "現在は閲覧と書き出しだけ使えます。編集するにはログインしてください。": "You can only view and export for now. Sign in to edit.",
+    "ログインへ": "Sign in",
     "契約を再確認": "Check contract again",
     "サインアウト": "Sign out",
     "登録端末を確認": "Show registered devices",
@@ -2477,6 +2505,11 @@
     "赤みの黒": "Warm black",
     "青みの黒": "Blue black",
     "環境設定": "Preferences",
+    "道具テーマ": "Tool themes",
+    "照明卓": "Lighting console",
+    "台本（舞台）": "Stage prompt book",
+    "セリフ台本": "Dialogue script",
+    "公演プログラム（画面だけ）": "Show program (screen only)",
     "機能のオン/オフ（環境設定）": "Turn features on and off (preferences)",
     "設定（機能のオン/オフ・言語）": "Settings (features and language)",
     "言語 / Language": "Language / 言語",
@@ -3500,6 +3533,14 @@
     "このセクションの演者に、それぞれの衣装を着せました。": "Each performer in this section is wearing their own costume again.",
     "上衣": "Top",
     "下衣": "Bottom",
+    "下衣の丈": "Bottom length",
+    "脚を出す": "Bare legs",
+    "太ももまで": "Mini",
+    "ひざまで": "Knee",
+    "ひざ下": "Midi",
+    "ふくらはぎまで": "Calf length",
+    "くるぶしまで": "Ankle",
+    "床まで": "Floor",
     "上衣の色": "Top colour",
     "下衣の色": "Bottom colour",
     "Tシャツ": "T-shirt",
@@ -6074,6 +6115,11 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 
 Object.assign(window.SHOSAI_I18N_PACKS['en'].text, {"入手を中止しています…": 'Cancelling sample acquisition…'});
 
+// 0425: signed-out refusal bubble.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "ログインが必要です": "You need to sign in."
+});
+
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"別の処理が続いています。完了してから、もう一度お試しください。": "Another operation is still running. Wait for it to finish and try again."});
 
 // B57 A4-05: paper validation keys, resolved by run-of-show uiText at display time.
@@ -7865,7 +7911,10 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "カードを更新": "Update card",
   "猶予の終了: {date}": "Grace period ends: {date}",
   "支払いが確認できなかったため、閲覧と書き出しだけになっています。カードを更新すると編集に戻れます。": "Payment could not be confirmed, so the show is view and export only. Update your card to return to editing.",
-  "猶予は {date} に終わりました": "Grace period ended: {date}"
+  "猶予は {date} に終わりました": "Grace period ended: {date}",
+  "お支払いを確認しています。確認が済むまで閲覧のみです。確認後に編集できます。データはそのまま残ります。": "We’re confirming your payment. You have view-only access until it’s confirmed. You can edit once it’s confirmed. Your data will remain unchanged.",
+  "お支払いを確認しています。データはそのまま残ります。確認が済むとPC・Macで編集できます。": "We’re confirming your payment. Your data will remain unchanged. Once your payment is confirmed, you can edit on a PC or Mac.",
+  "お支払いの手続きに問題があります。閲覧と書き出しは使えます。データはそのまま残ります。support@stagesketch.app までお問い合わせください。": "There’s a problem processing your payment. Viewing and export remain available. Your data will remain unchanged. Please contact support@stagesketch.app.",
 });
 
 // BACKUP_NOTICE_14D: English entry point (stage-i18n.en.js mirrors this pair).
@@ -8496,4 +8545,10 @@ Object.assign(window.SHOSAI_I18N_PACKS.en.text, {
   "assist.lightPlace.right": "audience right",
   "assist.lightPlace.back": "upstage",
   "assist.lightPlace.front": "downstage",
+});
+
+// R-4/R-5 (owner decisions 2026-12-13). 案: draft wording, pending owner review.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "この機能の画面の版を本体とそろえられなかったため、開いていません。保存済みのショーは変更していません。少し待ってから再試行してください。解決しない時は、保存と控えを確かめてから、ご自分で開き直してください。": "This feature's screen could not be matched to the main app version, so it has not been opened. Your saved show has not been changed. Wait a moment, then try again. If that does not help, check your saves and backups, then reopen the app yourself.",
+  "新しい版の準備ができました。この画面はこのまま使えます。保存と控えを確かめてから、ご自分で開き直してください。": "A new version is ready. You can keep using this screen. Check your saves and backups, then reopen the app yourself.",
 });

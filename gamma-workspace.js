@@ -21,6 +21,8 @@
   if(cuesheetWorkspace && cuesheetModal) { cuesheetWorkspace.append(cuesheetModal); if(cuesheetBackdrop) cuesheetBackdrop.hidden=true; }
   const hostUndo=document.getElementById('stage-undo'), hostRedo=document.getElementById('stage-redo');
   let mode='normal', loaded=false;
+  // R-4: the page asks the SW for exactly this version before loading the frame.
+  const LIGHT_FRAME_SRC='light-design/index.html?embed=gamma&v=20261214-v0425';
   // Per-tab UI memory only: one record per edition path, never part of a show or share.
   const workspaceMemoryKey='gamma:workspace-tab-v1:'+location.pathname;
   const rememberedModes=['normal','light-placement','light-design','venue-setup','script','run-of-show','rehearsal'];
@@ -1112,6 +1114,7 @@
       || window.GAMMA_EDITIONS.EDITIONS.lite.tabs.includes(next);
   }
   async function select(next) {
+    const requested = next;
     if (!workspaceInEdition(next)) return;
     if(next==='rehearsal' && window.GAMMA_EDITIONS?.RELEASE_FEATURES?.rehearsal===false) return;
     if (lightLeavePending) return;
@@ -1125,7 +1128,11 @@
     if(!['normal','light-placement','light-design','venue-setup','script','cuesheet','run-of-show','rehearsal'].includes(next)) return;
     if(next==='rehearsal' && (lite || host.context().readOnly || !window.GAMMA_FIELD_RUNS)) return;
     const featureGroup = isLightMode(next) ? 'light' : next === 'run-of-show' ? 'runOfShow' : null;
-    if (featureGroup && window.SHOSAI_STAGE_OFFLINE && !await window.SHOSAI_STAGE_OFFLINE.ensureGroup(featureGroup)) return;
+    // R-4（本人決定 2026-12-13 の1）: 未読込の照明・進行表の画面は、版を確かめてから読み込む。
+    const featureUrl = featureGroup === 'light' ? (loaded ? null : LIGHT_FRAME_SRC)
+      : featureGroup === 'runOfShow' ? window.GAMMA_RUN_OF_SHOW_PANE?.frameSource?.() || null : null;
+    if (featureGroup && window.SHOSAI_STAGE_OFFLINE && !await window.SHOSAI_STAGE_OFFLINE.ensureGroup(featureGroup,
+      featureUrl ? {url: featureUrl, retry: () => { void select(requested); }} : undefined)) return;
     if (featureAttempt !== featureSelectionAttempt || !workspaceInEdition(next)) return;
     if(mode==='run-of-show' && next!==mode && !window.GAMMA_RUN_OF_SHOW_PANE?.finish?.())return;
     if(playbackPreview) {
@@ -1202,7 +1209,7 @@
           status.append(goVenue);
         } else if(!editor()) {
           showLightLoading(next);
-          if(!loaded) {frame.src='light-design/index.html?embed=gamma&v=20261213-v0424'; loaded=true;}
+          if(!loaded) {frame.src=LIGHT_FRAME_SRC; loaded=true;}
         } else if(editor()) {
           editor().open(context, next);
           if(next==='light-design')frame.contentWindow.GAMMA_SIMPLE_LIGHT_UI?.defaultMode?.();
@@ -1275,6 +1282,14 @@
     },{passive:false});
   }
   frame.addEventListener('load',()=>{
+    // The SW answered with a version notice instead of the editor (an update raced the check).
+    if(!frame.contentWindow?.GAMMA_LIGHT_EDITOR && frame.contentDocument?.querySelector('meta[name="gamma-feature-version"]')) {
+      loaded=false; frame.hidden=true; status.textContent=''; status.classList.remove('gamma-light-loading');
+      status.removeAttribute('aria-busy');
+      const retryMode=mode;
+      window.SHOSAI_STAGE_OFFLINE?.showUnavailable(window.SHOSAI_STAGE_OFFLINE.versionCopy,{retry:()=>{ if(isLightMode(retryMode)) void select(retryMode); }});
+      return;
+    }
     try { bindFrameScrollLane(); syncFrameTheme(); editor().open(host.context(),mode); frame.hidden=false;
       status.textContent=''; status.classList.remove('gamma-workspace-error');
       selectPendingLightCue();
@@ -1553,14 +1568,14 @@
 (() => {
   if (!document.querySelector('[data-panel="assist"]')) return;
   const ops = document.createElement('script');
-  ops.src = 'gamma-assist-ops.js?v=20261213-v0424';
+  ops.src = 'gamma-assist-ops.js?v=20261214-v0425';
   ops.onload = ops.onerror = () => {
     const script = document.createElement('script');
-    script.src = 'gamma-assist.js?v=20261213-v0424';
+    script.src = 'gamma-assist.js?v=20261214-v0425';
     document.body.append(script);
   };
   const extension = document.createElement('script');
-  extension.src = 'gamma-assist-ops2.js?v=20261213-v0424';
+  extension.src = 'gamma-assist-ops2.js?v=20261214-v0425';
   extension.onload = extension.onerror = () => document.body.append(ops);
   document.body.append(extension);
 })();

@@ -208,10 +208,20 @@
         return false;
       });
     }
+    // A confirmed denial (this device released, or the contract stopped) belongs to the
+    // session the request started in, not to one token: a renewal of the same session
+    // while the answer was on its way is stopped too. A logout, a form sign-in or
+    // another account since then keeps the newer session. Memory stops at once, before
+    // the receipt lock; the lock only decides whether the receipt records the denial
+    // (persist keeps a newer same-account or another account's receipt as it is).
     function denyIfCurrent(reason,start){
+      if(!sameSession(start))return false;
+      deny(reason,false);
+      if(!cache)return true;
+      const target=cache.token;
       return withReceiptLock(locks,()=>{
-        if(!sameRequest(start))return false;
-        deny(reason);
+        if(!sameSession(start))return false;
+        if(cache?.token===target&&locked&&error===reason)persistDenial(reason);
         return true;
       });
     }
@@ -418,7 +428,18 @@
       },
       // Back/forward cache and a tab shown again: check the mark. Returns true as above.
       revisit(){return Boolean(cache)&&dropIfLoggedOut();},
-      checkpoint(){return withReceiptLock(locks,()=>{try{persist();}catch(_){deny('storage');}});},
+      // closing (pagehide, hidden): the lock's callback may never run before the page
+      // goes, so the time anchor is written at once, but only over the receipt of this
+      // very grant (same account, token and sequence). The locked write follows as before.
+      checkpoint({closing=false}={}){
+        if(closing&&cache){
+          try{
+            const stored=readStored();
+            if(stored?.account===cache.account&&stored.token===cache.token&&stored.seq===cache.seq)persist();
+          }catch(_){/* The locked write below handles storage failures. */}
+        }
+        return withReceiptLock(locks,()=>{try{persist();}catch(_){deny('storage');}});
+      },
       decision(){return {allowed:read().state==='licensed'||state==='legacy',reason:error||'license-required'};},
       remaining(){read();return claims&&!locked?Math.max(0,accessUntil(claims)-now()):null;},
       needsCheck(){return !!claims?.paymentIssue||!!(claims&&renewalGraceUntil(claims))||!claims||locked||read().state!=='licensed';},

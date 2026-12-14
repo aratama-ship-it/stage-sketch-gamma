@@ -96,7 +96,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 (async function () {
   "use strict";
 
-  const GAMMA_APP_VERSION = "v0.4.24";
+  const GAMMA_APP_VERSION = "v0.4.25";
   const GAMMA_EDITION = window.GAMMA_EDITION || "studio";
   function editionAllows(key) {
     const model = window.GAMMA_EDITIONS, features = window.GAMMA_EDITION_FEATURES;
@@ -651,8 +651,11 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   function readContract() {
     if (browserPreview) return {source:'browser-preview',state:'active',plan:null,until:null};
     if (!licenseEnforced()) return contractAccess?.read() || {state:"unknown", plan:null};
-    const value = window.GAMMA_LICENSE.read();
-    return {...value, licenseState:value.state, state:window.GAMMA_LICENSE.decision().allowed ? "active" : "expired"};
+    const value = window.GAMMA_LICENSE.read(), allowed = window.GAMMA_LICENSE.decision().allowed;
+    const billingProblem = !allowed && (window.GAMMA_LICENSE.billingProblem?.() === true || contractAccess?.read().billingProblem === true);
+    const billingPending = !allowed && !billingProblem && (window.GAMMA_LICENSE.billingPending?.() === true || contractAccess?.read().billingPending === true);
+    return {...value, licenseState:value.state, state:allowed ? "active" : "expired",
+      ...(billingPending ? {billingPending:true} : {}), ...(billingProblem ? {billingProblem:true} : {})};
   }
   window.addEventListener("gamma-license-change", () => {
     clearTimeout(contractTimer);
@@ -667,6 +670,12 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       return tx("スマホは閲覧専用です。見る・シーン送り・書き出しだけできます。編集はPC・Macで行ってください。");
     }
     if (browserPreview) return tx(browserPreview.message);
+    // Payment still being confirmed (owner choice B 2026-12-13; copy provisional). Literal here:
+    // tests run this function on its own.
+    if (contractReadOnly(false) && (window.GAMMA_LICENSE?.billingProblem?.() === true || contractAccess?.read?.().billingProblem === true))
+      return tx("お支払いの手続きに問題があります。閲覧と書き出しは使えます。データはそのまま残ります。support@stagesketch.app までお問い合わせください。");
+    if (contractReadOnly(false) && (window.GAMMA_LICENSE?.billingPending?.() === true || contractAccess?.read?.().billingPending === true))
+      return tx("お支払いを確認しています。確認が済むまで閲覧のみです。確認後に編集できます。データはそのまま残ります。");
     if (licenseEnforced() && contractReadOnly(false)) return window.GAMMA_LICENSE.message();
     return tx(contractAccess?.decision(feature).reason === "plan-required" ? CONTRACT_PLAN_REQUIRED : CONTRACT_EXPIRED);
   }
@@ -683,6 +692,10 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       return contractAccess?.decision(feature) || {allowed:true};
     },
     message: contractMessage,
+    // 0425 案1: shared with the Mac welcome and the native File-menu refusal.
+    signInNotice: () => signInNoticeActive() ? signInNoticeCopy() : null,
+    refusal: (feature = "edit") => emphasizeSignInNotice() ? "" : contractMessage(feature, false),
+    openSignIn: () => openLicenseSettings(),
   });
   // Every exported editing capability checks again at invocation, including
   // iframe callers which were opened before expiry. New methods default to edit.
@@ -691,7 +704,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     return Object.freeze(Object.fromEntries(Object.entries(api).map(([key, value]) => [key,
       typeof value !== "function" || safe.has(key) ? value : function (...args) { requireContractEdit(); return value.apply(this, args); }])));
   }
-  let contractNotice, paymentNoticeDismissed = false;
+  // 0425 案B: loadRefusal loads (or prefetches) stage-refusal.js; see emphasizeSignInNotice.
+  let contractNotice, paymentNoticeDismissed = false,
+    loadRefusal = () => loadDeferredScript("stage-refusal.js?v=20261214-v0425", () => self.STAGE_REFUSAL);
   let captureLicenseNoticeSource = null;
 
   function licenseNoticeCopy() {
@@ -705,6 +720,55 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     } finally {
       captureLicenseNoticeSource = null;
     }
+  }
+
+  // 0425 案1（2026-12-13 本人承認）: while signed out, the existing contract band
+  // becomes one large notice with a heading, a short explanation and a sign-in
+  // entry. Display only: the licence decision and every edit guard are unchanged.
+  function signInNoticeActive() {
+    return licenseEnforced() && contractReadOnly(false) && window.GAMMA_LICENSE.signInRequired?.() === true;
+  }
+  function signInNoticeCopy() {
+    // New wording is a draft (案). Other languages keep the existing translated
+    // copy until the draft is reviewed and translated through the i18n flow.
+    const draft = (ja, fallback) => lang === "ja" || packValue("text", text => text[ja]) ? tx(ja) : tx(fallback);
+    return {
+      heading: tx("ログインしていません"),
+      body: draft("現在は閲覧と書き出しだけ使えます。編集するにはログインしてください。", "ログインして続けてください。"),
+      action: draft("ログインへ", "ログインして契約を確認"),
+    };
+  }
+  // A refusal for the same signed-out reason points at the visible notice
+  // instead of stacking another window or status line.
+  // 0425 案B (2026-12-13 本人承認): stage-refusal.js, loaded on the first
+  // refusal so it stays out of the startup payload (B98), also frames the band for
+  // a few seconds and, when a pointer click on a visible control was refused,
+  // shows a short bubble beside that control. `event` is the refused input event
+  // from the guard, or none for asynchronous and native-menu refusals. Keyboard-
+  // shortcut refusals (no pointer, no visible control) get the band emphasis only:
+  // no centered toast, which would cover the drawing (decided 2026-12-13). If the
+  // file cannot load, the glow below is the whole response. While signed out it
+  // is also prefetched a second after the band appears (see
+  // refreshContractNotice), so the first refusal does not wait for the network.
+  // The loader (loadRefusal, declared with contractNotice to save startup bytes)
+  // shares one request and handles a failed load itself. The refusal is handed
+  // over through STAGE_REFUSED: the module applies a value left before it loaded
+  // and, once loaded, each new one (a setter), so no promise chain is needed.
+  function emphasizeSignInNotice(event) {
+    if (!signInNoticeActive()) return false;
+    // The module checks the band itself. A failed load is released by the loader
+    // and simply leaves the glow. The bubble text goes through this page's tx.
+    loadRefusal(self.STAGE_REFUSED = [event, tx]);
+    if (window.STAGE_WELCOME?.visible) return window.STAGE_WELCOME.emphasizeSignIn?.() === true;
+    const box = contractNotice?.box;
+    if (!box || box.dataset.contractReason !== "logged-out") return false;
+    box.hidden = false;
+    box.classList.remove("is-attention"); void box.offsetWidth; box.classList.add("is-attention");
+    box.scrollIntoView?.({ block: "nearest" });
+    return true;
+  }
+  function announceContractRefusal() {
+    if (!emphasizeSignInNotice()) announce(contractMessage());
   }
 
   function refreshContractNotice(value, expired) {
@@ -741,14 +805,45 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     box.hidden = !expired && (!dismissible || paymentNoticeDismissed);
     const legacyReason = contractAccess?.decision("edit").reason;
     const source = legacyReason === "plan-required" ? CONTRACT_PLAN_REQUIRED : CONTRACT_EXPIRED;
-    const copy = expired && !licenseEnforced() ? {text: tx(source), source}
+    const pending = expired && value.billingPending === true;
+    // Payment still being confirmed (owner choice B 2026-12-13): window once, then this band without ×. Copy provisional (案).
+    const pendingSource = pending && typeof phoneViewLock !== "undefined" && phoneViewLock
+      ? "お支払いを確認しています。データはそのまま残ります。確認が済むとPC・Macで編集できます。"
+      : "お支払いを確認しています。確認が済むまで閲覧のみです。確認後に編集できます。データはそのまま残ります。";
+    // The binding failed (support needed): its own copy in the same band, no window title.
+    const problem = expired && value.billingProblem === true;
+    const problemSource = "お支払いの手続きに問題があります。閲覧と書き出しは使えます。データはそのまま残ります。support@stagesketch.app までお問い合わせください。";
+    const copy = problem ? {text: tx(problemSource), source: problemSource}
+      : pending ? {text: tx(pendingSource), source: pendingSource}
+      : expired && !licenseEnforced() ? {text: tx(source), source}
       : expired || dismissible ? licenseNoticeCopy() : null;
-    if (message.textContent !== (copy?.text || "")) message.textContent = copy?.text || "";
-    const reason = payment?.stopped ? "stopped" : value.paymentEnded ? "payment-ended"
+    // Only this branch's own reason is placed and taken off (other reasons keep theirs).
+    if (pending || problem) { box.setAttribute("data-contract-reason", problem ? "billing-problem" : "billing-pending"); contractNotice.billingPendingMark = true; }
+    else if (contractNotice.billingPendingMark) { box.removeAttribute("data-contract-reason"); contractNotice.billingPendingMark = false; }
+    // Billing marks first: its removal only touches its own value, then the signed-out band sets its own.
+    // Unit harnesses that load this function alone define signInNoticeActive (0425 案B
+    // dropped the typeof check to keep the B98 startup budget).
+    const signIn = expired && signInNoticeActive() ? signInNoticeCopy() : null;
+    if (signIn) { box.classList.add("is-prominent"); box.dataset.contractReason = "logged-out"; setTimeout(loadRefusal, 1e3); }
+    else if (box.dataset?.contractReason === "logged-out") {
+      delete box.dataset.contractReason; box.classList.remove("is-prominent", "is-attention");
+    }
+    // The heading is created on first use so other reasons keep their markup.
+    if (signIn && !contractNotice.heading) {
+      contractNotice.heading = document.createElement("strong"); contractNotice.heading.className = "stage-contract-heading";
+      message.before(contractNotice.heading);
+    }
+    if (contractNotice.heading) {
+      contractNotice.heading.hidden = !signIn; contractNotice.heading.textContent = signIn?.heading || "";
+    }
+    const shown = signIn?.body || copy?.text || "";
+    if (message.textContent !== shown) message.textContent = shown;
+    const reason = problem ? "billing-problem" : pending ? "billing-pending" : payment?.stopped ? "stopped" : value.paymentEnded ? "payment-ended"
       : dismissible ? "payment-issue" : value.licenseState ? value.error || value.licenseState : legacyReason;
-    contractNotice.startupCopy = !box.hidden && copy ? { reason, source: copy.source, text: copy.text } : null;
+    // Payment still being confirmed: the band only, no startup window (owner choice A 2026-12-13).
+    contractNotice.startupCopy = !box.hidden && copy && !pending ? { reason, source: copy.source, text: copy.text } : null;
     date.textContent = payment?.date || ""; date.hidden = !payment?.date;
-    recovery.textContent = tx(expired && licenseEnforced() && window.GAMMA_LICENSE.signInRequired?.()
+    recovery.textContent = signIn?.action || tx(expired && licenseEnforced() && window.GAMMA_LICENSE.signInRequired?.()
       ? "ログインして契約を確認" : "ライセンスを確認");
     recovery.hidden = !expired || payment?.stopped === true;
     card.textContent = tx(payment?.label || "カードを更新"); card.hidden = !payment?.href;
@@ -934,8 +1029,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (event.type === "keydown" || event.type === "keyup") {
       const key = event.key.toLowerCase();
       if (["tab", "escape", "shift", "control", "meta", "alt"].includes(key)) return;
-      // Leave Command-Q to AppKit or the browser even while the show is view-only.
-      if (key === "q" && event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) return;
+      // Leave Command-Q (quit) and Command-W (close the show/window) to AppKit or
+      // the browser even while the show is view-only.
+      if ((key === "q" || key === "w") && event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) return;
       if ((event.ctrlKey || event.metaKey) && ["c", "a", "f", "p"].includes(key)) return;
       if (licenseField && (event.ctrlKey || event.metaKey) && !event.altKey && ["v", "x", "z", "y"].includes(key)) return;
       // Enter/Space on a known read control still uses its existing click route.
@@ -958,6 +1054,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     event.preventDefault(); event.stopImmediatePropagation();
     if (["click", "keydown", "beforeinput", "drop"].includes(event.type)) {
       if (typeof phoneViewLock !== "undefined" && phoneViewLock) { announce(contractMessage()); return; }
+      // Harnesses that load the guard alone define emphasizeSignInNotice (B98 budget).
+      if (emphasizeSignInNotice(event)) return;
       const notice = document.getElementById("stage-contract-status");
       if (notice) { notice.hidden = false; (notice.querySelector("[data-contract-message]") || notice).textContent = contractMessage(); }
     }
@@ -1343,6 +1441,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   window.SHOSAI_STAGE_I18N_MODEL = Object.freeze({
     text: (code, japanese) => {
       captureLicenseNoticeSource?.(japanese);
+      const previewText = browserPreview && window.GAMMA_EDITIONS?.previewGuideText?.(code, japanese);
+      if (previewText) return previewText;
       return stageTextForLanguage(code, japanese);
     },
     textWithEnglish: stageTextWithEnglishForLanguage,
@@ -3068,7 +3168,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const PREFS_KEY = "gamma:shosai-stage-prefs-v1";
   const TOUR_KEY = "gamma:shosai-stage-tour-v1";
   const RELEASE_HISTORY_SEEN_KEY = "gamma:shosai-stage-release-history-seen-v1";
-  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-12-13`;
+  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-12-14`;
   const LAST_USER_KEY = "gamma:shosai-stage-last-user-v1";
   /* ★利用者が替わったときに消すのは、端末の見た目に関するこの2つだけ。
      ショー・棚・モデル・言語の鍵はここへ足さない。 */
@@ -4295,9 +4395,11 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   /* 丈。腰の中点→両足首の中点を1とした軸の割合で持つ。
      ズボンでは色を塗り終える位置、スカートでは裾の位置を指す。 */
   const LENGTHS = {
+    none: { id: "none", t: 0 },
     mini: { id: "mini", label: "ミニ", labelEn: "Mini", t: 0.30 },
     knee: { id: "knee", label: "膝丈", labelEn: "Knee", t: 0.50 },
     midi: { id: "midi", label: "ミディ", labelEn: "Midi", t: 0.72 },
+    calf: { id: "calf", t: 0.80 },
     ankle: { id: "ankle", label: "足首丈", labelEn: "Ankle", t: 1.00 },
     floor: { id: "floor", label: "床丈", labelEn: "Floor", t: 1.08 },
   };
@@ -9007,7 +9109,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     formationModalSectionId = section.id;
     els.formationBackdrop.hidden = false; els.formationModal.hidden = false;
     setFormationStatus("セクションの演者・舞台・セットを読み込んでいます。", "Loading the section cast, stage and sets.");
-    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261213-v0424&embed=1&cast=locked";
+    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261214-v0425&embed=1&cast=locked";
     document.body.classList.add("stage-modal-open");
   }
 
@@ -26449,9 +26551,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       install.hidden = !safari || installed();
       install.textContent = install.title = tx("iPhone・Macでアプリとして開く手順");
       download.textContent = download.title = tx("Mac 版を入手");
-      // The authenticated Worker does not serve /download/. Keep its existing boundary.
-      download.href = ["localhost", "127.0.0.1"].includes(location.hostname) || location.hostname.endsWith("github.io")
-        ? "./download/?lang=" + encodeURIComponent(lang) : "https://aratama-ship-it.github.io/stage-sketch-gamma/download/?lang=" + encodeURIComponent(lang);
+      download.hidden = window.GAMMA_BROWSER_PREVIEW?.active === true;
+      download.href = "https://app.stagesketch.app/download/?lang=" + encodeURIComponent(lang);
       const manualLang = lang === "ja" ? "ja" : "en";
       const installHref = "./manual-gamma/?lang=" + manualLang + "#browser-storage";
       install.href = window.GAMMA_MANUAL_SCOPE?.withEdition?.(installHref) ?? installHref;
@@ -33676,8 +33777,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
 
   function syncNativeGuideUrl() {
     const guide = document.getElementById("stage-native-install-guide");
-    if (guide) guide.href = (["localhost", "127.0.0.1"].includes(location.hostname) || location.hostname.endsWith("github.io")
-      ? "./download/" : "https://aratama-ship-it.github.io/stage-sketch-gamma/download/") + "?lang=" + encodeURIComponent(lang);
+    if (guide) guide.href = "https://app.stagesketch.app/download/?lang=" + encodeURIComponent(lang);
   }
 
   function syncNativeDownload() {
@@ -33688,7 +33788,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     const inNativeShell = window.STAGE_RUNTIME.isMac();
     // Preserve the existing local preview suppression, independently of platform identity.
     const localMacPreview = location.hostname === "127.0.0.1" && (location.port === "8957" || location.port === "8958");
-    if (nativeProject || inNativeShell || localMacPreview) { box.hidden = true; return; }
+    if (nativeProject || inNativeShell || localMacPreview || window.GAMMA_BROWSER_PREVIEW?.active === true) { box.hidden = true; return; }
     const link = document.getElementById("stage-native-download");
     const badge = document.getElementById("stage-native-version");
     const note = document.getElementById("stage-native-note");
@@ -36651,7 +36751,7 @@ ${stagePrintWindowScriptTag()}
       const timer = setTimeout(() => finish(false), 30000);
       script.onload = () => finish(Boolean(rehearsalExporter()));
       script.onerror = () => finish(false);
-      script.src = "stage-rehearsal-export.js?v=20261213-v0424";
+      script.src = "stage-rehearsal-export.js?v=20261214-v0425";
       document.head.append(script);
     }).finally(() => { rehearsalExporterLoad = null; });
     return rehearsalExporterLoad;
@@ -37016,7 +37116,7 @@ ${stagePrintWindowScriptTag()}
       }
       // A read begun while editing must not switch away from work when it
       // completes after expiry. Selecting the backup again now opens a view.
-      if (!viewing && contractReadOnly()) { announce(contractMessage()); return false; }
+      if (!viewing && contractReadOnly()) { announceContractRefusal(); return false; }
       if(!isCurrent())return false;
       const next = await importProjectText(data.text, {name:"show.json"}, data, false, librarySample);
       if (librarySample && next && pendingImport === next && pendingProjectPackage === data) {
@@ -37101,7 +37201,7 @@ ${stagePrintWindowScriptTag()}
     return true;
   }
   async function installProjectPackage(next, data, deferOfflineStatus = false) {
-    if (contractReadOnly() && !contractViewStates.has(next)) { announce(contractMessage()); return false; }
+    if (contractReadOnly() && !contractViewStates.has(next)) { announceContractRefusal(); return false; }
     if (!data) return null;
     try {
       next.projectPackageCarry = window.STAGE_PROJECT_FILE.hasCarry(data.carry)
@@ -37222,7 +37322,7 @@ ${stagePrintWindowScriptTag()}
       importFailureNotice("ファイルを読めませんでした。iCloudの場合は一度ダウンロードしてから選んでください。");
     };
     reader.onload = () => {
-      if (!viewing && contractReadOnly()) { announce(contractMessage()); return false; }
+      if (!viewing && contractReadOnly()) { announceContractRefusal(); return false; }
       return importProjectText(String(reader.result), file, null, false, false, undefined, { noticeAiDraft });
     };
     reader.readAsText(file);
@@ -37416,7 +37516,7 @@ ${stagePrintWindowScriptTag()}
       await new Promise(resolve => window.requestAnimationFrame(resolve));
       await new Promise(resolve => setTimeout(resolve, 0));
       if (!isCurrent()) return;
-      await loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261213-v0424",
+      await loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261214-v0425",
         () => Boolean(window.ShodaiAiJsonCheck));
       if (!isCurrent()) return;
       await new Promise(resolve => {
@@ -37817,7 +37917,7 @@ ${stagePrintWindowScriptTag()}
     }
   }
   async function confirmImport(asNew, driveAudioChoice = null, successMessage) {
-    if (contractReadOnly()) { announce(contractMessage()); return false; }
+    if (contractReadOnly()) { announceContractRefusal(); return false; }
     if (committingProjectImport) return;
     const driveRestore = typeof driveRestoreImports!=="undefined" && pendingImport && driveRestoreImports.has(pendingImport);
     committingProjectImport = true;
@@ -37852,7 +37952,7 @@ ${stagePrintWindowScriptTag()}
   }
 
   async function commitImport(asNew, driveAudioChoice = null, successMessage) {
-    if (contractReadOnly()) { announce(contractMessage()); return false; }
+    if (contractReadOnly()) { announceContractRefusal(); return false; }
     const next = pendingImport;
     if (!next) return;
     const pendingVenues = pendingImportVenues.get(next);
@@ -39410,7 +39510,7 @@ ${stagePrintWindowScriptTag()}
     if (!partsLoading) {
       partsLoading = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'light-design/part-lighting-model.js?v=20261213-v0424';
+        script.src = 'light-design/part-lighting-model.js?v=20261214-v0425';
         script.onload = () => {
           script.remove();
           if (window.GAMMA_PART_LIGHTING) resolve(window.GAMMA_PART_LIGHTING);
@@ -41051,14 +41151,16 @@ ${stagePrintWindowScriptTag()}
     if (els.costumeTopColor) els.costumeTopColor.value = validColor(look.top.color, DEFAULT_TOP_COLOR);
     if (els.costumeBottom) els.costumeBottom.value = bottomKindById(look.bottom.kind).id;
     if (els.costumeBottomColor) els.costumeBottomColor.value = validColor(look.bottom.color, DEFAULT_BOTTOM_COLOR);
+    if (els.costumeBottomLength) els.costumeBottomLength.value = look.bottom.length;
     // 一続きの服（レオタード等）のときは下衣を使わないので、選べなくして理由を出す
     const topKind = topKindById(look.top.kind);
     const onePiece = Boolean(topKind.onePiece);
-    [els.costumeBottom, els.costumeBottomColor].forEach((el) => {
+    [els.costumeBottom, els.costumeBottomColor, els.costumeBottomLength].forEach((el) => {
       if (!el) return;
       // 着物は下衣の色を帯の色に使う（2026-10-03）。種類だけ選べなくする
       const obiColor = el === els.costumeBottomColor && topKind.obi;
-      el.disabled = onePiece && !obiColor;
+      const fixedTutuLength = el === els.costumeBottomLength && look.bottom.kind === "tutu";
+      el.disabled = (onePiece && !obiColor) || fixedTutuLength;
       el.title = obiColor ? tx("着物のときは帯の色") : onePiece ? tx("一続きの服なので、下衣は使いません") : "";
     });
     if (els.costumeHair) els.costumeHair.value = hairStyleById(look.hair.style).id;
@@ -48098,6 +48200,8 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       if (color) gloves.color = validColor(value, DEFAULT_GLOVES_COLOR);
       else gloves.kind = gloveKindById(value).id;
       look.gloves = gloves;
+    } else if (part === "bottomLength") {
+      look.bottom.length = value;
     } else if (color) {
       look[part].color = validColor(value,
         part === "top" ? DEFAULT_TOP_COLOR : DEFAULT_BOTTOM_COLOR);
@@ -48114,6 +48218,10 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   };
   if (els.costumeTop) els.costumeTop.addEventListener("change", () => changeCostume("top", els.costumeTop.value));
   if (els.costumeBottom) els.costumeBottom.addEventListener("change", () => changeCostume("bottom", els.costumeBottom.value));
+  els.costumeBottomLength?.addEventListener("change", (event) => {
+    const { disabled, value } = event.currentTarget;
+    if (!disabled && Object.hasOwn(LENGTHS, value)) changeCostume("bottomLength", value);
+  });
   if (els.costumeTopColor) els.costumeTopColor.addEventListener("change", () => changeCostume("top", els.costumeTopColor.value, true));
   if (els.costumeBottomColor) els.costumeBottomColor.addEventListener("change", () => changeCostume("bottom", els.costumeBottomColor.value, true));
   if (els.costumeHair) els.costumeHair.addEventListener("change", () => changeCostume("hair", els.costumeHair.value));
@@ -52370,7 +52478,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
 
     function open(entry) {
       if (!aiDraftAvailable() || !dialog.hidden) return false;
-      checkerLoad = loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261213-v0424",
+      checkerLoad = loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261214-v0425",
         () => Boolean(window.ShodaiAiJsonCheck)).then(() => window.ShodaiAiJsonCheck, () => null);
       part("preview-note").hidden = !browserPreview;
       setInputMode(aiDraftFileAvailable() ? "empty" : "paste");
@@ -52507,7 +52615,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       renderManualButtons();
       const current = session, revision = basicsRevision;
       const chosen = { ...basics };
-      const manual = fetch("./public/ai-json/AI_MANUAL_ja.md?v=20261213-v0424").then(response => {
+      const manual = fetch("./public/ai-json/AI_MANUAL_ja.md?v=20261214-v0425").then(response => {
         if (!response.ok || response.redirected) throw new Error("Manual unavailable");
         return response.text();
       });
@@ -52610,7 +52718,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if (fileAutosaveUi) return Promise.resolve(fileAutosaveUi);
     if (fileAutosaveLoad) return fileAutosaveLoad;
     fileAutosaveLoad = (async () => {
-      await loadDeferredScript("stage-file-autosave.js?v=20261213-v0424", () => Boolean(window.STAGE_FILE_AUTOSAVE && window.STAGE_FILE_AUTOSAVE_UI));
+      await loadDeferredScript("stage-file-autosave.js?v=20261214-v0425", () => Boolean(window.STAGE_FILE_AUTOSAVE && window.STAGE_FILE_AUTOSAVE_UI));
       if (!fileAutosaveUi) {
         const container = document.getElementById("stage-file-autosave");
         if (!container || !window.STAGE_FILE_AUTOSAVE || !window.STAGE_FILE_AUTOSAVE_UI) return null;
@@ -52875,7 +52983,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if(driveBackupUi)return Promise.resolve(driveBackupUi);
     if(driveBackupLoad)return driveBackupLoad;
     driveBackupLoad=(async()=>{
-      await loadDeferredScript('stage-i18n.ja.js?v=20261213-v0424', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
+      await loadDeferredScript('stage-i18n.ja.js?v=20261214-v0425', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
       await loadFileAutosaveUi();
       if (!window.STAGE_FILE_AUTOSAVE || !window.STAGE_FILE_AUTOSAVE_UI) throw new Error('file-autosave-load-failed');
       for (const [name, key] of [
