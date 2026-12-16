@@ -239,3 +239,9 @@ html:has(body[data-gamma-workspace=rehearsal]){scrollbar-gutter:auto;overflow:hi
  .field-run-dialog[data-workspace=true] .field-run-side{flex:0 0 auto;min-width:280px;overflow:visible}
  .field-run-dialog[data-workspace=true] .field-run-side-body{overflow:visible}
 }
+
+.field-run-take{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--sp-1,4px)}
+.field-run-take label{font-size:var(--fs-7);font-weight:700;overflow-wrap:anywhere}
+.field-run-take select{max-width:100%;background:var(--desk-2);color:var(--milk);border:1px solid var(--edge)}
+.field-run-take input{grid-column:1/-1;box-sizing:border-box;width:100%;padding:var(--sp-2,8px);background:var(--desk-2);color:var(--milk);border:1px solid var(--edge)}
+.field-run-take :is(input,select):focus-visible{outline:2px solid var(--brass);outline-offset:2px}

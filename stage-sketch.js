@@ -96,7 +96,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 (async function () {
   "use strict";
 
-  const GAMMA_APP_VERSION = "v0.4.26";
+  const GAMMA_APP_VERSION = "v0.4.27";
   const GAMMA_EDITION = window.GAMMA_EDITION || "studio";
   function editionAllows(key) {
     const model = window.GAMMA_EDITIONS, features = window.GAMMA_EDITION_FEATURES;
@@ -706,7 +706,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   }
   // 0425 案B: loadRefusal loads (or prefetches) stage-refusal.js; see emphasizeSignInNotice.
   let contractNotice, paymentNoticeDismissed = false,
-    loadRefusal = () => loadDeferredScript("stage-refusal.js?v=20261214-v0426", () => self.STAGE_REFUSAL);
+    loadRefusal = () => loadDeferredScript("stage-refusal.js?v=20261216-v0427", () => self.STAGE_REFUSAL);
   let captureLicenseNoticeSource = null;
 
   function licenseNoticeCopy() {
@@ -3168,7 +3168,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const PREFS_KEY = "gamma:shosai-stage-prefs-v1";
   const TOUR_KEY = "gamma:shosai-stage-tour-v1";
   const RELEASE_HISTORY_SEEN_KEY = "gamma:shosai-stage-release-history-seen-v1";
-  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-12-14`;
+  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-12-16`;
   const LAST_USER_KEY = "gamma:shosai-stage-last-user-v1";
   /* ★利用者が替わったときに消すのは、端末の見た目に関するこの2つだけ。
      ショー・棚・モデル・言語の鍵はここへ足さない。 */
@@ -9096,8 +9096,11 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (!els.formationFrame || !els.formationFrame.contentWindow) return;
     const audios = await formationAudioPayload(section);
     if (formationModalSectionId !== section.id) return;
+    const pkg = formationPackageFor(section);
+    const size = venueSize();
+    const gridWidth = Number.isFinite(stageGridAxisFor(venue(), size)) ? size.width : null;
     els.formationFrame.contentWindow.postMessage({ type: "stage-sketch-formation:init",
-      package: formationPackageFor(section), audios, sections: formationSectionChoices(), sectionId: section.id }, location.origin);
+      package: pkg, gridWidth, audios, sections: formationSectionChoices(), sectionId: section.id }, location.origin);
     setFormationStatus(`${section.title}・${state.project.cast.length}人・セット${state.project.sets.length}件`,
       `${section.title} · ${state.project.cast.length} performers · ${state.project.sets.length} sets`);
   }
@@ -9109,7 +9112,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     formationModalSectionId = section.id;
     els.formationBackdrop.hidden = false; els.formationModal.hidden = false;
     setFormationStatus("セクションの演者・舞台・セットを読み込んでいます。", "Loading the section cast, stage and sets.");
-    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261214-v0426&embed=1&cast=locked";
+    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261216-v0427&embed=1&cast=locked";
     document.body.classList.add("stage-modal-open");
   }
 
@@ -11164,6 +11167,18 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     return merged;
   };
 
+  let stageGridAxisCache;
+  function stageGridAxisFor(currentVenue, size) {
+    const grid = window.STAGE_GRID;
+    if (!grid || currentVenue.missing) return null;
+    const key = JSON.stringify([currentVenue.id, size.id, size.width, size.depth, viewpointCacheAge]);
+    if (stageGridAxisCache?.key !== key) {
+      const raw = currentVenue.venueV2 || VENUES.v2?.byId(currentVenue.id);
+      stageGridAxisCache = { key, value: grid.axisFor(raw, size.id, size) };
+    }
+    return stageGridAxisCache.value;
+  }
+
   /* ---------- 袖（平面図だけにある置き場） ----------
      舞台の枠の外に、駒を置ける帯を持つ。演者の「はけ」を絵にするための場所。
      プロセニアム＝左右、スラスト＝奥（左右は客席なので置けない）、
@@ -11305,6 +11320,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   function layout(view, frontOptions = {}) {
     const v = venue();
     const size = venueSize();
+    const gridAxisX = stageGridAxisFor(v, size);
     const plan = view === "plan";
 
     if (plan) {
@@ -11336,7 +11352,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         ...(outside ? { outside } : {}),
       });
       return {
-        plan: true, venue: v, size,
+        plan: true, venue: v, size, gridAxisX,
         stage: fit.stage,
         pxPerM: fit.pxPerM,
         ...(Number.isFinite(houseM) ? { houseM } : {}),
@@ -11433,7 +11449,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     };
 
     return {
-      plan: false, venue: v, size, seat,
+      plan: false, venue: v, size, gridAxisX, seat,
       // 傾けた後の位置。舞台の枠や床の帯はこれを見る
       backY: tilt(floorY - (height * pxPerM) / span),
       floorY: tilt(floorY),
@@ -17515,11 +17531,11 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       //   もう一組重ねて描いていたため、ONにすると格子が二重に増えて見えた。
       floorPath();
       target.clip();
-      target.strokeStyle = "rgba(239,231,214,0.09)";
+      if (!target.setPaperGridStroke?.()) target.strokeStyle = "rgba(239,231,214,0.09)";
       target.lineWidth = 1;
       const stepW = L.size.width > 14 ? 2 : 1;
       const stepD = L.size.depth > 14 ? 2 : 1;
-      for (let m = stepD; m < L.size.depth; m += stepD) {   // 奥行きの線（横に走る）
+      for (const { position: m } of window.STAGE_GRID.lines(0, L.size.depth, stepD)) {
         const v = m / L.size.depth;
         const a = place(0, v, L);
         const b = place(1, v, L);
@@ -17528,7 +17544,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         target.lineTo(b.x, b.y);
         target.stroke();
       }
-      for (let m = stepW; m < L.size.width; m += stepW) {   // 間口の線（奥へ走る）
+      const center = Number.isFinite(L.gridAxisX) ? L.size.width / 2 : null;
+      for (const { position: m, widthScale } of window.STAGE_GRID.lines(0, L.size.width, stepW, { center })) {
+        target.lineWidth = widthScale;
         const u = m / L.size.width;
         const a = place(u, 0, L);
         const b = place(u, 1, L);
@@ -18012,7 +18030,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
      state.showFrontFloorGrid で直接ON/OFFする形に一本化した（上記参照）。
      二重に線が増えて見えていた不具合の原因はこの重複描画だった。 */
 
-  function drawCustomPlanVenue(target, L) {
+  function drawCustomPlanVenue(target, L, callGrid) {
     const v = L.venue;
     const s = L.stage;
     const outline = venueOutlineOf(v, L.size);
@@ -18207,16 +18225,20 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     stagePolygons.forEach(appendPolygonPath);
     target.clip();
     const step = L.size.width > 14 ? 2 : 1;
-    target.strokeStyle = "rgba(239,231,214,0.07)";
+    if (!target.setPaperGridStroke?.()) target.strokeStyle = "rgba(239,231,214,0.07)";
     target.lineWidth = 1;
-    for (let m = step; m < L.size.width; m += step) {
+    const center = Number.isFinite(L.gridAxisX) ? L.size.width / 2 : null;
+    for (const { position: m, widthScale } of window.STAGE_GRID.lines(0, L.size.width, step, { center })) {
+      if (callGrid && widthScale > 1) continue;
+      target.lineWidth = widthScale;
       const x = s.x + (m / L.size.width) * s.w;
       target.beginPath();
       target.moveTo(x, s.y);
       target.lineTo(x, s.y + s.h);
       target.stroke();
     }
-    for (let m = step; m < L.size.depth; m += step) {
+    target.lineWidth = 1;
+    for (const { position: m } of window.STAGE_GRID.lines(0, L.size.depth, step)) {
       const y = s.y + (m / L.size.depth) * s.h;
       target.beginPath();
       target.moveTo(s.x, y);
@@ -18320,7 +18342,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     label(target, `${tx("奥行")} ${L.size.depth}m`, s.x - 46, s.y + s.h / 2);
   }
 
-  function drawPlanVenue(target, L) {
+  function drawPlanVenue(target, L, callGrid = false) {
     const v = L.venue;
     const s = L.stage;
 
@@ -18331,7 +18353,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const planOutline = venueOutlineOf(v, L.size);
     if ((v.custom || v.realVenue || v.shapedVenue) &&
         Array.isArray(planOutline) && planOutline.length >= 3) {
-      drawCustomPlanVenue(target, L);
+      drawCustomPlanVenue(target, L, callGrid);
       return;
     }
 
@@ -18461,16 +18483,20 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     // 舞台のグリッド（1mごと。細かすぎるときは間引く）
     const step = L.size.width > 14 ? 2 : 1;
     target.save();
-    target.strokeStyle = "rgba(239,231,214,0.07)";
+    if (!target.setPaperGridStroke?.()) target.strokeStyle = "rgba(239,231,214,0.07)";
     target.lineWidth = 1;
-    for (let m = step; m < L.size.width; m += step) {
+    const center = Number.isFinite(L.gridAxisX) ? L.size.width / 2 : null;
+    for (const { position: m, widthScale } of window.STAGE_GRID.lines(0, L.size.width, step, { center })) {
+      if (callGrid && widthScale > 1) continue;
+      target.lineWidth = widthScale;
       const x = s.x + (m / L.size.width) * s.w;
       target.beginPath();
       target.moveTo(x, s.y);
       target.lineTo(x, s.y + s.h);
       target.stroke();
     }
-    for (let m = step; m < L.size.depth; m += step) {
+    target.lineWidth = 1;
+    for (const { position: m } of window.STAGE_GRID.lines(0, L.size.depth, step)) {
       const y = s.y + (m / L.size.depth) * s.h;
       target.beginPath();
       target.moveTo(s.x, y);
@@ -20541,7 +20567,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const go = timelineLightGo;
     return JSON.stringify([stageBlackoutLayerEligible(target, view), state, prefs, fullRenderSerial,
       go ? [go.at, go.seconds, go.effectSeconds, go.playing] : null, view, showSelection, opts.noZoom,
-      target.canvas.width, target.canvas.height, window.devicePixelRatio, zoomOf(view),
+      target.canvas.width, target.canvas.height, window.devicePixelRatio, zoomOf(view), viewpointCacheAge,
       selectedId, [...selectedIds], selectedNoteId, selectedTextId, tool,
       presenting, fullscreenMainView, pitchStyle, printPaperSurface,
       document.documentElement.dataset.stageSkin, document.fonts?.status]);
@@ -20632,15 +20658,16 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 
     frameCost?.end(phase); phase = frameCost?.begin("stage.layer.venue");
     if (!reuseStatic) {
-    if (L.plan) drawPlanVenue(target, L);
-    else drawFrontVenue(target, L);
     // ALT_GRID_S2: only the live plan, below fixtures/pieces. Thumbnails, image
     // export, ZIP and print all render without this screen-only layer.
-    if (window.STAGE_CALL_GRID?.visible({ prefs, plan: L.plan,
+    const callGrid = window.STAGE_CALL_GRID?.visible({ prefs, plan: L.plan,
       live: showSelection && target === planCtx, paper: printPaperSurface,
-      readOnly: STUDY_READ_ONLY, phone: phoneViewerActive })) {
+      readOnly: STUDY_READ_ONLY, phone: phoneViewerActive });
+    if (L.plan) drawPlanVenue(target, L, callGrid);
+    else drawFrontVenue(target, L);
+    if (callGrid) {
       window.STAGE_CALL_GRID.draw(target, L, { place, outline: venueOutlineOf(L.venue, L.size),
-        background: stageFloorFill(L, "#241d18"), zoom: zs.z });
+        background: stageFloorFill(L, "#241d18"), zoom: zs.z, gridLines: window.STAGE_GRID.lines });
     }
     }
     frameCost?.end(phase); phase = frameCost?.begin("stage.layer.lighting.underlay");
@@ -35351,12 +35378,49 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     }
   }
 
+  // Sizing must be available in the opening gesture, before loading the print renderer.
+  function stagePrintWindowSize(orientation, availWidth, availHeight, saved) {
+    const [width, height] = saved || (orientation === "portrait" ? [210, 297] : [297, 210]);
+    const scale = Math.min(saved ? 1 : Infinity, availWidth / width, availHeight / height);
+    return {
+      width: Math.max(1, Math.floor(width * scale)),
+      height: Math.max(1, Math.floor(height * scale)),
+    };
+  }
+
+  function readStagePrintWindowSize(orientation) {
+    try {
+      const size = JSON.parse(window.localStorage.getItem(`gamma:stage-print-window-size:${orientation}`));
+      if (Array.isArray(size) && size.length === 2 && size.every(value => Number.isSafeInteger(value) && value > 0)) {
+        return size;
+      }
+    } catch (_) { /* The print preview can still open when storage is unavailable. */ }
+    return null;
+  }
+
+  const DEFAULT_STAGE_PRINT_ORIENTATION = "portrait";
   let printPreparing = false;
   async function openPrintPage() {
     if (printPreparing) return;
-    // Open during the gesture so browsers and the native shell can accept the tab.
-    const win = window.open("", "_blank");
+    let orientation = DEFAULT_STAGE_PRINT_ORIENTATION;
+    try {
+      const saved = window.sessionStorage.getItem("gamma:stage-print-orientation");
+      if (saved === "portrait" || saved === "landscape") orientation = saved;
+    } catch (_) { /* The print preview can still open when storage is unavailable. */ }
+    const nativeMac = window.STAGE_SHELL?.platform === "macos";
+    const { width, height } = stagePrintWindowSize(
+      orientation, window.screen?.availWidth || window.outerWidth || 1100,
+      window.screen?.availHeight || window.outerHeight || 750,
+      nativeMac ? null : readStagePrintWindowSize(orientation)
+    );
+    // WKWebView receives the default A4 dimensions and picks the saved native frame.
+    const win = window.open("", "_blank", `popup,width=${width},height=${height}`);
     if (!win) { announce("印刷用ページを開けませんでした。ポップアップの許可を確認してください。"); return; }
+    // Window features request a viewport. Apply the same size to the outer window
+    // during opening where the browser allows resizeTo (e.g. with browser chrome).
+    if (!nativeMac && (win.outerWidth !== width || win.outerHeight !== height)) {
+      try { win.resizeTo?.(width, height); } catch (_) { /* The browser can still display the paper in a tab. */ }
+    }
     const progress = win.document.createElement("p");
     progress.setAttribute("role", "status");
     win.document.title = tx("印刷／PDF");
@@ -35364,7 +35428,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     win.document.body.append(progress);
     printPreparing = true;
     const snapshot = JSON.parse(JSON.stringify(state.project));
-    const options = { view: exportView, scope: exportScope };
+    const options = { view: exportView, scope: exportScope, orientation };
     // A print popup can background its opener. Do not wait for the opener's
     // animation frames, which WebKit may suspend while the popup has focus.
     const yieldPrintTask = () => new Promise(resolve => {
@@ -35388,6 +35452,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       options.imageJob = imageJob;
       const iterator = print.buildPrintPage(win, options, {
         project: snapshot, W, H, drawPrintDiagram, languageValue, featureOn, tx, escapeHtml,
+        defaultOrientation: DEFAULT_STAGE_PRINT_ORIENTATION,
         pieceLabel, finite, formatAudioDuration, propSceneSummary, propMovesBetweenScenes,
         onStageArea, bamiriPosition, lightCueChanges, registeredProps, propPlotState,
         propPlotStateChanged, propHolderName, render, stagePrintWindowScriptTag: () => scriptTag, announce,
@@ -36473,7 +36538,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       const timer = setTimeout(() => finish(false), 30000);
       script.onload = () => finish(Boolean(rehearsalExporter()));
       script.onerror = () => finish(false);
-      script.src = "stage-rehearsal-export.js?v=20261214-v0426";
+      script.src = "stage-rehearsal-export.js?v=20261216-v0427";
       document.head.append(script);
     }).finally(() => { rehearsalExporterLoad = null; });
     return rehearsalExporterLoad;
@@ -37238,7 +37303,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       await new Promise(resolve => window.requestAnimationFrame(resolve));
       await new Promise(resolve => setTimeout(resolve, 0));
       if (!isCurrent()) return;
-      await loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261214-v0426",
+      await loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261216-v0427",
         () => Boolean(window.ShodaiAiJsonCheck));
       if (!isCurrent()) return;
       await new Promise(resolve => {
@@ -39232,7 +39297,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     if (!partsLoading) {
       partsLoading = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'light-design/part-lighting-model.js?v=20261214-v0426';
+        script.src = 'light-design/part-lighting-model.js?v=20261216-v0427';
         script.onload = () => {
           script.remove();
           if (window.GAMMA_PART_LIGHTING) resolve(window.GAMMA_PART_LIGHTING);
@@ -41287,14 +41352,41 @@ ${stagePrintWindowScriptTag()}
     const project=state.project,source=sc(), selected=selectedPieces().map(p=>({...p}));
     const fingerprint=()=>JSON.stringify(stripTransientPieceFields(projectIoClone(state.project)));
     const basis=fingerprint(), rows=project.scenes, start=rows.indexOf(source), section=sectionForScene(source,rows);
+    // The latest Undo entry contains the positions before the edit, including
+    // group drags and keyboard moves. Never infer movement from another scene.
+    const savedState = history.length ? JSON.parse(history.at(-1)) : null;
+    const previous = (Array.isArray(savedState) ? savedState[0] : savedState)?.project;
+    const previousScene = previous?.id === project.id && previous.activeSceneId === source.id
+      ? previous.scenes.find(row => row.id === source.id) : null;
+    // Reading an older alternative can fill missing effects. Keep that work
+    // on a copy so even opening the confirmation leaves the show untouched.
+    const currentPlan = previousScene && source.sceneAlternatives && sceneAlternatives
+      ? sceneAlternatives.current(projectIoClone({ project: { scenes: [source] } }).project.scenes[0])?.id
+      : null;
+    const previousPieces = currentPlan
+      ? previousScene?.sceneAlternatives?.items.find(item => item.id === currentPlan)?.content.pieces
+      : previousScene?.pieces;
+    const offsets = new Map();
+    for (const piece of selected) {
+      const from = previousPieces?.find(candidate => candidate.id === piece.id);
+      if (from && Number.isFinite(from.u) && Number.isFinite(from.v)) {
+        offsets.set(piece.id, { u: piece.u - from.u, v: piece.v - from.v });
+      }
+    }
     const resolved=new Map();
     for(const row of rows.filter(row=>row.kind==='scene')){
       const pieces=stripTransientPieceFields({scenes:[{pieces:projectIoClone(row.pieces)}]}).scenes[0].pieces;refreshBases(venueSize(),pieces);resolved.set(row.id,pieces);
     }
-    const tied=(piece,pieces)=>Boolean(piece?.heldBy || piece?.supportId || pieces.some(p=>p.heldBy===piece?.id || p.supportId===piece?.id));
-    let whole=false, changes=[];
+    const tieReason = (piece, pieces) => {
+      if (piece?.heldBy) return '演者が持っている';
+      if (pieces.some(p => p.heldBy === piece?.id)) return '道具を持っている';
+      if (piece?.supportId || pieces.some(p => p.supportId === piece?.id)) return '器具や駒と支えの関係がある';
+      return null;
+    };
+    let whole=false, shift=false;
     const collect=()=>{
-      const out=[];
+      const changes = [], exclusions = [];
+      let outside = false;
       for(const row of rows.slice(start+1)) {
         if(row.kind!=='scene')continue;
         if(!whole && sectionForScene(row,rows)!==section)continue;
@@ -41302,25 +41394,89 @@ ${stagePrintWindowScriptTag()}
           const found=row.pieces.filter(p=>p.type===saved.type && (saved.castId ? p.castId===saved.castId : saved.setId ? p.setId===saved.setId : (p.originId||p.id)===(saved.originId||saved.id)));
           if(found.length!==1)continue;
           const target=found[0], sourceResolved=resolved.get(source.id), targetResolved=resolved.get(row.id);
-          if(isLocked(target)||tied(sourceResolved.find(p=>p.id===saved.id),sourceResolved)||tied(targetResolved.find(p=>p.id===target.id),targetResolved))continue;
-          const values={u:saved.u,v:saved.v};if(saved.type==='performer')values.pose=saved.pose;
+          const reason = isLocked(target) ? 'ロックされている'
+            : tieReason(sourceResolved.find(p=>p.id===saved.id),sourceResolved)
+              || tieReason(targetResolved.find(p=>p.id===target.id),targetResolved);
+          if (reason) {
+            exclusions.push({ row, target, reason });
+            continue;
+          }
+          let values;
+          if (shift) {
+            const offset = offsets.get(saved.id);
+            if (!offset || (!offset.u && !offset.v)) continue;
+            values = { u: target.u + offset.u, v: target.v + offset.v };
+          } else {
+            values = { u: saved.u, v: saved.v };
+            if (saved.type === 'performer') values.pose = saved.pose;
+          }
           const proposed=stripTransientPieceFields({scenes:[{pieces:projectIoClone(row.pieces)}]}).scenes[0].pieces, copy=proposed.find(p=>p.id===target.id);Object.assign(copy,values);refreshBases(venueSize(),proposed);
-          if(tied(copy,proposed))continue;
-          if(Object.keys(values).some(key=>values[key]!==target[key]))out.push({row,target,values});
+          const proposedReason = tieReason(copy, proposed);
+          if (proposedReason) {
+            exclusions.push({ row, target, reason: proposedReason });
+            continue;
+          }
+          if (shift) {
+            const { u, v } = values;
+            const allowed = clampToPieceArea(u, v);
+            // A shorter shift would change the formation. Also respect the
+            // normalizer's stored limits so reopening keeps the same position.
+            if (Math.abs(allowed.u - u) > Number.EPSILON || Math.abs(allowed.v - v) > Number.EPSILON
+                || u < -0.5 || u > 1.5 || v < -0.5 || v > 1) {
+              outside = true;
+              continue;
+            }
+          }
+          if(Object.keys(values).some(key=>values[key]!==target[key]))changes.push({row,target,values});
         }
-      } return out;
+      }
+      return { changes, exclusions, outside };
     };
-    const accepted=await surfaceConfirm('選んだ位置・姿勢を以降のシーンへ適用します。動線や転換の見え方も変わります。', (dialog,ok)=>{
+    const copyMessage = '選んだ位置・姿勢を以降のシーンへ適用します。動線や転換の見え方も変わります。';
+    const accepted=await surfaceConfirm(copyMessage, (dialog,ok)=>{
+      const text = dialog.firstElementChild;
+      const mode = document.createElement('select');
+      mode.id = 'stage-apply-forward-mode';
+      mode.setAttribute('aria-label', tx('案'));
+      for (const [value, label] of [['copy', '写す'], ['shift', 'ずらす']]) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = tx(label);
+        mode.append(option);
+      }
       const select=document.createElement('select');select.setAttribute('aria-label',tx('適用する範囲'));
       for(const [value,label] of [['section','このセクション'],['show','ショー全体']]){const o=document.createElement('option');o.value=value;o.textContent=tx(label);select.append(o);}
       const list=document.createElement('p'); list.className='stage-surface-targets';list.setAttribute('aria-live','polite');
-      const refresh=()=>{whole=select.value==='show';changes=collect();const ids=[...new Set(changes.map(c=>c.row.id))];
-        list.textContent=ids.length ? tx('対象シーン')+': '+ids.map(id=>(sceneNumberMap(rows).get(id)||'')+' '+rows.find(row=>row.id===id).title).join('、') : tx('変更するシーンがありません');ok.disabled=!changes.length;};
-      select.onchange=refresh;const note=document.createElement('p');note.textContent=tx('ロック・器具・持ち物の関係がある駒は対象外です。');dialog.append(select,list,note);refresh();
+      const exclusionList = document.createElement('ul');
+      exclusionList.setAttribute('aria-live', 'polite');
+      const refresh = () => {
+        whole = select.value === 'show';
+        shift = mode.value === 'shift';
+        text.textContent = tx(shift ? '動線や転換の見え方も変わります。' : copyMessage);
+        const { changes, exclusions, outside } = collect();
+        const numbers = sceneNumberMap(rows);
+        const ids = [...new Set(changes.map(c => c.row.id))];
+        list.textContent = outside ? tx('舞台の外へ出る') : ids.length ? tx('対象シーン') + ': ' + ids.map(id =>
+          (numbers.get(id) || '') + ' ' + rows.find(row => row.id === id).title).join('、') : tx('変更するシーンがありません');
+        exclusionList.replaceChildren(...exclusions.map(({ row, target, reason }) => {
+          const item = document.createElement('li');
+          const values = { scene: numbers.get(row.id) || '', name: pieceLabel(target), reason: tx(reason) };
+          item.textContent = tx('{scene} · {name}は対象外（{reason}）')
+            .replace(/\{(scene|name|reason)\}/g, (_, key) => values[key]);
+          return item;
+        }));
+        exclusionList.hidden = !exclusions.length;
+        ok.disabled = outside || !changes.length;
+      };
+      const note = document.createElement('p');
+      note.textContent = tx('ロック・器具・持ち物の関係がある駒は対象外です。');
+      dialog.append(mode,select,list,note,exclusionList);
+      mode.onchange = select.onchange = refresh;
+      refresh();
     });
     if(!accepted)return;
     if(state.project!==project || fingerprint()!==basis || sc().id!==source.id){announce(tx('ショーが変わったため、もう一度選び直してください。'));return;}
-    changes=collect();if(!changes.length)return;
+    const { changes, outside } = collect();if(outside || !changes.length)return;
     checkpoint();for(const {target,values} of changes)Object.assign(target,values);
     renderScenes();render();updateInspector();persistSoon();announce(tx('以降のシーンへ適用しました。元に戻すで取り消せます。'));
   }
@@ -42070,11 +42226,21 @@ ${stagePrintWindowScriptTag()}
   const WARN_M = 2.5;     // これ以上ずれたら知らせる
   function syncRouteFromPrev(piece, oldU, oldV) {
     if (!editionAllows("routeTool")) return;
+    const scene = sc();
+    // 試している間は、前のシーンの動線に別案の位置を書かない。
+    if (scene.sceneAlternatives && sceneAlternatives?.current(scene)?.id !== scene.sceneAlternatives.adoptedId) return;
+    const twin = twinOf(piece, previousSceneOf(scene)?.pieces || []);
+    const result = syncRouteLanding(twin, piece, oldU, oldV);
+    if (result?.followed) {
+      persistSoon();
+      announce("前のシーンの動線も、この位置へ合わせました。");
+    } else if (result?.miss >= WARN_M) {
+      announce(`前のシーンの動線の先と${result.miss.toFixed(1)}mずれています。そのままでも構いません。`);
+    }
+  }
+
+  function syncRouteLanding(twin, piece, oldU, oldV) {
     if (oldU === undefined || oldV === undefined) return;
-    const rows = state.project.scenes.filter((r) => r.kind === "scene");
-    const at = rows.findIndex((r) => r.id === state.project.activeSceneId);
-    if (at <= 0) return;
-    const twin = twinOf(piece, rows[at - 1].pieces || []);
     if (!twin || !twin.route) return;
     const size = venueSize();
     const dist = (au, av, bu, bv) => Math.hypot((au - bu) * (size.width || 12), (av - bv) * (size.depth || 9));
@@ -42087,14 +42253,9 @@ ${stagePrintWindowScriptTag()}
         twin.route.bu = (twin.u + piece.u) / 2;
         twin.route.bv = (twin.v + piece.v) / 2;
       }
-      persistSoon();
-      announce("前のシーンの動線も、この位置へ合わせました。");
-      return;
+      return { followed: true };
     }
-    const miss = dist(twin.route.u, twin.route.v, piece.u, piece.v);
-    if (miss >= WARN_M) {
-      announce(`前のシーンの動線の先と${miss.toFixed(1)}mずれています。そのままでも構いません。`);
-    }
+    return { followed: false, miss: dist(twin.route.u, twin.route.v, piece.u, piece.v) };
   }
 
   function finishPointer(event) {
@@ -44877,7 +45038,7 @@ ${stagePrintWindowScriptTag()}
           lowFog: clamp(finite(current.lowFog, 0), 0, 100),   // 床を這う霧（2026-09-26 W4）
           effects: sceneEffects(current),   // 動く効果（2026-10-04・0〜1）
           venue: { width: size.width, depth: size.depth, height: size.height, type: state.project.venue,
-            sizeId: state.project.venueSize,
+            sizeId: state.project.venueSize, gridAxisX: stageGridAxisFor(venue(), size),
             // 客席の囲み方。全周（ビッグトップ・TOHU等）なら3Dカメラの客席もリングになる
             audience: venue().audience,
             /* 床の輪郭と追加ステージ（VENUE_PRESETS_STAGE6_2026_09_19）。
@@ -45489,10 +45650,10 @@ ${stagePrintWindowScriptTag()}
     return scene.pieces.find((candidate) => (candidate.originId || candidate.id) === identity) || null;
   }
 
-  function previousSceneOf(scene) {
-    const at = state.project.scenes.indexOf(scene);
+  function previousSceneOf(scene, project = state.project) {
+    const at = project.scenes.indexOf(scene);
     for (let index = at - 1; index >= 0; index -= 1) {
-      if (state.project.scenes[index].kind === "scene") return state.project.scenes[index];
+      if (project.scenes[index].kind === "scene") return project.scenes[index];
     }
     return null;
   }
@@ -47561,7 +47722,8 @@ ${stagePrintWindowScriptTag()}
 
   function cueSheetPrintDocument(sheet, options = {}) {
     if (sheet.kind === "master" && options.onePage) return window.SHOSAI_CUE_SHEET.renderOnePagePrintDocument(sheet, lang, options);
-    const orientation = options.orientation === "portrait" ? "portrait" : "landscape";
+    const orientation = options.orientation === "portrait" || options.orientation === "landscape"
+      ? options.orientation : DEFAULT_STAGE_PRINT_ORIENTATION;
     // 縦は演者の列が少ししか入らないので、全体表は8列ずつ（横は12列ずつ）に分ける
     const sheets = window.SHOSAI_CUE_SHEET.paginateMasterSheet(sheet, orientation === "portrait" ? 8 : 12);
     let content = sheets.map((page) => window.SHOSAI_CUE_SHEET.renderSheetHtml(page, lang, { print: true })).join("");
@@ -49298,7 +49460,22 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         && gammaLightingContext().baseBasis===owner.baseBasis;
       const before = snapshot(), next = JSON.parse(before);
       const row = next.project.scenes.find(row => row.id === sc().id);
+      const oldPieces = row.pieces;
       sceneAlternatives.adopt(next.project, row, id);
+      // The snapshot contains the old adopted positions. Save the new landing and
+      // the preceding adopted scene's route in the same commit and Undo entry.
+      if (editionAllows("routeTool")) {
+        const previous = previousSceneOf(row, next.project);
+        for (const twin of previous?.pieces || []) {
+          if (!twin.route) continue;
+          const old = twinOf(twin, oldPieces);
+          const piece = twinOf(twin, row.pieces);
+          // Match the same preceding piece as an ordinary move, even if a registration is repeated.
+          if (old && piece && twinOf(piece, previous.pieces) === twin && (old.u !== piece.u || old.v !== piece.v)) {
+            syncRouteLanding(twin, piece, old.u, old.v);
+          }
+        }
+      }
       const candidate = alternativesState(next);
       const result = await ProjectStore.commit({ projectId: next.project.id, serializedState: JSON.stringify(candidate), expectedRevision: null, intent: "adopt-scene-alternative",guard:valid });
       if(!valid())return false;
@@ -49928,6 +50105,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       draftRecoveryUnavailable:nativeProject?.draftRecoveryUnavailable,
       browserDraftScope:nativeProject ? null : browserDraftScope(state.project.id),alternativeVector, baseBasis,
       showId: state.project.id, title: state.project.title, stage, scenes, venueMask, frontSeats, frontCurtains,
+      gridWidth: Number.isFinite(stageGridAxisFor(currentVenue, size)) ? size.width : null,
       // Detached edit copies, never stored in lighting files.
       fixtureAlternatives,
       cueSyncPending: lightingCueListsDiffer(state.project),
@@ -50382,7 +50560,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
   }
   function runOfShowSharedStamp() {
     const p=state.project;
-    return runOfShowHash(JSON.stringify([p.id,p.venue,p.venueSize,p.venueDims,p.venueSetupAppliedAt,
+    return runOfShowHash(JSON.stringify([p.id,p.venue,p.venueSize,p.venueDims,p.venueSetupAppliedAt,viewpointCacheAge,
       p.sets,p.cast,p.rigs,p.lightingDesign,p.photos,state.view,state.showFlown,state.showNames,
       state.showSetNames,state.showLightNames,state.showFrontBorder,state.showFrontFloorGrid,
       state.seat,state.frontPan,state.frontPanY,state.showRoutesCast,state.showRoutesLight,state.showRoutesSet,
@@ -51546,11 +51724,11 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
 
   // The SW keeps these exact URLs for open tabs, including before first use.
   const DEFERRED_CORE_SCRIPTS = Object.freeze({
-    reply: "stage-study-reply.js?v=20261214-v0426",
-    replyStore: "stage-study-reply-store.js?v=20261214-v0426",
-    replyImport: "stage-study-reply-import.js?v=20261214-v0426",
-    venueReport: "stage-venue-report.js?v=20261214-v0426",
-    printExport: "stage-print-export.js?v=20261214-v0426",
+    reply: "stage-study-reply.js?v=20261216-v0427",
+    replyStore: "stage-study-reply-store.js?v=20261216-v0427",
+    replyImport: "stage-study-reply-import.js?v=20261216-v0427",
+    venueReport: "stage-venue-report.js?v=20261216-v0427",
+    printExport: "stage-print-export.js?v=20261216-v0427",
   });
   window.SHOSAI_STAGE_DEFERRED_CORE_URLS = Object.values(DEFERRED_CORE_SCRIPTS);
 
@@ -52289,7 +52467,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
 
     function open(entry) {
       if (!aiDraftAvailable() || !dialog.hidden) return false;
-      checkerLoad = loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261214-v0426",
+      checkerLoad = loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261216-v0427",
         () => Boolean(window.ShodaiAiJsonCheck)).then(() => window.ShodaiAiJsonCheck, () => null);
       part("preview-note").hidden = !browserPreview;
       setInputMode(aiDraftFileAvailable() ? "empty" : "paste");
@@ -52426,7 +52604,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       renderManualButtons();
       const current = session, revision = basicsRevision;
       const chosen = { ...basics };
-      const manual = fetch("./public/ai-json/AI_MANUAL_ja.md?v=20261214-v0426").then(response => {
+      const manual = fetch("./public/ai-json/AI_MANUAL_ja.md?v=20261216-v0427").then(response => {
         if (!response.ok || response.redirected) throw new Error("Manual unavailable");
         return response.text();
       });
@@ -52529,7 +52707,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if (fileAutosaveUi) return Promise.resolve(fileAutosaveUi);
     if (fileAutosaveLoad) return fileAutosaveLoad;
     fileAutosaveLoad = (async () => {
-      await loadDeferredScript("stage-file-autosave.js?v=20261214-v0426", () => Boolean(window.STAGE_FILE_AUTOSAVE && window.STAGE_FILE_AUTOSAVE_UI));
+      await loadDeferredScript("stage-file-autosave.js?v=20261216-v0427", () => Boolean(window.STAGE_FILE_AUTOSAVE && window.STAGE_FILE_AUTOSAVE_UI));
       if (!fileAutosaveUi) {
         const container = document.getElementById("stage-file-autosave");
         if (!container || !window.STAGE_FILE_AUTOSAVE || !window.STAGE_FILE_AUTOSAVE_UI) return null;
@@ -52794,7 +52972,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if(driveBackupUi)return Promise.resolve(driveBackupUi);
     if(driveBackupLoad)return driveBackupLoad;
     driveBackupLoad=(async()=>{
-      await loadDeferredScript('stage-i18n.ja.js?v=20261214-v0426', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
+      await loadDeferredScript('stage-i18n.ja.js?v=20261216-v0427', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
       await loadFileAutosaveUi();
       if (!window.STAGE_FILE_AUTOSAVE || !window.STAGE_FILE_AUTOSAVE_UI) throw new Error('file-autosave-load-failed');
       for (const [name, key] of [

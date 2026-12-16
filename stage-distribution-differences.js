@@ -106,10 +106,10 @@
     const scenes = new Map();
     for (const row of sheet.rows) {
       const scene = sceneNumber(row[0]);
-      if (!scenes.has(scene)) scenes.set(scene,{content:[],times:[]});
-      const group = scenes.get(scene);
-      group.content.push(JSON.stringify(order.map(({key,index}) => [key,row[index]])));
-      if (row[time]) group.times.push(row[time]);
+      if (!scenes.has(scene)) scenes.set(scene,[]);
+      const content = JSON.stringify(order.map(({key,index}) => [key,row[index]]));
+      const timecode = row[time] || '';
+      scenes.get(scene).push({content,timecode,pair:JSON.stringify([timecode,content])});
     }
     return scenes;
   }
@@ -127,16 +127,23 @@
   }
 
   function compareQ(before, after) {
+    if (!before || !after) return {state:'unavailable',content:[],timing:[]};
     if (before.language !== after.language) return {state:'language',content:[],timing:[]};
     const old = qRows(before), current = qRows(after), content = [], timing = [];
     const scenes = [...new Set([...old.keys(),...current.keys()])].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
     for (const scene of scenes) {
-      const previous = old.get(scene), next = current.get(scene);
-      const count = differenceCount(previous?.content || [], next?.content || []);
+      const previous = old.get(scene) || [], next = current.get(scene) || [];
+      const edits = differenceCount(previous.map(row => row.content), next.map(row => row.content));
+      // With the same instructions, compare their time assignments independently of reading order.
+      const reassigned = !edits && differenceCount(previous.map(row => row.pair), next.map(row => row.pair)) > 0;
+      const count = edits || next.filter((row,index) => reassigned
+        ? row.content !== previous[index].content : row.pair !== previous[index].pair).length;
       if (count) content.push({scene,count});
-      if (previous && next && differenceCount(previous.times,next.times)) timing.push(scene);
+      if (reassigned || previous.length && next.length && differenceCount(
+        previous.map(row => row.timecode).filter(Boolean), next.map(row => row.timecode).filter(Boolean),
+      )) timing.push(scene);
     }
-    const currentTimes=scenes.filter(scene=>current.get(scene)?.times.length);
+    const currentTimes=scenes.filter(scene=>current.get(scene)?.some(row => row.timecode));
     const timingTail=timing.length > 1 && timing.length <= currentTimes.length
       && currentTimes.slice(-timing.length).every((scene,index)=>scene===timing[index])
       ? timing[0] : null;

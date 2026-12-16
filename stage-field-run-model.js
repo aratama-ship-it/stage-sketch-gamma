@@ -1,12 +1,16 @@
 /* Independent rehearsal records. No stage editor or storage capabilities. */
 (function(root){'use strict';
- const LIMIT={package:256*1024**2,source:60*1024**2,data:20*1024**2,image:16*1024**2,frames:500,segments:10000,text:100000};
+ const LIMIT={package:256*1024**2,source:60*1024**2,data:20*1024**2,image:16*1024**2,frames:500,segments:10000,text:100000,scenes:60,attempts:1000,takeNote:120};
  const PACKAGE_README='Stage Sketch Gamma rehearsal record / .stagerun.zip\nOpen with Rehearsal records. Audio files are not included. The original show is not overwritten.\n';
  const id=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(s);
  const date=s=>typeof s==='string'&&Number.isFinite(Date.parse(s));
  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o);
  const bytes=s=>new TextEncoder().encode(s).length;
  const clone=o=>structuredClone(o);
+ const latestAttempt=r=>r.attempts?.length||1;
+ const validAttempt=(r,n)=>Number.isSafeInteger(n)&&n>=1&&n<=latestAttempt(r);
+ const oneLine=s=>s.replace(/[\r\n\u2028\u2029]+/g,' ');
+ const validTakeText=s=>typeof s==='string'&&s.length<=LIMIT.takeNote&&oneLine(s)===s;
  const fail=(code)=>{throw Object.assign(new Error(code),{code});};
  function safe(value,depth=0){if(depth>80)fail('invalid-record');if(Array.isArray(value))value.forEach(v=>safe(v,depth+1));else if(obj(value))for(const [k,v]of Object.entries(value)){if(['__proto__','prototype','constructor'].includes(k))fail('invalid-record');safe(v,depth+1);}else if(typeof value==='number'&&!Number.isFinite(value))fail('invalid-record');}
  function source(raw){if(typeof raw!=='string'||bytes(raw)>LIMIT.source)fail('source-too-large');let d;try{d=JSON.parse(raw);}catch{fail('invalid-source');}safe(d);if(d.kind!=='shosai-stage-sketch'||![3,4].includes(d.version)||!obj(d.project)||!id(d.project.id)||!Array.isArray(d.project.scenes))fail('invalid-source');const rows=d.project.scenes.filter(s=>s.kind==='scene');if(!rows.length||rows.length>60||rows.some(s=>!id(s.id))||new Set(rows.map(s=>s.id)).size!==rows.length)fail('invalid-source');return d;}
@@ -15,7 +19,17 @@
  function validate(r,raw){safe(r);if(!obj(r)||r.kind!=='stage-sketch-rehearsal-run-data'||r.version!==1||!id(r.runId)||typeof r.name!=='string'||!r.name.length||r.name.length>200||!Number.isSafeInteger(r.revision)||r.revision<1||!['active','paused','closed'].includes(r.status)||!date(r.startedAt)||!date(r.updatedAt)||Date.parse(r.updatedAt)<Date.parse(r.startedAt)||!obj(r.source)||!id(r.source.projectId)||!/^([a-f0-9]{64})$/.test(r.source.sourceHash)||r.source.documentPath!=='source/show.json'||typeof r.source.projectTitle!=='string'||typeof r.source.appVersion!=='string'||!r.source.appVersion||!id(r.progressSceneId)||![r.elapsedSeconds,r.showSeconds].every(x=>Number.isFinite(x)&&x>=0)||!Array.isArray(r.entries)||r.entries.length>60||!Array.isArray(r.frames)||r.frames.length>LIMIT.frames)fail('invalid-record');
   if(r.status==='closed'?(!date(r.closedAt)||Date.parse(r.closedAt)<Date.parse(r.startedAt)||Date.parse(r.closedAt)>Date.parse(r.updatedAt)):r.closedAt!==null)fail('invalid-record');
   const seen=new Set(),frames=new Set(),strokes=new Set();
-  if(r.attempts!==undefined){if(!Array.isArray(r.attempts)||!r.attempts.length||r.attempts.length>1000)fail('invalid-record');r.attempts.forEach((a,i)=>{if(!obj(a)||a.number!==i+1||!id(a.startSceneId)||typeof a.startLabel!=='string'||a.startLabel.length>200||!date(a.startedAt))fail('invalid-record');});}
+  if(r.attempts!==undefined){if(!Array.isArray(r.attempts)||!r.attempts.length||r.attempts.length>LIMIT.attempts)fail('invalid-record');r.attempts.forEach((a,i)=>{if(!obj(a)||a.number!==i+1||!id(a.startSceneId)||typeof a.startLabel!=='string'||a.startLabel.length>200||!date(a.startedAt))fail('invalid-record');});}
+  if(r.takeNotes!==undefined){
+   if(!Array.isArray(r.takeNotes)||r.takeNotes.length>LIMIT.scenes*latestAttempt(r))fail('invalid-record');
+   const pairs=new Set();
+   for(const note of r.takeNotes){
+    if(!obj(note)||!id(note.sceneId)||!validAttempt(r,note.attemptNumber)||!validTakeText(note.text)||!note.text.trim()||!date(note.updatedAt))fail('invalid-record');
+    const pair=note.sceneId+':'+note.attemptNumber;
+    if(pairs.has(pair))fail('invalid-record');
+    pairs.add(pair);
+   }
+  }
   if(r.viewSceneId!==undefined&&!id(r.viewSceneId))fail('invalid-record');
   if(r.viewFrameId!==undefined&&typeof r.viewFrameId!=='string')fail('invalid-record');
   if(r.phase!==undefined&&!['run','review'].includes(r.phase))fail('invalid-record');
@@ -31,8 +45,7 @@
    const gestures=new Map();for(const s of f.strokes){if(!obj(s)||!id(s.id)||strokes.has(s.id)||!id(s.gestureId)||!['front','plan'].includes(s.view)||!Number.isSafeInteger(s.segment)||s.segment<0||!Number.isFinite(s.widthRatio)||s.widthRatio<=0||s.widthRatio>.05||!['ink','accent'].includes(s.colorToken)||!Array.isArray(s.points)||!s.points.length||s.points.length>512||s.points.some(p=>!Array.isArray(p)||p.length!==2||p.some(n=>!Number.isFinite(n)||n<0||n>1)))fail('invalid-record');const g=gestures.get(s.gestureId)||{next:0,view:s.view,width:s.widthRatio};if(s.segment!==g.next||s.view!==g.view||s.widthRatio!==g.width)fail('invalid-record');g.next++;gestures.set(s.gestureId,g);strokes.add(s.id);}
   }
   if(bytes(JSON.stringify(r))>LIMIT.data)fail('record-too-large');
-  if(raw!==undefined&&r.durations){const scenes=new Set(source(raw).project.scenes.filter(s=>s.kind==='scene').map(s=>s.id));if(r.durations.visits.some(v=>!scenes.has(v.sceneId)))fail('invalid-reference');}
-  if(raw!==undefined){const d=source(raw),scenes=new Set(d.project.scenes.filter(s=>s.kind==='scene').map(s=>s.id));if((r.viewSceneId&&!scenes.has(r.viewSceneId))||(r.viewFrameId&&!r.frames.some(f=>f.frameId===r.viewFrameId&&f.sceneId===r.viewSceneId))||r.attempts?.some(a=>!scenes.has(a.startSceneId))||r.addenda?.some(a=>!scenes.has(a.sceneId)))fail('invalid-reference');if(d.project.id!==r.source.projectId||!scenes.has(r.progressSceneId)||r.entries.some(e=>!scenes.has(e.sceneId))||r.frames.some(f=>!scenes.has(f.sceneId)))fail('invalid-reference');}
+  if(raw!==undefined){const d=source(raw),scenes=new Set(d.project.scenes.filter(s=>s.kind==='scene').map(s=>s.id));if((r.viewSceneId&&!scenes.has(r.viewSceneId))||(r.viewFrameId&&!r.frames.some(f=>f.frameId===r.viewFrameId&&f.sceneId===r.viewSceneId))||r.attempts?.some(a=>!scenes.has(a.startSceneId))||r.addenda?.some(a=>!scenes.has(a.sceneId)))fail('invalid-reference');if(d.project.id!==r.source.projectId||!scenes.has(r.progressSceneId)||[r.entries,r.frames,r.takeNotes,r.durations?.visits].some(rows=>rows?.some(e=>!scenes.has(e.sceneId))))fail('invalid-reference');}
   return true;
  }
  // Exact STORE ZIP budget: payload + manifest + UTF-8 names and both ZIP headers.
@@ -42,9 +55,27 @@
  if(previous===null||!(size<=previous))fail('package-too-large');return size;}
  function touch(r){if(r.status==='closed')fail('closed-run');r.revision++;r.updatedAt=new Date().toISOString();}
  function text(r,scene,number,value){if(value.length>LIMIT.text)fail('record-too-large');touch(r);let e=r.entries.find(e=>e.sceneId===scene.id);if(!e){e={sceneId:scene.id,sceneNumberAtStart:String(number),sceneTitleAtStart:scene.title||'',text:'',updatedAt:r.updatedAt};r.entries.push(e);}e.text=value;e.updatedAt=r.updatedAt;}
+ function takeNoteText(r,sceneId,attemptNumber){
+  return r.takeNotes?.find(n=>n.sceneId===sceneId&&n.attemptNumber===attemptNumber)?.text||'';
+ }
+ function setTakeNote(r,sceneId,attemptNumber,value){
+  if(r.status==='closed')fail('closed-run');
+  if(!id(sceneId)||!validAttempt(r,attemptNumber))fail('invalid-reference');
+  if(typeof value!=='string')fail('invalid-record');
+  const line=oneLine(value);
+  if(!validTakeText(line))fail('record-too-large');
+  const text=line.trim()?line:'';
+  if(takeNoteText(r,sceneId,attemptNumber)===text)return false;
+  touch(r);
+  const notes=(r.takeNotes||[]).filter(n=>n.sceneId!==sceneId||n.attemptNumber!==attemptNumber);
+  if(text)notes.push({sceneId,attemptNumber,text,updatedAt:r.updatedAt});
+  if(notes.length)r.takeNotes=notes;
+  else delete r.takeNotes;
+  return true;
+ }
  function close(r){if(r.status==='closed')return;touch(r);r.status='closed';r.closedAt=r.updatedAt;}
  function validateAddendum(a){if(!obj(a)||!id(a.id)||!id(a.sceneId)||typeof a.text!=='string'||!a.text.trim()||a.text.length>LIMIT.text||!date(a.createdAt))fail('invalid-record');safe(a);}
- function attempt(r,scene,label){if((r.attempts?.length||0)>=1000)fail('record-too-large');touch(r);r.attempts||=[];r.attempts.push({number:r.attempts.length+1,startSceneId:scene.id,startLabel:String(label).slice(0,200),startedAt:r.updatedAt});return r.attempts.at(-1);}
+ function attempt(r,scene,label){if((r.attempts?.length||0)>=LIMIT.attempts)fail('record-too-large');touch(r);r.attempts||=[];r.attempts.push({number:r.attempts.length+1,startSceneId:scene.id,startLabel:String(label).slice(0,200),startedAt:r.updatedAt});return r.attempts.at(-1);}
  // Persist elapsed values only. A fresh controller never counts the time spent away.
  // The injected monotonic clock also makes the real controller testable without sleeps.
  function durationClock(r,domain,now=()=>performance.now()){
@@ -108,5 +139,5 @@
   }
   return {play,hold,pause,checkpoint,rows,running:()=>cursor!==null};
  }
- const api={PACKAGE_README,packageSize,assertPackageSize,durationClock,attempt,validateAddendum,LIMIT,clone,source,hash,create,validate,text,touch,close,fail};root.GAMMA_FIELD_RUN_MODEL=api;if(typeof module!=='undefined')module.exports=api;
+ const api={PACKAGE_README,packageSize,assertPackageSize,durationClock,attempt,latestAttempt,validateAddendum,LIMIT,clone,source,hash,create,validate,text,takeNoteText,setTakeNote,touch,close,fail};root.GAMMA_FIELD_RUN_MODEL=api;if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

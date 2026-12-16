@@ -4,7 +4,7 @@
   const frame=document.getElementById('gamma-run-of-show-frame');
   let loaded=false;
   // R-4: the workspace asks the SW for exactly this version before the frame loads.
-  const FRAME_SRC='run-of-show/index.html?v=20261214-v0426';
+  const FRAME_SRC='run-of-show/index.html?v=20261216-v0427';
   const lite=window.GAMMA_EDITION==='lite';
   let summary=null,returnRow=null,openingFromPaper=false;
   const text=key=>{const model=window.SHOSAI_STAGE_I18N_MODEL,lang=document.documentElement.lang||'ja',specific=model?.text(lang,'Lite: '+key);return specific&&specific!=='Lite: '+key?specific:model?.text(lang,key)||key;};

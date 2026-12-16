@@ -32,7 +32,8 @@
   function button(key,fn){const el=document.createElement('button');el.type='button';el.className='btn-quiet';el.dataset.driveAction=key;
    el.onclick=()=>{if(busy)return;const serial=++actionSerial,owner=host.context().token;let promise;try{promise=fn();}catch(e){failed(e);return;}busy=true;renderStatus();
     Promise.resolve(promise).catch(e=>{if(serial===actionSerial && owner===host.context().token)failed(e);}).finally(()=>{if(serial===actionSerial){busy=false;renderStatus();}});};buttons[key]=el;actions.append(el);return el;}
-  function failed(e){if(e?.name==='AbortError')return;publish({state:'stopped',code:errorCode(e)});}
+  // A superseded operation (another start, reconnect or history check won) keeps the current status.
+  function failed(e){if(e?.name==='AbortError' || errorCode(e)==='stale-context')return;publish({state:'stopped',code:errorCode(e)});}
   function saveSelection(){
    const projectId=host.context().projectId,all=JSON.parse(env.localStorage.getItem(SELECTED)||'{}');
    all[projectId]={slotId:record.slotId,paused,cleanup,limits};env.localStorage.setItem(SELECTED,JSON.stringify(all));
@@ -61,6 +62,9 @@
   const list=document.createElement('div');list.className='stage-drive-history';
   button('history',async()=>{
    list.replaceChildren();historyRows.length=0;
+   // Paused, or no verified binding yet: verify the folder again for reading only (never resumes
+   // writing). A lost permission or a changed folder shows its reason instead of an earlier list.
+   if(!native() && record && (paused || !controller.hasReadBinding()))await controller.restoreReadOnly(record);
    const values=native()?await host.nativeRequest('list'):await controller.listRestoreCandidates();
    const items=[];
    if(values.latest)items.push({kind:'latest',...values.latest});
@@ -105,7 +109,7 @@
    status.textContent=tx('drive.state.'+s)+(last.at?' · '+new Date(last.at).toLocaleTimeString():last.usageBytes?' · '+Math.ceil(last.usageBytes/1024**2)+' MB':'');
    note.textContent=candidate?tx('drive.confirm').replace('{folder}',candidate.destinationLabel || '')+(cleanup?' '+tx('drive.cleanupConfirm'):''):tx('drive.cloud');
    const skipKeys={'history-limit':'drive.historyLimit','package-limit':'drive.packageLimit','capacity-limit':'drive.capacityLimit'};
-   const messages=last.code?[tx(['permission-required','NotAllowedError'].includes(last.code)?'drive.permission':['QuotaExceededError','capacity-limit'].includes(last.code)?'drive.quota':last.code==='reserved-destination'?'drive.reserved':last.code==='source-folder'?'drive.sourceFolder':last.code==='cleanup-incomplete'?'drive.cleanupDeferred':last.code==='first-save-required'?'drive.firstSave':last.code==='saved-state-differs'?'drive.differs':skipKeys[last.code] || (last.code?.startsWith('audio')?'drive.audioMissing':'drive.failed'))]:[];
+   const messages=last.code?[tx(['permission-required','NotAllowedError'].includes(last.code)?'drive.permission':['QuotaExceededError','capacity-limit'].includes(last.code)?'drive.quota':last.code==='reserved-destination'?'drive.reserved':last.code==='source-folder'?'drive.sourceFolder':last.code==='cleanup-incomplete'?'drive.cleanupDeferred':last.code==='first-save-required'?'drive.firstSave':last.code==='saved-state-differs'?'drive.differs':['destination-changed','invalid-index','invalid-destination'].includes(last.code)?'drive.changed':last.code==='NotFoundError'?'drive.notFound':skipKeys[last.code] || (last.code?.startsWith('audio')?'drive.audioMissing':'drive.failed'))]:[];
    for(const code of Array.isArray(last.skipped)?last.skipped:[])if(skipKeys[code])messages.push(tx(skipKeys[code]));
    error.hidden=messages.length===0;error.textContent=[...new Set(messages)].join(' ');
    for(const [key,el] of Object.entries(buttons)){
@@ -133,7 +137,15 @@
        if(errorCode(e)!=='saved-state-differs')throw e;
        failed(e); // Keep the writer stopped; its verified past backup still counts.
       }
-      if(record && (paused || last.code==='saved-state-differs')) {
+      if(record && paused) {
+       renderStatus(); // Restored policy must be visible before optional I/O.
+       // Paused: a read-only binding to the verified history (no writer, no resume, no permission request).
+       try {
+        const value=await controller.restoreReadOnly(record);
+        if(token===c.token && host.context().token===c.token)try{onState(c.projectId,{state:'ready',jsonAt:value.jsonAt});}catch(_){}
+       }catch(e){if(token===c.token && host.context().token===c.token && errorCode(e)!=='stale-context')publish({state:'disabled',code:errorCode(e)});}
+      }
+      if(record && !paused && last.code==='saved-state-differs') {
        renderStatus(); // Restored policy must be visible before optional I/O.
        // Observe an existing JSON backup without activating a writer or asking
        // permission. A paused or different destination can still be the latest

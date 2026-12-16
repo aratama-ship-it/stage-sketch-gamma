@@ -543,18 +543,30 @@
     const doc = project && project.runOfShow;
     const items = list(doc && doc.items).filter((item) => item && item.sceneId === sceneId);
     const name = text(performer && performer.name).normalize("NFKC").trim();
-    const matches = (value) => name && text(value).normalize("NFKC").includes(name);
+    const matches = (value) => {
+      const field = text(value).normalize("NFKC").trim();
+      const matchesToken = (token) => token && (token === name || (performer.registered && token === performer.key));
+      return matchesToken(field) || field.split(/[,、/;\r\n]+/u).some((token) => matchesToken(token.trim()));
+    };
     let assigned = false;
-    const selected = [], unassigned = [];
+    const selected = [], unassigned = [], ordered = [];
     list(cues).forEach((cue) => {
       const note = doc && doc.cueNotes && doc.cueNotes[cue.id];
       // A cue's own non-empty field overrides that field on the linked scene item.
-      const values = ["owner", "standby"].flatMap((field) => text(note && note[field]).trim()
-        ? [note[field]] : items.map((item) => item[field]));
-      if (!values.some((value) => text(value).trim())) unassigned.push(cue);
-      else { assigned = true; if (values.some(matches)) selected.push(cue); }
+      const valuesFor = (field) => text(note && note[field]).trim() ? [note[field]] : items.map((item) => item[field]);
+      const owners = valuesFor("owner"), standbys = valuesFor("standby");
+      const owner = owners.some(matches), standby = standbys.some(matches);
+      if (![...owners, ...standbys].some((value) => text(value).trim())) {
+        unassigned.push(cue);
+      } else {
+        assigned = true;
+        if (!owner && !standby) return;
+        selected.push(cue);
+      }
+      ordered.push({cue, owner, standby});
     });
-    return assigned ? { inferred: true, selected, unassigned } : { inferred: false, selected: list(cues), unassigned: [] };
+    return assigned ? { inferred: true, selected, unassigned, ordered }
+      : { inferred: false, selected: list(cues), unassigned: [], ordered };
   }
 
   function buildPerformerSheetBase(project, castKey, helpers = {}) {
@@ -563,11 +575,18 @@
     const rows = list(project && project.scenes).filter((row) => row && row.kind === "scene");
     const numbers = sceneNumberMap(project && project.scenes);
     const cues = (typeof helpers.cuePresentations === "function" ? helpers.cuePresentations(project) : cuePresentations(project, helpers));
+    const timeDomain = root.STAGE_TIME_DOMAIN;
+    const domain = timeDomain?.resolve(project);
     const cuesByScene = new Map();
     cues.forEach((cue) => {
       if (!cuesByScene.has(cue.sceneId)) cuesByScene.set(cue.sceneId, []);
       cuesByScene.get(cue.sceneId).push(cue);
     });
+    if (domain) {
+      // Scene offsets and section offsets have different origins. Compare them on the show clock.
+      const seconds = new Map(cues.map((cue) => [cue, timeDomain.cuePosition(domain, cue)?.seconds ?? Infinity]));
+      for (const sceneCues of cuesByScene.values()) sceneCues.sort((a, b) => seconds.get(a) - seconds.get(b));
+    }
     const t = (key) => translate(helpers, key);
     const columns = [
       ["scene", "シーン", "7%"], ["title", "題", "12%"], ["notes", "コツ・注意", "12%"], ["present", "舞台上／舞台裏", "6%"], ["position", "立ち位置", "10%"],
@@ -592,8 +611,12 @@
       const cueTextLine = (cue) => project?.timecode && cue.positionUnspecified === true
         ? `${cueLine(cue)} · ${t("時刻未指定")}` : cueLine(cue);
       const cueText = selection.inferred
-        ? selection.selected.map((cue) => `${cueTextLine(cue)} ${t("※推定")}`)
-          .concat(selection.unassigned.map((cue) => `${cueTextLine(cue)} ${t("※担当未記入・要確認")}`)).join(" ／ ") || t("該当キューなし（推定）")
+        ? selection.ordered.map(({cue, owner, standby}) => {
+          const line = cueTextLine(cue);
+          if (!owner && !standby) return `${line} ${t("※担当未記入・要確認")}`;
+          const mark = owner && standby ? "GO / STBY" : owner ? "GO" : "STBY";
+          return `${mark} ${line} ${t("※推定")}`;
+        }).join(" ／ ") || t("該当キューなし（推定）")
         : selection.selected.map(cueTextLine).join(" ／ ");
       return {
         scene: numbers.get(scene.id) || String(index + 1), title: scene.title || "", present,
@@ -606,7 +629,6 @@
     });
     const footnotes = [];
     if (!performer.registered) footnotes.push(t("同名の名簿未登録演者は、この段階では一人としてまとめています。"));
-    if (dataRows.some((row) => row.cuesInferred)) footnotes.push(t("キューは進行表の担当・待機欄に含まれる名前から推定しています。担当未記入は要確認として残します。名前の部分一致のため、進行表でも確認してください。"));
     const member = list(project && project.cast).find((entry) => entry.id === performer.key);
     return {
       kind: "performer", key: performer.key, title: `${performer.displayName || performer.name} — ${t("演者Qシート")}`,

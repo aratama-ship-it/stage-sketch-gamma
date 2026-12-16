@@ -12,7 +12,7 @@
       welcomeStyle = new Promise((resolve, reject) => {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'stage-welcome.css?v=20261214-v0426';
+        link.href = 'stage-welcome.css?v=20261216-v0427';
         link.onload = resolve;
         link.onerror = () => {
           link.remove();

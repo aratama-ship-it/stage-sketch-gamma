@@ -44,6 +44,11 @@ const NAMES = ["Aki","Ban","Chi","Dai","Emi","Fuu","Gen","Hana"];
 const LS_KEY = "gamma:formation-proto-v1";
 const QUERY = new URLSearchParams(location.search);
 const EMBEDDED = QUERY.get("embed") === "1";
+let gridWidth = null;
+function formationGridColumns() {
+  const width = Number(doc.stage.widthM);
+  return window.STAGE_GRID.lines(0, width, 1, { center: gridWidth === width ? width / 2 : null });
+}
 const THEME_KEY = LS_KEY + ":theme";
 let visualTheme = QUERY.get("theme") === "sunny" || localStorage.getItem(THEME_KEY) === "sunny" ? "sunny" : "dark";
 document.documentElement.dataset.theme = visualTheme;
@@ -631,10 +636,17 @@ function drawStage(c) {
   sctx.fillStyle = C.floor; sctx.fillRect(floor.x, floor.y, floor.w, floor.h);
   // 目盛り（1mごと）
   sctx.strokeStyle = C.line; sctx.lineWidth = 1;
-  for (let m = 1; m < doc.stage.widthM; m++) { const x = floor.x + floor.w * m / doc.stage.widthM; sctx.beginPath(); sctx.moveTo(x, floor.y); sctx.lineTo(x, floor.y + floor.h); sctx.stroke(); }
+  for (const { position: m, widthScale } of formationGridColumns()) {
+    const x = floor.x + floor.w * m / doc.stage.widthM;
+    sctx.lineWidth = widthScale;
+    sctx.beginPath(); sctx.moveTo(x, floor.y); sctx.lineTo(x, floor.y + floor.h); sctx.stroke();
+  }
+  sctx.lineWidth = 1;
   for (let m = 1; m < doc.stage.depthM; m++) { const y = floor.y + floor.h * m / doc.stage.depthM; sctx.beginPath(); sctx.moveTo(floor.x, y); sctx.lineTo(floor.x + floor.w, y); sctx.stroke(); }
   // センターライン
-  sctx.strokeStyle = C.accentDeep; sctx.setLineDash([6 * dpr, 6 * dpr]); sctx.beginPath(); sctx.moveTo(floor.x + floor.w / 2, floor.y); sctx.lineTo(floor.x + floor.w / 2, floor.y + floor.h); sctx.stroke(); sctx.setLineDash([]);
+  if (gridWidth !== doc.stage.widthM) {
+    sctx.strokeStyle = C.accentDeep; sctx.setLineDash([6 * dpr, 6 * dpr]); sctx.beginPath(); sctx.moveTo(floor.x + floor.w / 2, floor.y); sctx.lineTo(floor.x + floor.w / 2, floor.y + floor.h); sctx.stroke(); sctx.setLineDash([]);
+  }
   // 客席側の辺。前後反転のときは上に来る
   const audY = flipPlan ? floor.y : floor.y + floor.h;
   sctx.strokeStyle = C.audience; sctx.lineWidth = 3 * dpr; sctx.beginPath(); sctx.moveTo(floor.x, audY); sctx.lineTo(floor.x + floor.w, audY); sctx.stroke();
@@ -1285,10 +1297,12 @@ function drawFrontStage(c) {
   sctx.lineTo(g.cx + halfF, g.floorY); sctx.lineTo(g.cx - halfF, g.floorY); sctx.closePath(); sctx.fill();
   // 1mごとの枡（奥行き方向と横方向）
   sctx.strokeStyle = C.line; sctx.lineWidth = 1;
-  for (let m = 1; m < doc.stage.widthM; m++) {
+  for (const { position: m, widthScale } of formationGridColumns()) {
     const u = m / doc.stage.widthM, a = frontAt(u, 0), b = frontAt(u, 1);
+    sctx.lineWidth = widthScale;
     sctx.beginPath(); sctx.moveTo(a.x, a.y); sctx.lineTo(b.x, b.y); sctx.stroke();
   }
+  sctx.lineWidth = 1;
   for (let m = 1; m < doc.stage.depthM; m++) {
     const v = 1 - m / doc.stage.depthM, a = frontAt(0, v), b = frontAt(1, v);
     sctx.beginPath(); sctx.moveTo(a.x, a.y); sctx.lineTo(b.x, b.y); sctx.stroke();
@@ -2293,6 +2307,7 @@ function sendAudioSyncToStage(fullApply = false) {
 }
 function applyPackage(pkg) {
   if (!pkg || pkg.format !== "formation-exchange" || !pkg.formation) return false;
+  gridWidth = null;
   const f = pkg.formation;
   doc.track = f.track || doc.track; doc.stage = f.stage || doc.stage;
   doc.cast = (Array.isArray(f.cast) ? f.cast : (Array.isArray(f.dancers) ? f.dancers : doc.cast)).map(normalizeCastMember);
@@ -2822,6 +2837,7 @@ if (EMBEDDED) {
     }
     if (message.type !== "stage-sketch-formation:init" || !message.package) return;
     if (!applyPackage(message.package)) { flash("舞台スケッチのデータを読めませんでした"); return; }
+    gridWidth = Number.isFinite(message.gridWidth) ? message.gridWidth : null;
     setEmbeddedSectionPicker(message.sections, message.sectionId);
     (Array.isArray(message.audios) ? message.audios : []).forEach((entry) => {
       if (!entry || !(entry.blob instanceof Blob) || typeof entry.songId !== "string") return;

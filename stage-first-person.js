@@ -3347,8 +3347,9 @@
         { x: halfWidth, y: CEIL, z: halfDepth }, { x: -halfWidth, y: CEIL, z: halfDepth }], "#18120e");
       fillPoly(ctx, [{ x: -halfWidth, y: 0, z: -halfDepth }, { x: halfWidth, y: 0, z: -halfDepth },
         { x: halfWidth, y: 0, z: halfDepth }, { x: -halfWidth, y: 0, z: halfDepth }], "#30271f");
-      for (let x = Math.ceil(-halfWidth); x <= halfWidth; x += 1) {
-        line3(ctx, { x, y: .008, z: -halfDepth }, { x, y: .008, z: halfDepth }, "rgba(235,219,185,.10)", 1);
+      const center = Number.isFinite(data?.venue?.gridAxisX) ? 0 : null;
+      for (const { position: x, widthScale } of window.STAGE_GRID.lines(-halfWidth, halfWidth, 1, { center, edges: true })) {
+        line3(ctx, { x, y: .008, z: -halfDepth }, { x, y: .008, z: halfDepth }, "rgba(235,219,185,.10)", widthScale);
       }
       for (let z = Math.ceil(-halfDepth); z <= halfDepth; z += 1) {
         line3(ctx, { x: -halfWidth, y: .008, z }, { x: halfWidth, y: .008, z }, "rgba(235,219,185,.10)", 1);
@@ -3431,8 +3432,9 @@
     [[.62, .05], [.4, .05]].forEach(([factor, alpha]) => {
       fillPoly(ctx, circlePoints(0, .008, -D * .05, Math.min(W, D) * factor, 30), `rgba(242,231,205,${alpha})`);
     });
-    for (let x = Math.ceil(-halfWidth); x <= halfWidth; x += 1) {
-      line3(ctx, { x, y: 0, z: -halfDepth }, { x, y: 0, z: halfDepth }, "rgba(232,226,212,.09)", 1);
+    const center = Number.isFinite(data?.venue?.gridAxisX) ? 0 : null;
+    for (const { position: x, widthScale } of window.STAGE_GRID.lines(-halfWidth, halfWidth, 1, { center, edges: true })) {
+      line3(ctx, { x, y: 0, z: -halfDepth }, { x, y: 0, z: halfDepth }, "rgba(232,226,212,.09)", widthScale);
     }
     for (let z = Math.ceil(-halfDepth); z <= halfDepth; z += 1) {
       line3(ctx, { x: -halfWidth, y: 0, z }, { x: halfWidth, y: 0, z }, "rgba(232,226,212,.09)", 1);
@@ -3623,8 +3625,9 @@
         fillPoly(ctx, [face.a, face.b, { ...face.b, y: houseFloorY }, { ...face.a, y: houseFloorY }], "#1a120d");
       });
     const gridColor = "rgba(232,226,212,.09)";
-    for (let x = Math.ceil(shape.minX); x <= shape.maxX; x += 1) {
-      customGridSpans(shape, "x", x).forEach(([from, to]) => line3(ctx, at([x, from], 0), at([x, to], 0), gridColor, 1));
+    const center = data?.venue?.gridAxisX;
+    for (const { position: x, widthScale } of window.STAGE_GRID.lines(shape.minX, shape.maxX, 1, { center, edges: true })) {
+      customGridSpans(shape, "x", x).forEach(([from, to]) => line3(ctx, at([x, from], 0), at([x, to], 0), gridColor, widthScale));
     }
     for (let y = Math.ceil(shape.minY); y <= shape.maxY; y += 1) {
       customGridSpans(shape, "y", y).forEach(([from, to]) => line3(ctx, at([from, y], 0), at([to, y], 0), gridColor, 1));
@@ -3680,9 +3683,10 @@
 
     // 1m格子。舞台の中だけ
     const gridColor = "rgba(232,226,212,.09)";
-    for (let x = Math.ceil(shape.minX); x <= shape.maxX; x += 1) {
+    const center = data?.venue?.gridAxisX;
+    for (const { position: x, widthScale } of window.STAGE_GRID.lines(shape.minX, shape.maxX, 1, { center, edges: true })) {
       customGridSpans(shape, "x", x).forEach(([from, to]) => {
-        line3(ctx, at([x, from], 0), at([x, to], 0), gridColor, 1);
+        line3(ctx, at([x, from], 0), at([x, to], 0), gridColor, widthScale);
       });
     }
     for (let y = Math.ceil(shape.minY); y <= shape.maxY; y += 1) {

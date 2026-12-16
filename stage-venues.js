@@ -14,6 +14,127 @@
 (function () {
   "use strict";
 
+  // Drawing coordinates only. Each view supplies its own bounds, old origin
+  // and step. A finite center replaces that origin on the left/right axis.
+  function stageGridLines(min, max, step, { origin = 0, center = null, edges = false } = {}) {
+    if (![min, max, step, origin].every(Number.isFinite) || max <= min || step <= 0) return [];
+    const centered = Number.isFinite(center);
+    const start = centered ? center : origin;
+    const epsilon = centered ? 1e-10 : 0;
+    const first = Math.ceil((min - start) / step - epsilon);
+    const last = Math.floor((max - start) / step + epsilon);
+    if (![first, last].every(Number.isSafeInteger)) return [];
+    const lines = [];
+    for (let index = first; index <= last; index += 1) {
+      const position = start + index * step;
+      if (!edges && (position <= min + epsilon || position >= max - epsilon)) continue;
+      lines.push({ position, index, widthScale: centered && index === 0 ? 1.5 : 1 });
+    }
+    return lines;
+  }
+
+  const gridToleranceM = 0.01;
+  const gridNear = (a, b) => Math.abs(a - b) <= gridToleranceM + 1e-10;
+  const gridPoint = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
+  const gridSamePoint = (a, b) => gridNear(a[0], b[0]) && gridNear(a[1], b[1]);
+  // Drop a closing duplicate and redundant points on an edge before comparing
+  // the cyclic vertex order. A reversed traversal represents the same outline.
+  function gridOutline(points) {
+    if (!Array.isArray(points) || points.length < 3 || !points.every(gridPoint)) return null;
+    const ring = points.filter(([x, y], i) => {
+      const [px, py] = points[(i + points.length - 1) % points.length];
+      return x !== px || y !== py;
+    });
+    const corners = ring.filter((p, i) => {
+      const a = ring[(i + ring.length - 1) % ring.length], b = ring[(i + 1) % ring.length];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const dot = (p[0] - a[0]) * dx + (p[1] - a[1]) * dy;
+      return dot <= 0 || dot >= dx * dx + dy * dy ||
+        Math.abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) > 1e-8 * Math.hypot(dx, dy);
+    });
+    if (corners.length < 3) return null;
+    const area = corners.reduce((sum, [x,y], i) => {
+      const [nx,ny] = corners[(i + 1) % corners.length];
+      return sum + x * ny - y * nx;
+    }, 0);
+    return Math.abs(area) > 1e-8 ? corners : null;
+  }
+
+  function stageGridAxis(venue, sizeId, displaySize) {
+    if (venue?.format !== "venue-v2") return null;
+    const variants = venue.sizes;
+    const shape = Array.isArray(variants) && variants.length
+      ? variants.find(size => size.id === sizeId) || variants[0] : venue;
+    const floor = shape.floor;
+    const outline = gridOutline(floor?.outline);
+    if (!outline || !Array.isArray(shape.audience) || !Array.isArray(shape.fixtures)) return null;
+    // A legacy custom outline by itself does not describe the rest of a theatre.
+    if (venue.basis === "custom" && !shape.room && !shape.audience.length &&
+        !shape.fixtures.length && !shape.stageWings?.length) return null;
+    const bounds = points => [0, 1].map(axis => {
+      const values = points.map(point => point[axis]);
+      return [Math.min(...values), Math.max(...values)];
+    });
+    const [[left, right], [back, front]] = bounds(floor.outline);
+    const center = (left + right) / 2;
+    const reflected = ([x, y]) => [2 * center - x, y];
+    const matches = (a, b) => a.length === b.length && b.some((p, start) =>
+      gridSamePoint(p, reflected(a[0])) && [1, -1].some(direction => a.every((point, i) =>
+        gridSamePoint(reflected(point), b[(start + direction * i + b.length) % b.length]))));
+    if (!matches(outline, outline)) return null;
+
+    const sideAcross = side => side === "left" ? "right" : side === "right" ? "left" : side;
+    const sameValues = (a, b) => a.every((value, i) => Number.isFinite(value) && Number.isFinite(b[i])
+      ? gridNear(value, b[i]) : value === b[i]);
+    const paired = (items, pointsOf, valuesOf) => {
+      if (!Array.isArray(items)) return false;
+      const regions = items.map(item => item && ({ item, points: pointsOf(item), values: valuesOf(item) }));
+      if (!regions.every(region => region?.points?.length && region.points.every(gridPoint))) return false;
+      const candidates = regions.map(a => regions.flatMap((b, i) =>
+        sideAcross(a.item.side) === b.item.side && sameValues(a.values, b.values) && matches(a.points, b.points) ? [i] : []));
+      const owners = new Map();
+      function assign(index, visited) {
+        return candidates[index].some(candidate => {
+          if (visited.has(candidate)) return false;
+          visited.add(candidate);
+          if (owners.has(candidate) && !assign(owners.get(candidate), visited)) return false;
+          owners.set(candidate, index);
+          return true;
+        });
+      }
+      return candidates.every((_, index) => assign(index, new Set()));
+    };
+    const polygons = (items, valuesOf) => paired(items, item => gridOutline(item.polygon), valuesOf);
+    const extensions = floor.extensions ?? [];
+    if (!polygons(extensions, a => [Boolean(a.cutout), Boolean(a.merged), Boolean(a.trap), a.heightM]) ||
+        !polygons(floor.levels ?? [], a => [a.riseM]) ||
+        !polygons(shape.audience, a => [a.mode, a.eyeM, a.elevation?.frontM, a.elevation?.rearM]) ||
+        !polygons(shape.stageWings ?? [], a => [a.heightM, a.legCount]) ||
+        !polygons(shape.room == null ? [] : [{ polygon: shape.room.outline }], () => []) ||
+        !paired(shape.fixtures, a => a.type === "column" ? [a.at] : gridOutline(a.polygon),
+          a => [a.type, a.heightM, a.radiusM, Boolean(a.frame)]) ||
+        !paired(shape.access ?? [], a => [a.at], a => [a.type, a.widthM]) ||
+        !paired(shape.backScreens ?? (shape.backScreen ? [shape.backScreen] : []), a => [a.from, a.to],
+          a => [a.heightM])) return null;
+
+    // Custom legacy dimensions can include added floor. Match that existing
+    // projection/dimension contract before deriving a center for its renderer.
+    if (displaySize) {
+      const points = venue.basis === "custom"
+        ? floor.outline.concat(extensions.flatMap(item => item.polygon)) : floor.outline;
+      const [[x0, x1], [y0, y1]] = bounds(points);
+      if (![displaySize.width, displaySize.depth].every(Number.isFinite) ||
+          !gridNear(displaySize.width, x1 - x0) || !gridNear(displaySize.depth, y1 - y0)) return null;
+    }
+    if (right <= left || front <= back) return null;
+    return center;
+  }
+
+  window.STAGE_GRID = Object.freeze({ lines: stageGridLines, axisFor: stageGridAxis });
+  // Standalone drawing tools need the grid math without initializing venues
+  // or running the venue-library storage migration in their iframe/page.
+  if (typeof document !== "undefined" && document.currentScript?.hasAttribute?.("data-grid-only")) return;
+
   const LIBRARY_KEY = "gamma:shosai-stage-venues-v1";
   const LEGACY_DRAFT_KEY = "gamma:stage-venue-drafts-v1";
   const LEGACY_MIGRATION_KEY = "gamma:shosai-stage-venues-v1:migrated-stage-venue-drafts-v1";

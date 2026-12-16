@@ -1,6 +1,8 @@
 /* Rehearsal controller: independent run records and a read-only creation reference. */
 (()=>{'use strict';if(window.GAMMA_EDITION==='lite'||document.documentElement.hasAttribute('data-study-renderer'))return;
  const M=window.GAMMA_FIELD_RUN_MODEL,S=window.GAMMA_FIELD_RUN_STORE,P=window.GAMMA_FIELD_RUN_PACKAGE;let dialog,content,status,title,clock,run,raw,images=new Map(),storageId='',durable=0,transport=null,iframe=null,nonce='',requestSeq=0,pending=new Map(),loadReady=null,viewId='',follow=true,mode='run',target=null,composing=false,drawing=false,frameId='',history=[],future=[],timer=null,heartbeat=null,started=0,elapsedBase=0,saveQueue=Promise.resolve(),saveError='',requestedView=0,mounting=false,reviewSceneId='',hostProjectId='';const urls=new Map(),addendumDrafts=new Map();let durationClock=null,durationRefresh=null,durationTableSignature='',durationSort=false;let appending=false,noteSceneId='',switching=false,returnFrameId='',pendingScene='',workspace=false,side=null,sideBody=null,runSection=null,preview=false,fitSide=null,sideObserver=null;
+ const TAKE_NOTE_LABEL='試しごとの一言';
+ let noteAttempt=1,retrying=false,saveWarning='';
  let drawingTarget=false,historyBusy=false,suspendedHistory=null,documentTransitioning=false;
  let arrangement='auto',autoArrangement=null,frameLayout=null,fitRequest=0;try{const saved=localStorage.getItem('gamma:rehearsal-arrangement');if(saved==='row'||saved==='stack')arrangement=saved;}catch(_){}
  const effectiveArrangement=()=>(arrangement==='auto'?autoArrangement:arrangement)==='row'&&window.innerWidth>760?'row':'stack';
@@ -25,7 +27,7 @@
   const el=node('div','', 'field-run-save-state');el.id='field-run-mac-checkpoint';el.hidden=true;el.setAttribute('role','status');el.setAttribute('data-no-i18n','');parent.append(el);void copies.show(storageId);
  }
  const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=T(text);if(cls)e.className=cls;return e;};
- const button=(label,fn,cls)=>{const b=node('button',label,cls);b.type='button';b.onclick=()=>{if(composing||drawing||appending){warning('入力を終えてから操作してください。');return;}return Promise.resolve(fn()).catch(report);};return b;};
+ const button=(label,fn,cls)=>{const b=node('button',label,cls);b.type='button';b.onclick=()=>{if(composing||drawing||appending||retrying){warning('入力を終えてから操作してください。');return;}return Promise.resolve(fn()).catch(report);};return b;};
  const warning=s=>{if(status)status.textContent=T(s);};
  const report=e=>{console.error('Rehearsal record:',e?.code||e?.message||e);const key=e?.code||e?.message;warning(({ 'record-conflict':'別のタブがこのランを変更しました。書き込みを止め、控えを書き出してください。','closed-run':'終了したランは変更できません。','record-too-large':'記録の上限に達しました。既存の記録は保持しています。','package-too-large':'ファイルの上限を超えています。記録は保持しています。','invalid-package':'記録ファイルを読み取れません。既存の記録は変更していません。','invalid-record':'記録データを読み取れません。既存の記録は変更していません。','invalid-source':'元ショーの控えを読み取れません。','missing-image':'記録図を読み取れません。既存の記録は保持しています。'})[key]||'保存または読み込みに失敗しました。未保存の記録は保持しています。');};
  async function decodeImportImages(assets){for(const blob of assets.values()){const img=new Image();try{img.src=await dataURL(blob);await img.decode();}finally{img.src='';}}}
@@ -134,7 +136,7 @@
   if(m.action==='focus'){if(m.sceneId===viewId&&document.activeElement===iframe)setDrawingTarget(true);return;}
   if(m.action==='history'){if(m.sceneId===viewId&&!mounting&&document.activeElement===iframe){setDrawingTarget(true);historyCommand(m.redo===true);}return;}
   if(m.action==='loaded'){loadReady?.();loadReady=null;return;}const p=pending.get(m.requestId);if(p&&['scene-ready','captured','record-ready','error'].includes(m.action)){clearTimeout(p.timeout);pending.delete(m.requestId);m.action==='error'?p.no(Error('frame-error')):p.ok(m);return;}
-  if(m.sceneId!==viewId||mounting||switching)return;try{if(m.action==='tool'){if(!editable())return;follow=false;if(currentFrame()&&(currentFrame().attemptNumber||1)!==(run.attempts?.length||1)){if(!await newFrame())return;}else if(!currentFrame()){if(!await capture())return;}post('tool',{view:m.view,tool:m.tool});}
+  if(m.sceneId!==viewId||mounting||switching||retrying)return;try{if(m.action==='tool'){if(!editable())return;follow=false;if(currentFrame()&&(currentFrame().attemptNumber||1)!==(run.attempts?.length||1)){if(!await newFrame())return;}else if(!currentFrame()){if(!await capture())return;}post('tool',{view:m.view,tool:m.tool});}
    else if(m.action==='stroke'&&editable()&&m.frameId===frameId){const f=currentFrame(),old=M.clone(f.strokes),next=[...f.strokes,...m.segments];if(next.length>10000)M.fail('record-too-large');const candidate=M.clone(run);candidate.frames.find(x=>x.frameId===frameId).strokes=next;M.validate(candidate,raw);pushDrawingHistory(history,{frameId,strokes:old});future=[];M.touch(run);f.strokes=next;post('strokes',{strokes:f.strokes});scheduleSave();}
    else if(m.action==='erase'&&editable()&&m.frameId===frameId){const f=currentFrame(),next=f.strokes.filter(s=>s.gestureId!==m.gestureId);if(next.length===f.strokes.length)return;pushDrawingHistory(history,{frameId,strokes:M.clone(f.strokes)});future=[];M.touch(run);f.strokes=next;post('strokes',{strokes:f.strokes});scheduleSave();}
    else if(m.action==='drawing'){drawing=!!m.drawing;notifyHistory();}
@@ -144,13 +146,13 @@
  }
  function elapsed(){return elapsedBase+(canProgress()?(performance.now()-started)/1000:0);}
  function savedState(){const e=document.getElementById('field-run-save-state');if(e)e.textContent=T(saveError?'端末へ保存できません。未保存の記録は保持しています。':run?.revision===durable?'この端末に保存済み':'保存中');}
- async function save(){if(!run||mode!=='run')return;savedState();durationClock?.checkpoint();const snapshot=M.clone(run),basis=raw,assets=new Map(images),key=storageId;saveQueue=saveQueue.catch(()=>{}).then(async()=>{try{if(saveError==='record-conflict')throw Error('record-conflict');if(snapshot.revision===durable&&!saveError)return;const expected=durable;const next=await S.save(snapshot,basis,assets,expected,key);if(storageId===key){durable=next;saveError='';savedState();if(status.textContent===T('端末へ保存できません。未保存の記録は保持しています。'))warning('');}}catch(error){saveError=error.code||error.message||'save-failed';savedState();report(error);throw error;}});return saveQueue;}
+ async function save(nextRun=run){if(!run||mode!=='run')return;savedState();durationClock?.checkpoint();const snapshot=M.clone(nextRun),basis=raw,assets=new Map(images),key=storageId;saveQueue=saveQueue.catch(()=>{}).then(async()=>{try{if(saveError==='record-conflict')throw Error('record-conflict');if(snapshot.revision===durable&&!saveError)return;const expected=durable;const next=await S.save(snapshot,basis,assets,expected,key);if(storageId===key){if(nextRun!==run)Object.assign(run,snapshot);durable=next;saveError='';savedState();if(status.textContent===saveWarning)warning('');saveWarning='';}}catch(error){saveError=error.code||error.message||'save-failed';savedState();report(error);saveWarning=status?.textContent||'';throw error;}});return saveQueue;}
  function scheduleSave(){notifyHistory();savedState();clearTimeout(timer);timer=setTimeout(()=>{save().catch(()=>{});},500);}
- async function flush(){writeNote();clearTimeout(timer);if(run&&mode==='run'&&run.status!=='closed'){run.elapsedSeconds=elapsed();run.viewSceneId=viewId||run.progressSceneId;run.viewFrameId=frameId;run.showSeconds=transport?.info().seconds??run.showSeconds;M.touch(run);}await save();}
+ async function flush(){writeNote();writeTakeNote();clearTimeout(timer);if(run&&mode==='run'&&run.status!=='closed'){run.elapsedSeconds=elapsed();run.viewSceneId=viewId||run.progressSceneId;run.viewFrameId=frameId;run.showSeconds=transport?.info().seconds??run.showSeconds;M.touch(run);}await save();}
  let suspendedRevision=-1;
  function flushOnSuspend(event){
   if(event.type==='visibilitychange'&&document.visibilityState!=='hidden'){suspendedRevision=-1;return;}
-  if(!editable()||preview)return;
+  if(!editable()||preview||retrying)return;
   writeNote(); // Keep the existing IME guard; never finish a draft or unlock input.
   if(run.revision===suspendedRevision)return;
   const saving=flush();suspendedRevision=run.revision;
@@ -319,7 +321,7 @@
    if(filter){
     const linked=maps.some(l=>l.runId===row.storageId&&l.targetProjectId===target.projectId&&l.targetSceneId===target.sceneId);
     const recorded=r.source.projectId===target.projectId
-     && [r.entries,r.frames,r.durations?.visits,r.addenda].some(records=>records?.some(item=>item.sceneId===target.sceneId));
+     && [r.entries,r.frames,r.durations?.visits,r.addenda,r.takeNotes].some(records=>records?.some(item=>item.sceneId===target.sceneId));
     if(!linked&&!recorded)continue;
    }
    const item=node('article',undefined,'field-run-list-item'),label=node('strong');
@@ -331,14 +333,14 @@
  }
  function stop(){++requestedView;switching=false;stopSuspendSave();setDrawingTarget(false);checkpoint?.watch('');durationClock?.pause();durationClock=null;clearInterval(durationRefresh);durationRefresh=null;clearTimeout(timer);clearInterval(heartbeat);heartbeat=null;transport?.destroy();transport=null;for(const p of pending.values()){clearTimeout(p.timeout);p.no(Error('frame-closed'));}pending.clear();for(const url of urls.values())URL.revokeObjectURL(url);urls.clear();}
  function blockDraft(){if(![...addendumDrafts.values()].some(s=>s.trim()))return false;warning('補足を追記してから閉じてください。');return true;}
- async function exit(){if(blockDraft()||appending)return false;if(composing||drawing){warning('入力を終えてから操作してください。');return;}if(editable()){durationClock?.pause();transport?.pause();M.touch(run);run.elapsedSeconds=elapsed();run.viewSceneId=viewId||run.progressSceneId;run.viewFrameId=frameId;run.showSeconds=transport?.info().seconds??run.showSeconds;run.status='paused';await save();}if(mode==='run'&&run&&(saveError||run.revision!==durable))await save();suspendedHistory=editable()?{storageId,revision:durable,history,future}:null;checkpointSwitch();stop();source().quiet(false);dialog.close();iframe=null;return true;}
+ async function exit(){if(blockDraft()||appending||retrying)return false;if(composing||drawing){warning('入力を終えてから操作してください。');return;}if(editable()){writeTakeNote();durationClock?.pause();transport?.pause();M.touch(run);run.elapsedSeconds=elapsed();run.viewSceneId=viewId||run.progressSceneId;run.viewFrameId=frameId;run.showSeconds=transport?.info().seconds??run.showSeconds;run.status='paused';await save();}if(mode==='run'&&run&&(saveError||run.revision!==durable))await save();suspendedHistory=editable()?{storageId,revision:durable,history,future}:null;checkpointSwitch();stop();source().quiet(false);dialog.close();iframe=null;return true;}
  async function begin(name){if(blockDraft())return;if(source().sessionRole())throw Error('session-active');checkpointSwitch();preview=false;document.activeElement?.blur();await source().prepare();hostProjectId=source().identity().projectId;raw=source().snapshot();const hash=await M.hash(raw);run=M.create(raw,hash,name,window.STAGE_SKETCH_GAMMA_VERSION||'unknown');run.progressSceneId=documentCopy().project.activeSceneId||run.progressSceneId;run.showSeconds=window.STAGE_TIME_DOMAIN.resolve(documentCopy().project).byId.get(run.progressSceneId)?.start||0;M.attempt(run,documentCopy().project.scenes.find(s=>s.id===run.progressSceneId),shortLabel(run.progressSceneId));storageId=run.runId;durable=0;saveError='';images=new Map();mode='run';started=performance.now();elapsedBase=0;await mount(true);await save();}
  async function resume(id){if(blockDraft())return;if(source().sessionRole())throw Error('session-active');checkpointSwitch();preview=false;await source().prepare();const data=await S.read(id);hostProjectId=source().identity().projectId;run=data.run;raw=data.raw;images=data.images;storageId=data.storageId;durable=run.revision;saveError='';M.touch(run);run.status='active';mode='run';elapsedBase=run.elapsedSeconds;started=performance.now();await mount(true);await save();}
  async function showRecord(id){if(blockDraft())return;checkpointSwitch();reviewSceneId=(await S.links()).find(l=>l.runId===id&&l.targetProjectId===target?.projectId&&l.targetSceneId===target?.sceneId)?.sourceSceneId||target?.sceneId;const data=await S.read(id);hostProjectId=source().identity().projectId;run=data.run;raw=data.raw;images=data.images;storageId=data.storageId;durable=run.revision;stop();source().quiet(false);mode='review';dialog.dataset.kind='review';if(dialog.matches(':modal')){dialog.close();dialog.show();}await mount(false);}
  // Fetch through the parent's PWA controller, then keep the renderer opaque and self-contained.
  async function frameDocument(){
   const responseFor=async url=>{let response;try{response=await fetch(url);if(response.ok)return response;}catch(_){}try{response=await window.caches?.match(url);if(response?.ok)return response;}catch(_){}throw Error('frame-unavailable');};
-  const url=new URL('field-frame.html?v=20261214-v0426',location.href),response=await responseFor(url);
+  const url=new URL('field-frame.html?v=20261216-v0427',location.href),response=await responseFor(url);
   // Bind metadata to this freshly constructed srcdoc, never to a later message or frame.
   if(url.origin!==location.origin||(response.url&&new URL(response.url).origin!==location.origin))throw Error('frame-origin');
   const doc=new DOMParser().parseFromString(await response.text(),'text/html');if(!doc.documentElement.hasAttribute('data-study-renderer')||!doc.querySelector('.field-frame-drawings'))throw Error('frame-unavailable');doc.documentElement.dataset.stageSkin=currentSkin();const base=doc.createElement('base');base.href=new URL('.',url).href;doc.head.prepend(base);
@@ -367,7 +369,7 @@
  }
  // A failed mount must not leave the rehearsal workspace hidden and inert.
  async function mount(live){try{return await mountWorkspace(live);}catch(error){mounting=false;switching=false;const work=content?.querySelector('.field-run-work');if(work){work.style.visibility='';work.inert=false;}syncRunState();notifyTimeline();throw error;}}
- async function mountWorkspace(live){mounting=true;autoArrangement=null;frameLayout=null;stop();dialog.querySelector('.field-run-bottom')?.remove();content.replaceChildren();title.textContent=run.name;dialog.dataset.kind=mode;viewId='';follow=live&&!run.viewSceneId;frameId='';noteSceneId='';
+ async function mountWorkspace(live){mounting=true;autoArrangement=null;frameLayout=null;stop();dialog.querySelector('.field-run-bottom')?.remove();content.replaceChildren();title.textContent=run.name;dialog.dataset.kind=mode;viewId='';follow=live&&!run.viewSceneId;frameId='';noteSceneId='';noteAttempt=M.latestAttempt(run);
   // Keep drawing history across a workspace round trip, only for the same saved run.
   // A changed revision (another tab), another run or a reload starts a fresh history.
   const retained=live&&suspendedHistory?.storageId===storageId&&suspendedHistory.revision===durable?suspendedHistory:null;history=retained?.history||[];future=retained?.future||[];suspendedHistory=null;const project=documentCopy().project;
@@ -376,7 +378,7 @@
   const referenceStep=(label,dir,id)=>{const original=document.getElementById(id),b=button('',()=>move(dir),original.className);b.id=dir<0?'field-run-prev':'field-run-next';b.innerHTML=original.innerHTML;b.setAttribute('aria-label',T(label));b.title=T(label);return b;};
   band.append(prevText,referenceStep('前の図',-1,'stage-scene-prev'),current,referenceStep('次の図',1,'stage-scene-next'),nextText);
   const drawings=node('div',undefined,'field-run-drawings');iframe=node('iframe');iframe.setAttribute('aria-label',T('正面図と平面図'));iframe.sandbox='allow-scripts';nonce=crypto.randomUUID();let frameReady=Promise.resolve();const unavailable=()=>{loadReady=null;iframe?.remove();iframe=null;drawings.replaceChildren(node('p','記録図を読み込めません。右の操作とランノートは使えます。','field-run-frame-unavailable'));};try{const html=await frameDocument();frameReady=new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('frame-timeout')),15000);loadReady=()=>{clearTimeout(timer);ok();};}).catch(unavailable);iframe.srcdoc=html;drawings.append(iframe);}catch(_){unavailable();}
-  const note=node('div',undefined,'field-run-note'),noteHead=node('div',undefined,'field-run-note-head'),noteLabel=node('strong','ランノート'),choice=node('select',undefined,'field-run-frame-choice');choice.id='field-run-frames';choice.setAttribute('aria-label',T('記録図'));choice.onchange=()=>selectFrame(choice.value).catch(report);noteHead.append(noteLabel,choice);if(live){const back=button('元に戻す',()=>undo(false)),forward=button('やり直す',()=>undo(true));back.id='field-run-undo';forward.id='field-run-redo';noteHead.append(button('新しい図で記録',()=>newFrame()),back,forward);}const original=node('p','', 'field-run-original');original.id='field-run-original-note';const textarea=node('textarea');textarea.id='field-run-note';textarea.maxLength=100000;textarea.autocomplete='off';textarea.setAttribute('data-1p-ignore','');textarea.setAttribute('aria-label',T('ランノート'));textarea.readOnly=!live;textarea.disabled=true;textarea.onfocus=()=>{follow=false;};textarea.addEventListener('compositionstart',()=>{composing=true;notifyHistory();});textarea.addEventListener('compositionend',()=>{composing=false;writeNote();notifyHistory();});textarea.oninput=writeNote;note.append(noteHead,original,textarea);const cueStatus=node('p','', 'field-run-cues');cueStatus.id='field-run-cues';main.append(band,cueStatus,drawings,note);noteLabel.id='field-run-note-label';note.id='field-run-note-panel';
+  const note=node('div',undefined,'field-run-note'),noteHead=node('div',undefined,'field-run-note-head'),noteLabel=node('strong','ランノート'),choice=node('select',undefined,'field-run-frame-choice');choice.id='field-run-frames';choice.setAttribute('aria-label',T('記録図'));choice.onchange=()=>selectFrame(choice.value).catch(report);noteHead.append(noteLabel,choice);if(live){const back=button('元に戻す',()=>undo(false)),forward=button('やり直す',()=>undo(true));back.id='field-run-undo';forward.id='field-run-redo';noteHead.append(button('新しい図で記録',()=>newFrame()),back,forward);}const original=node('p','', 'field-run-original');original.id='field-run-original-note';const textarea=node('textarea');textarea.id='field-run-note';textarea.maxLength=100000;textarea.autocomplete='off';textarea.setAttribute('data-1p-ignore','');textarea.setAttribute('aria-label',T('ランノート'));textarea.readOnly=!live;textarea.disabled=true;textarea.onfocus=()=>{follow=false;};textarea.addEventListener('compositionstart',()=>{composing=true;notifyHistory();});textarea.addEventListener('compositionend',()=>{composing=false;writeNote();notifyHistory();});textarea.oninput=writeNote;note.append(noteHead,original,textarea);if(!preview&&mode!=='session')note.prepend(takeNoteField());const cueStatus=node('p','', 'field-run-cues');cueStatus.id='field-run-cues';main.append(band,cueStatus,drawings,note);noteLabel.id='field-run-note-label';note.id='field-run-note-panel';
   const ros=node('aside',undefined,'field-run-ros');ros.id='field-run-ros';ros.append(node('h3','進行表'));const doc=window.STAGE_RUN_OF_SHOW_MODEL.projectDocument(project,true);for(const row of doc.items){const b=button(row.title,()=>{follow=false;return row.sceneId?selectScene(row.sceneId):warning(row.notes||row.details||'');},'field-run-row');b.dataset.sceneId=row.sceneId||'';const small=node('small');small.textContent=[row.standby,row.go,row.owner,row.notes].filter(Boolean).join(' · ');b.append(small);ros.append(b);}work.append(main,ros);content.append(work);
   const bottom=node('div',undefined,'field-run-bottom');
   const exportButton=button('書き出す',()=>exportRecord({run,raw,images}));exportButton.id='field-run-export';bottom.append(exportButton);
@@ -422,11 +424,11 @@
    const extra=node('textarea');extra.id='field-run-addendum';extra.disabled=true;extra.maxLength=M.LIMIT.text;extra.setAttribute('aria-label',T('確定後の補足'));extra.autocomplete='off';extra.setAttribute('data-1p-ignore','');extra.oninput=()=>addendumDrafts.set(noteSceneId,extra.value);extra.addEventListener('compositionstart',()=>{composing=true;});extra.addEventListener('compositionend',()=>{composing=false;});
    const append=button('補足を追記',async()=>{if(!extra.value.trim()||switching)return;const value={id:'addendum-'+crypto.randomUUID(),sceneId:noteSceneId,text:extra.value,createdAt:new Date().toISOString()};append.disabled=true;extra.disabled=true;appending=true;try{await S.appendAddendum(storageId,value);run=(await S.read(storageId)).run;addendumDrafts.delete(value.sceneId);extra.value='';renderAddenda();checkpointNotify();}finally{append.disabled=false;extra.disabled=false;appending=false;}});append.id='field-run-append';append.disabled=true;note.append(node('label','確定後の補足'),extra,append);
   }
-  await frameReady;syncDisplay();const init=live?run.showSeconds:0;if(live)transport.seek(init);const requested=live&&run.viewSceneId?run.viewSceneId:!live&&project.scenes.some(e=>e.id===reviewSceneId)?reviewSceneId:!live&&(run.entries[0]?.sceneId||run.frames[0]?.sceneId)||transport?.info().sceneId||project.activeSceneId||project.scenes.find(s=>s.kind==='scene').id;const restoredFrame=run.viewFrameId;
+  await frameReady;syncDisplay();const init=live?run.showSeconds:0;if(live)transport.seek(init);const requested=live&&run.viewSceneId?run.viewSceneId:!live&&project.scenes.some(e=>e.id===reviewSceneId)?reviewSceneId:!live&&(run.entries[0]?.sceneId||run.takeNotes?.[0]?.sceneId||run.frames[0]?.sceneId)||transport?.info().sceneId||project.activeSceneId||project.scenes.find(s=>s.kind==='scene').id;const restoredFrame=run.viewFrameId;
   // An unanswered first scene is a renderer failure, not a failed run. Complete
   // the normal scene/note setup through ask()'s existing no-frame path.
   try{await selectScene(requested);if(restoredFrame)await selectFrame(restoredFrame);}catch(error){if(error.message!=='frame-timeout')throw error;unavailable();await selectScene(requested);if(restoredFrame)await selectFrame(restoredFrame);}
-  mounting=false;work.style.visibility='';work.inert=false;syncRunState();renderDurations();if(live)durationRefresh=setInterval(renderDurations,250);if(workspace){resizeWorkspace();document.getElementById('view-stage').scrollTop=0;}if(transport)updateClock(transport.info());notifyTimeline();if(live){startSuspendSave();heartbeat=setInterval(()=>{if(documentTransitioning||!canProgress())return;if(source().sessionRole()||source().identity().projectId!==hostProjectId){document.getElementById('stage-workspace-normal')?.click();return;}run.elapsedSeconds=elapsed();M.touch(run);void save().catch(()=>{});},2000);}
+  mounting=false;work.style.visibility='';work.inert=false;syncRunState();renderDurations();if(live)durationRefresh=setInterval(renderDurations,250);if(workspace){resizeWorkspace();document.getElementById('view-stage').scrollTop=0;}if(transport)updateClock(transport.info());notifyTimeline();if(live){startSuspendSave();heartbeat=setInterval(()=>{if(documentTransitioning||retrying||!canProgress())return;if(source().sessionRole()||source().identity().projectId!==hostProjectId){document.getElementById('stage-workspace-normal')?.click();return;}run.elapsedSeconds=elapsed();M.touch(run);void save().catch(()=>{});},2000);}
  }
  function durationSceneId(){const info=transport?.info();return info?.phase?.fromSceneId||info?.sceneId||run?.progressSceneId;}
  function goRun(){
@@ -474,24 +476,109 @@
   for(const v of sorted)body.append(row(v.attemptNumber+' '+T('回目')+' · '+shortLabel(v.sceneId)+(v.finished?'':' · '+T('計測途中')),v.plannedSeconds,v.actualSeconds));
   const t=total(rows);table.tFoot.replaceChildren(row(T('合計'),t.planned,t.actual));
  }
+ function takeNoteField(){
+  const field=node('div',undefined,'field-run-take');
+  const label=node('label',TAKE_NOTE_LABEL);
+  label.htmlFor='field-run-take-note';
+  label.id='field-run-take-label';
+  const choice=node('select');
+  choice.id='field-run-take-attempt';
+  choice.setAttribute('aria-label',T('回目'));
+  choice.onchange=()=>{
+   const previous=noteAttempt;
+   if(!composing&&!switching&&!retrying){noteAttempt=Number(choice.value);renderTakeNote();}
+   else choice.value=String(previous);
+  };
+  const input=node('input');
+  input.id=label.htmlFor;
+  input.type='text';
+  input.maxLength=M.LIMIT.takeNote;
+  input.autocomplete='off';
+  input.setAttribute('data-1p-ignore','');
+  input.disabled=true;
+  input.onfocus=()=>{follow=false;};
+  input.oninput=writeTakeNote;
+  input.addEventListener('compositionstart',()=>{composing=true;notifyHistory();});
+  input.addEventListener('compositionend',()=>{composing=false;writeTakeNote();notifyHistory();});
+  field.append(label,choice,input);
+  return field;
+ }
+ function renderTakeNote(){
+  const input=document.getElementById('field-run-take-note');
+  if(!input||!noteSceneId)return;
+  const current=M.latestAttempt(run),review=!editable()||run.phase==='review';
+  if(!review)noteAttempt=current;
+  const choice=document.getElementById('field-run-take-attempt');
+  choice.hidden=!review||current===1;
+  choice.replaceChildren();
+  if(!choice.hidden)for(let n=1;n<=current;n++){
+   const option=node('option');
+   option.value=String(n);
+   option.textContent=n+' '+T('回目');
+   choice.append(option);
+  }
+  choice.value=String(noteAttempt);
+  document.getElementById('field-run-take-label').textContent=T(TAKE_NOTE_LABEL)+' · '+numbers().get(noteSceneId)+' · '+noteAttempt+' '+T('回目');
+  input.disabled=false;
+  input.readOnly=!editable()||noteAttempt!==current;
+  input.value=M.takeNoteText(run,noteSceneId,noteAttempt);
+ }
+ function writeTakeNote(){
+  const input=document.getElementById('field-run-take-note');
+  if(!input||input.disabled||input.readOnly||!editable()||!noteSceneId||composing)return;
+  if(M.setTakeNote(run,noteSceneId,noteAttempt,input.value)){follow=false;scheduleSave();}
+ }
  function writeNote(){const input=document.getElementById('field-run-note');if(!editable()||!noteSceneId||!input||input.disabled||composing)return;const scene=documentCopy().project.scenes.find(s=>s.id===noteSceneId);if(!scene)return;const old=run.entries.find(e=>e.sceneId===noteSceneId)?.text||'';if(old===input.value)return;follow=false;try{M.text(run,scene,numbers().get(noteSceneId)||'',input.value);scheduleSave();}catch(e){report(e);}}
  function sceneLabel(id){const p=documentCopy().project,s=p.scenes.find(s=>s.id===id);return (s?.title?.match(/^[A-Z]-\d+/)?.[0]||numbers().get(id)||'')+(s?.title?' '+s.title.replace(/^[A-Z]-\d+\s*/, ''):'');}
  function shortLabel(id){return documentCopy().project.scenes.find(s=>s.id===id)?.title?.match(/^[A-Z]-\d+/)?.[0]||numbers().get(id)||'';}
  function syncRunState(){notifyHistory();if(!run)return;checkpoints()?.watch(!preview&&editable()&&run.status==='active'&&run.phase!=='review'?storageId:'');const a=run.attempts?.at(-1),info=transport?.info();const progress=document.getElementById('field-run-progress');if(progress)progress.textContent=T('進行位置')+' · '+shortLabel(info?.sceneId||run.progressSceneId)+' · '+T(info?.playing?'進行中':'停止中');const label=document.getElementById('field-run-attempt');if(label)label.textContent=(a?a.number+' '+T('回目')+' · '+a.startLabel+' '+T('から'):'')+(run.status==='closed'?' · '+T('確定済み'):run.phase==='review'?' · '+T('振り返り'):run.status==='paused'?' · '+T('休憩中'):'');for(const id of ['field-run-go','field-run-next-cue','field-run-next-scene']){const b=document.getElementById(id);if(b&&mode!=='session')b.disabled=!canProgress()||switching||(id==='field-run-next-scene'&&durationSceneId()===documentCopy().project.scenes.filter(s=>s.kind==='scene').at(-1)?.id);}const pause=document.getElementById('field-run-pause');if(pause)pause.textContent=T(run.status==='paused'?'記録を再開':'休憩・中断');const review=document.getElementById('field-run-review');if(review)review.textContent=T(run.phase==='review'?'稽古へ戻る':'振り返る');}
  async function setPosition(){if(!editable()||switching)return;durationClock?.pause();writeNote();transport.pause();follow=false;transport.scene(viewId);M.touch(run);await flush();syncRunState();}
- async function retryRun(){if(!editable()||switching)return;await setPosition();if(!run.attempts?.length)M.attempt(run,documentCopy().project.scenes.find(s=>s.id===run.progressSceneId),shortLabel(run.progressSceneId));const scene=currentScene(),label=shortLabel(viewId),next=(run.attempts?.length||0)+1,divider='\n\n['+next+' '+T('回目')+' · '+label+' '+T('から')+']\n';if(run.entries.some(e=>e.text.length+divider.length>M.LIMIT.text))M.fail('record-too-large');M.attempt(run,scene,label);history=[];future=[];for(const e of run.entries){e.text+=divider;e.updatedAt=run.updatedAt;}if(!run.entries.some(e=>e.sceneId===viewId))M.text(run,scene,numbers().get(viewId)||'',divider.trimStart());document.getElementById('field-run-note').value=run.entries.find(e=>e.sceneId===viewId)?.text||'';run.phase='run';run.status='active';elapsedBase=run.elapsedSeconds;started=performance.now();frameId='';await selectScene(viewId);await ask('scene',{sceneId:viewId,clock:transport.info()});frameId='';run.viewFrameId='';M.touch(run);refreshFrames();await save();syncRunState();}
+ async function retryRun(){
+  if(!editable()||switching||retrying)return;
+  retrying=true;
+  const retryButton=document.getElementById('field-run-retry');
+  const inputs=['field-run-note','field-run-take-note','field-run-take-attempt'].map(id=>document.getElementById(id));
+  retryButton.disabled=true;
+  try{
+   durationClock?.pause();
+   transport.pause();
+   follow=false;
+   transport.scene(viewId);
+   const saving=flush();
+   for(const field of inputs)field.disabled=true;
+   await saving;
+   const candidate=M.clone(run),scene=currentScene(),label=shortLabel(viewId);
+   if(!candidate.attempts?.length)M.attempt(candidate,scene,label);
+   M.attempt(candidate,scene,label);
+   candidate.phase='run';
+   candidate.status='active';
+   candidate.viewFrameId='';
+   await save(candidate);
+   history=[];future=[];
+   elapsedBase=run.elapsedSeconds;started=performance.now();
+   frameId='';
+   renderTakeNote();
+   refreshFrames();
+   await ask('scene',{sceneId:viewId,clock:transport.info()});
+  }finally{
+   retrying=false;
+   retryButton.disabled=false;
+   for(const field of inputs)field.disabled=false;
+   syncRunState();
+  }
+ }
  async function pauseRun(){if(!editable()||switching)return;durationClock?.pause();if(run.status==='paused'){M.touch(run);run.status='active';elapsedBase=run.elapsedSeconds;started=performance.now();await save();}else{transport.pause();await flush();elapsedBase=run.elapsedSeconds;run.status='paused';M.touch(run);await save();checkpointNotify();}syncRunState();}
- async function reviewRun(){if(!editable()||switching)return;durationClock?.pause();transport.pause();await flush();elapsedBase=run.elapsedSeconds;started=performance.now();run.phase=run.phase==='review'?'run':'review';M.touch(run);await save();syncRunState();}
+ async function reviewRun(){if(!editable()||switching)return;durationClock?.pause();transport.pause();await flush();elapsedBase=run.elapsedSeconds;started=performance.now();run.phase=run.phase==='review'?'run':'review';M.touch(run);renderTakeNote();await save();syncRunState();}
  function renderAddenda(){const el=document.getElementById('field-run-addenda');if(!el)return;el.replaceChildren();for(const a of run.addenda||[])if(a.sceneId===viewId){const p=node('p');p.textContent=T('確定後の補足')+' · '+new Date(a.createdAt).toLocaleString(document.documentElement.lang)+'\n'+a.text;el.append(p);}}
  async function move(dir){if(composing||drawing){warning('入力を終えてから操作してください。');return;}follow=false;const rows=documentCopy().project.scenes.filter(s=>s.kind==='scene'),at=rows.findIndex(s=>s.id===viewId),next=rows[Math.min(rows.length-1,Math.max(0,at+dir))];if(next&&next.id!==viewId){if(mode==='session'){if(source().sessionRole()==='guest')return;window.SHOSAI_STAGE_SESSION_BRIDGE.openSceneById(next.id,{skipTransition:true});return;}if(editable())await flush();await selectScene(next.id,dir);}}
  // One generation owns scene loading, image reads, renderer acknowledgement and capture.
  function beginViewSwitch(){const generation=++requestedView;switching=true;post('switching',{value:true});syncRunState();return generation;}
  function endViewSwitch(generation){if(generation!==requestedView)return;switching=false;post('switching',{value:false});syncRunState();}
- async function selectScene(id,dir=0,generation){if(!id||composing||drawing)return;const project=documentCopy().project,scene=project.scenes.find(s=>s.id===id&&s.kind==='scene');if(!scene)return;writeNote();generation??=beginViewSwitch();const noteInput=document.getElementById('field-run-note');if(noteInput)noteInput.disabled=true;syncRunState();const clockValue=transport&&follow?transport.info():{sceneId:id,seconds:window.STAGE_TIME_DOMAIN.resolve(project).byId.get(id)?.start||0,phase:null};let ack;try{ack=await ask('scene',{sceneId:id,clock:clockValue});}catch(error){if(generation===requestedView){if(noteInput)noteInput.disabled=false;endViewSwitch(generation);throw error;}return;}if(generation!==requestedView)return;viewId=id;noteSceneId=id;frameId='';if(editable()){run.viewSceneId=id;run.viewFrameId='';}const rows=project.scenes.filter(s=>s.kind==='scene'),at=rows.indexOf(scene);const prevButton=document.getElementById('field-run-prev'),nextButton=document.getElementById('field-run-next');if(prevButton)prevButton.disabled=at===0;if(nextButton)nextButton.disabled=at===rows.length-1;const number=window.SHOSAI_CUE_SHEET.sceneNumberMap(project.scenes),show=s=>s?`${number.get(s.id)||''} ${s.title||''}`:'';const prevLabel=document.getElementById('field-run-prev-label');if(prevLabel)prevLabel.textContent=show(rows[at-1]);document.getElementById('field-run-scene-label').textContent=T('表示・記録')+' · '+show(scene);document.getElementById('field-run-scene-label').title=show(scene);document.getElementById('field-run-next-label').textContent=show(rows[at+1]);const textarea=document.getElementById('field-run-note');if(textarea){textarea.disabled=false;textarea.value=run.entries.find(e=>e.sceneId===id)?.text||'';}const originalNote=document.getElementById('field-run-original-note');if(originalNote)originalNote.textContent=scene.note||'';for(const row of content.querySelectorAll('.field-run-row'))row.setAttribute('aria-current',String(row.dataset.sceneId===id));const activeRow=content.querySelector('.field-run-row[aria-current=true]');if(activeRow&&rosVisible(activeRow))activeRow.parentElement.scrollTop=activeRow.offsetTop-activeRow.parentElement.offsetTop;refreshFrames();if(!follow){const f=run.frames.findLast(f=>f.sceneId===id);if(f)await selectFrame(f.frameId,generation);}if(generation!==requestedView)return;const extra=document.getElementById('field-run-addendum');if(extra){extra.disabled=false;extra.value=addendumDrafts.get(id)||'';document.getElementById('field-run-append').disabled=false;}renderAddenda();if(editable()){run.viewSceneId=viewId;run.viewFrameId=frameId;M.touch(run);scheduleSave();}endViewSwitch(generation);if(transport&&!follow)updateClock(transport.info());}
+ async function selectScene(id,dir=0,generation){if(!id||composing||drawing||retrying)return;const project=documentCopy().project,scene=project.scenes.find(s=>s.id===id&&s.kind==='scene');if(!scene)return;writeNote();writeTakeNote();generation??=beginViewSwitch();const noteInput=document.getElementById('field-run-note');const takeInput=document.getElementById('field-run-take-note'),takeChoice=document.getElementById('field-run-take-attempt');if(noteInput)noteInput.disabled=true;if(takeInput){takeInput.disabled=true;takeChoice.disabled=true;}syncRunState();const clockValue=transport&&follow?transport.info():{sceneId:id,seconds:window.STAGE_TIME_DOMAIN.resolve(project).byId.get(id)?.start||0,phase:null};let ack;try{ack=await ask('scene',{sceneId:id,clock:clockValue});}catch(error){if(generation===requestedView){if(noteInput)noteInput.disabled=false;if(takeInput){takeInput.disabled=false;takeChoice.disabled=false;}endViewSwitch(generation);throw error;}return;}if(generation!==requestedView)return;viewId=id;noteSceneId=id;if(takeInput){renderTakeNote();takeChoice.disabled=false;}frameId='';if(editable()){run.viewSceneId=id;run.viewFrameId='';}const rows=project.scenes.filter(s=>s.kind==='scene'),at=rows.indexOf(scene);const prevButton=document.getElementById('field-run-prev'),nextButton=document.getElementById('field-run-next');if(prevButton)prevButton.disabled=at===0;if(nextButton)nextButton.disabled=at===rows.length-1;const number=window.SHOSAI_CUE_SHEET.sceneNumberMap(project.scenes),show=s=>s?`${number.get(s.id)||''} ${s.title||''}`:'';const prevLabel=document.getElementById('field-run-prev-label');if(prevLabel)prevLabel.textContent=show(rows[at-1]);document.getElementById('field-run-scene-label').textContent=T('表示・記録')+' · '+show(scene);document.getElementById('field-run-scene-label').title=show(scene);document.getElementById('field-run-next-label').textContent=show(rows[at+1]);const textarea=document.getElementById('field-run-note');if(textarea){textarea.disabled=false;textarea.value=run.entries.find(e=>e.sceneId===id)?.text||'';}const originalNote=document.getElementById('field-run-original-note');if(originalNote)originalNote.textContent=scene.note||'';for(const row of content.querySelectorAll('.field-run-row'))row.setAttribute('aria-current',String(row.dataset.sceneId===id));const activeRow=content.querySelector('.field-run-row[aria-current=true]');if(activeRow&&rosVisible(activeRow))activeRow.parentElement.scrollTop=activeRow.offsetTop-activeRow.parentElement.offsetTop;refreshFrames();if(!follow){const f=run.frames.findLast(f=>f.sceneId===id);if(f)await selectFrame(f.frameId,generation);}if(generation!==requestedView)return;const extra=document.getElementById('field-run-addendum');if(extra){extra.disabled=false;extra.value=addendumDrafts.get(id)||'';document.getElementById('field-run-append').disabled=false;}renderAddenda();if(editable()){run.viewSceneId=viewId;run.viewFrameId=frameId;M.touch(run);scheduleSave();}endViewSwitch(generation);if(transport&&!follow)updateClock(transport.info());}
  function rosVisible(el){return !!el.getClientRects().length;}
  function refreshFrames(){const choice=document.getElementById('field-run-frames');if(!choice)return;choice.replaceChildren();const none=node('option','記録図');none.value='';choice.append(none);const fs=run.frames.filter(f=>f.sceneId===viewId);for(const [i,f]of fs.entries()){const o=node('option');o.value=f.frameId;o.textContent=(f.attemptNumber||1)+' '+T('回目')+' · '+(i+1)+' · '+window.STAGE_TIME_DOMAIN.durationText(f.showSeconds);choice.append(o);}choice.hidden=fs.length===0;choice.value=frameId;}
  async function selectFrame(id,generation){
-  if(composing||drawing)return;
+  if(composing||drawing||retrying)return;
   if(!id)return selectScene(viewId);
   const f=run.frames.find(f=>f.frameId===id&&f.sceneId===viewId);if(!f)return;
   generation??=beginViewSwitch();follow=false;
@@ -528,12 +615,12 @@
  async function finish(){if(!editable()||drawing||composing||switching){warning('入力を終えてから操作してください。');return;}durationClock?.pause();transport.pause();await flush();if(!await window.GAMMA_SURFACE_DIALOG.confirm('記録を確定しますか？本文と図は変更できなくなります。補足は別の追記として残せます。',(_dialog,ok)=>{ok.textContent=T('記録を確定');}))return;const previousStatus=run.status;M.close(run);try{await save();}catch(error){run.status=previousStatus;run.closedAt=null;M.touch(run);syncRunState();throw error;}checkpointNotify();document.getElementById('field-run-note').readOnly=true;post('lock');elapsedBase=run.elapsedSeconds;stop();source().quiet(false);mode='review';dialog.dataset.kind='review';await mount(false);}
  async function exportRecord(data){if(data.run===run&&editable()){try{await flush();}catch(e){report(e);}}if(data.run.status==='closed'&&data.run===run){const stored=await S.read(storageId);data={...data,run:stored.run};}const blob=await P.pack(data.run,data.raw,data.images,source().zip().makeZipBlob);const filename=data.run.source.projectTitle.replace(/[\\/:*?"<>|]/g,'_').slice(0,48)+'_'+data.run.startedAt.slice(0,10)+'_'+data.run.name.replace(/[\\/:*?"<>|]/g,'_').slice(0,48)+'.stagerun.zip';const ok=await source().download(blob,filename);warning(ok?(saveError?'未保存の記録を含めて書き出しを開始しました。端末保存は完了していません。':'書き出しを開始しました。端末内の記録は保持しています。'):'書き出しをキャンセルしました。端末内の記録は保持しています。');}
  async function importFile(){if(blockDraft())return;const input=node('input');input.type='file';input.accept='.stagerun.zip,application/zip';input.onchange=async()=>{try{const file=input.files[0];if(!file)return;if(editable()){durationClock?.pause();transport.pause();await flush();run.status='paused';M.touch(run);await save();}const result=await importRecord(file);await showRecord(result.storageId);}catch(e){report(e);}};input.click();}
- async function linkCurrent(){if(!target?.sceneId)return;const recorded=[run.entries,run.frames,run.addenda].some(records=>records?.some(item=>item.sceneId===viewId));if(!recorded)return;await S.link({runId:storageId,sourceProjectId:run.source.projectId,sourceSceneId:viewId,targetProjectId:target.projectId,targetSceneId:target.sceneId});warning('このシーンへ関連付けました。元のショーと記録は変更していません。');}
+ async function linkCurrent(){if(!target?.sceneId)return;const recorded=[run.entries,run.frames,run.addenda,run.takeNotes].some(records=>records?.some(item=>item.sceneId===viewId));if(!recorded)return;await S.link({runId:storageId,sourceProjectId:run.source.projectId,sourceSceneId:viewId,targetProjectId:target.projectId,targetSceneId:target.sceneId});warning('このシーンへ関連付けました。元のショーと記録は変更していません。');}
  function timelineContext(){
   if(!workspace||dialog?.hidden||!dialog?.open||!run||mode==='session')return null;
   if(timelineRaw!==raw){timelineDocument=M.clone(documentCopy());timelineRaw=raw;}
   const document=timelineDocument,info=transport?.info()||{seconds:0,playing:false,sceneId:viewId};document.project.activeSceneId=info.sceneId||viewId;
-  return {document,info,go:()=>{if(canProgress()&&!composing&&!drawing&&!switching)goRun();},seek:seconds=>{if(editable()&&!composing&&!drawing&&!switching){durationClock?.pause();transport?.pause();follow=true;frameId='';transport?.seek(seconds);}},canPlay:!!canProgress()&&!mounting&&!switching};
+  return {document,info,go:()=>{if(canProgress()&&!composing&&!drawing&&!switching)goRun();},seek:seconds=>{if(editable()&&!composing&&!drawing&&!switching&&!retrying){durationClock?.pause();transport?.pause();follow=true;frameId='';transport?.seek(seconds);}},canPlay:!!canProgress()&&!mounting&&!switching};
  }
  // Shared sessions keep the existing host transport and guest-follow path.
  // Only independent runs use the isolated recording clock.
@@ -549,7 +636,7 @@
  window.addEventListener('stage-timeline-position-change',syncSession);
  async function beforeQuit(){
   // Notes use a different IndexedDB queue from the show. A failed record save blocks quit.
-  if(composing||drawing||appending||switching)throw Error('record-input-pending');
+  if(composing||drawing||appending||switching||retrying)throw Error('record-input-pending');
   if(blockDraft())throw Error('addendum-draft-pending'); // review R2: unappended supplement drafts block quit like the normal close path
   if(editable()){transport?.pause();await flush();}
   let current;do{current=saveQueue;await current;}while(current!==saveQueue);

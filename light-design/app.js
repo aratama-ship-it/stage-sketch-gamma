@@ -431,6 +431,7 @@
     /* 埋め込み元が渡す会場別の客席領域。照明デザインの保存形式には含めず、
        会場情報が確認できる間だけ「舞台＋客席を漂う」の許可マスクとして使う。 */
     venueMask: null,
+    gridWidth: null,
     rig: { trusses: [], fixtures: [] },
     /* pieces は「舞台スケッチ側ですでに置かれている演者・セット」。
        製品では本体の scene.pieces をそのまま読む（このアプリからは変えない・読むだけ）。
@@ -1122,7 +1123,10 @@
       const solo = state.soloFigure;
       const single=document.documentElement.dataset.lightPanelStyle==='single';
       const side=document.documentElement.dataset.lightPanelSide;
-      const {left,right,mid,leftMin}=LIGHT_LAYOUT.columns(r.width,document.documentElement.hasAttribute('data-gamma-embedded')?parent.innerHeight:innerHeight,lightWidths.get(innerWidth)??{},single,solo,0,side);
+      const stacked = !solo && innerWidth <= 600 && document.documentElement.hasAttribute("data-light-coarse-pointer");
+      const {left,right,mid,leftMin} = stacked
+        ? {left:r.width, right:0, mid:r.width, leftMin:0}
+        : LIGHT_LAYOUT.columns(r.width,document.documentElement.hasAttribute('data-gamma-embedded')?parent.innerHeight:innerHeight,lightWidths.get(innerWidth)??{},single,solo,0,side);
       const heights = FIGURE_VIEW.split(r.height, figureSplit);
       const height = solo ? Math.max(160, r.height) : heights.available + PAD.gap;
       // The row frames depend only on viewport height. Each canvas contains its drawing.
@@ -2281,7 +2285,13 @@
     pctx.fillStyle = workSurface("floor", "rgba(255,255,255,0.035)"); pctx.fillRect(B.x, B.y, B.w, B.h);
     pctx.strokeStyle = "rgba(239,231,214,0.06)"; pctx.lineWidth = 1;
     if (showOn("grid")) {
-      for (let m = 1; m < d.W; m++) { const X = B.x + m / d.W * B.w; pctx.beginPath(); pctx.moveTo(X, B.y); pctx.lineTo(X, B.y + B.h); pctx.stroke(); }
+      const center = state.gridWidth === d.W ? d.W / 2 : null;
+      for (const { position: m, widthScale } of window.STAGE_GRID.lines(0, d.W, 1, { center })) {
+        const X = B.x + m / d.W * B.w;
+        pctx.lineWidth = widthScale;
+        pctx.beginPath(); pctx.moveTo(X, B.y); pctx.lineTo(X, B.y + B.h); pctx.stroke();
+      }
+      pctx.lineWidth = 1;
       for (let m = 1; m < d.D; m++) { const Y = B.y + m / d.D * B.h; pctx.beginPath(); pctx.moveTo(B.x, Y); pctx.lineTo(B.x + B.w, Y); pctx.stroke(); }
     }
     pctx.strokeStyle = "rgba(239,231,214,0.25)"; pctx.strokeRect(B.x, B.y, B.w, B.h);
@@ -4284,7 +4294,12 @@
     fctx.fillStyle = workSurface("front", "rgba(255,255,255,0.05)"); fctx.fillRect(0, B.y + B.h, w, h - B.y - B.h);          // 床
     fctx.fillStyle = "rgba(156,130,63,0.35)"; fctx.fillRect(backX - (side === "shimote" ? 0 : 6), B.y, 6, B.h); // 奥壁
     fctx.strokeStyle = "rgba(239,231,214,0.07)"; fctx.lineWidth = 1;
-    if (showOn("grid")) for (let m = 1; m < d.D; m++) { const X = P({ x: 0, y: m, z: 0 }).X; fctx.beginPath(); fctx.moveTo(X, B.y); fctx.lineTo(X, B.y + B.h); fctx.stroke(); }
+    // The side view runs upstage to downstage, so the left/right axis
+    // does not change its grid.
+    if (showOn("grid")) for (const { position: m } of window.STAGE_GRID.lines(0, d.D, 1)) {
+      const X = P({ x: 0, y: m, z: 0 }).X;
+      fctx.beginPath(); fctx.moveTo(X, B.y); fctx.lineTo(X, B.y + B.h); fctx.stroke();
+    }
     frameCost?.end(layerToken);
     layerToken = frameCost?.begin("lighting.layer.labels.side");
     fctx.fillStyle = "rgba(240,231,214,0.45)"; fctx.font = "16px sans-serif"; fctx.textBaseline = "middle";
@@ -8198,11 +8213,18 @@
     if (!innerWidth || !bar.getBoundingClientRect().width) { figbarFitKey = ""; return; }   // 枠が隠れている間（再生の確認画面など）は測らない
     const simple = document.documentElement.classList.contains("simple-light-active");
     const qnow = $("qnow"), actions = bar.querySelector(".gamma-light-actions");
-    const key = [innerWidth, bar.clientWidth, document.documentElement.lang, simple, qnow.textContent, $("scene-name").textContent, left.textContent.length].join("|");
+    const modeChoice = simple ? left.querySelector(".simple-mode-choice") : null;
+    const key = [innerWidth, bar.clientWidth, document.documentElement.lang, simple, qnow.textContent, $("scene-name").textContent,
+      left.textContent.length, modeChoice?.childElementCount, simple ? $("simple-adopt")?.textContent : ""].join("|");
     if (key === figbarFitKey && bar.dataset.fit) return;
     figbarFitKey = key;
     const fits = (level) => {
-      if (level === "stack" || (simple && level === "wrap")) return true;
+      if (level === "stack") return true;
+      if (simple && level === "wrap") {
+        // The mode group can extend beyond its grid cell. Compare its actual edge.
+        const right = actions?.getBoundingClientRect();
+        return !right?.width || !modeChoice || modeChoice.getBoundingClientRect().right <= right.left;
+      }
       if (bar.scrollWidth > bar.clientWidth + 1) return false;
       if (bar.getBoundingClientRect().right > document.documentElement.clientWidth + 1) return false;   // 窓からはみ出す
       /* 左のアイコン群は折り返さないので、狭い枠では中身が枠の外へはみ出す（枠の幅では測れない）＝中身の幅で比べる */
@@ -8219,8 +8241,9 @@
     };
     for (const level of simple ? FIGBAR_FITS : DETAIL_FIGBAR_FITS) {
       bar.dataset.fit = level;
-      if (fits(level)) break;
+      if (fits(level)) return;
     }
+    bar.dataset.fit = "stack";
   }
 
   /* ---------- ヘッダ・空状態・書き出し ---------- */

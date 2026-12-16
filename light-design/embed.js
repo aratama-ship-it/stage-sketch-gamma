@@ -635,6 +635,7 @@
   function synchronizeVenueMask(next) {
     state.venueMask=next&&next.venueMask?model.clone(next.venueMask):null;
     state.frontCurtains=next?.frontCurtains?model.clone(next.frontCurtains):null;
+    state.gridWidth=next?.gridWidth ?? null;
   }
   function synchronizeFrontSeats(next) {
     window.GAMMA_LIGHT_SET_FRONT_SEATS?.(next && next.frontSeats);
@@ -981,7 +982,17 @@
     } catch(error) {if(!ownsRequest(request))return staleResult();applyError=error.message;return {persisted:false,error:error.message};}
     finally {if(ownsRequest(request)){applyRequest=null;applying=false;renderSaveStatus();}}
   }
+  function bindLightingPointer() {
+    const pointer = parent.matchMedia("(pointer: coarse)");
+    const update = () => document.documentElement.toggleAttribute("data-light-coarse-pointer", pointer.matches);
+    update();
+    pointer.addEventListener("change", () => {
+      update();
+      window.GAMMA_LIGHT_LAYOUT.refresh();
+    });
+  }
   document.documentElement.dataset.gammaEmbedded='true';
+  bindLightingPointer();
   /* V-04（2026-09-24 本人指示）: 本体の「画面の色」（赤みの黒／青みの黒）をこのページにも写す。
      本体の <html data-stage-skin> を見張り、切り替えたら図も描き直す（embed.css と app.js の surface() が読む）。 */
   function syncSkin(){

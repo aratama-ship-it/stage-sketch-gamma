@@ -1569,6 +1569,16 @@ html:not(.stage-pwa-tablet):not(.stage-phone-viewer) { --stage-pref-help-size: 2
   }
 }
 
+/* Overlay scrollbars can cover the trailing roster controls with either pointer type. */
+html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-col .stage-cast-list:has(> .stage-cast-row > :is(.stage-cast-lock, .stage-cast-remove)) {
+  padding-inline-end: calc(2 * var(--gamma-gap));
+}
+@media (pointer: coarse) {
+  /* Keep the whole row in its own grid track, including stacked controls in a narrow list. */
+  html[data-stage-skin]:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-cast-list > .stage-cast-row:has(> .stage-cast-remove) {
+    min-height: min-content;
+  }
+}
 .stage-piece-context-menu { position: fixed; z-index: 1600; display: grid; min-width: 180px; max-width: min(320px, calc(100vw - 8px)); padding: 4px; background: var(--desk-2); border: 1px solid var(--brass); box-shadow: 0 5px 18px #0005; }
 .stage-piece-context-menu button { min-width: 44px; min-height: 44px; padding: 6px 10px; text-align: left; color: var(--milk); background: transparent; border: 0; }
 @media (pointer: fine) {

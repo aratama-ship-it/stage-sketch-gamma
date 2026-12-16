@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="gamma-shell-seal" content="38b06183927683c638b5b6295f62bb0b stage.html">
+<meta name="gamma-shell-seal" content="d4d9d4aac9e029fd8a2dd3a992d8b82a stage.html">
 <script src="stage-bundle-head-runtime.e0cf1b462ca5fbd2b8666423413b469a0a73bce698f0d916dfdf3c2897105e77.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>舞台スケッチ γ | Stage Sketch Gamma</title>
 <meta name="theme-color" content="#191512">
-<meta name="stage-sketch-gamma-version" content="v0.4.26">
+<meta name="stage-sketch-gamma-version" content="v0.4.27">
 <meta name="gamma-edition" content="studio">
   <script src="stage-bundle-head-edition.f0d9e5d1d565912adeefb578db83b76ee3e1789a89240b80660c1c06c3b97b51.js"></script>
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,16 +17,16 @@
 <link rel="manifest" href="stage-sketch.webmanifest">
 <link rel="apple-touch-icon" href="icons/stage-sketch-180.png">
 <link rel="icon" href="icons/stage-sketch-192.png" sizes="192x192" type="image/png">
-<link rel="stylesheet" href="stage-bundle-base.a29b6e9b503758e9a82c4fdcefc3613d3cc0621aeb8c79d17f6e1af4b59d66b9.css" data-stage-css-sources="style.css?v=20261214-v0426">
+<link rel="stylesheet" href="stage-bundle-base.a29b6e9b503758e9a82c4fdcefc3613d3cc0621aeb8c79d17f6e1af4b59d66b9.css" data-stage-css-sources="style.css?v=20261216-v0427">
 <style>
   /* 単独ページでは、他の画面へ行く帯を持たない。
      その代わり上の余白だけ詰めて、絵が早く出るようにする。 */
   body { padding-top: 0; }
   .spine { display: none; }
 </style>
-<link rel="stylesheet" href="stage-bundle-head-before-light.07677d5c41a95d240d08a641ef00911f46fce02e7ce64f6a3eb742b7da70d4a3.css" data-stage-css-sources="gamma-ui-tokens.css?v=20261214-v0426 gamma.css?v=20261214-v0426 gamma-mobile.css?v=20261214-v0426">
+<link rel="stylesheet" href="stage-bundle-head-before-light.aa770a45204bad4ddaafcf4e85a9db5257581ca7ed6182252b3a36599babacb6.css" data-stage-css-sources="gamma-ui-tokens.css?v=20261216-v0427 gamma.css?v=20261216-v0427 gamma-mobile.css?v=20261216-v0427">
 <script src="stage-bundle-head-light.97a059967d9e4417626aa854852f1e1f328f0bce9533e66c1a0c8f95f2685162.js"></script>
-<link rel="stylesheet" href="stage-bundle-head-after-light.0221218f31ac43b4961f8733b15b712103193c5dd49107d3931a74d6528ef0cb.css" data-stage-css-sources="gamma-formation.css?v=20261214-v0426 stage-scene-alternatives.css?v=20261214-v0426 stage-vox-panel.css?v=20261214-v0426 stage-panel-columns.css?v=20261214-v0426 stage-panel-bottom.css?v=20261214-v0426 stage-script-editor.css?v=20261214-v0426 stage-venue-preview.css?v=20261214-v0426 stage-venue-viewpoints.css?v=20261214-v0426 stage-run-of-show.css?v=20261214-v0426 stage-timecode.css?v=20261214-v0426 stage-q-link.css?v=20261214-v0426 stage-show-overview.css?v=20261214-v0426">
+<link rel="stylesheet" href="stage-bundle-head-after-light.0221218f31ac43b4961f8733b15b712103193c5dd49107d3931a74d6528ef0cb.css" data-stage-css-sources="gamma-formation.css?v=20261216-v0427 stage-scene-alternatives.css?v=20261216-v0427 stage-vox-panel.css?v=20261216-v0427 stage-panel-columns.css?v=20261216-v0427 stage-panel-bottom.css?v=20261216-v0427 stage-script-editor.css?v=20261216-v0427 stage-venue-preview.css?v=20261216-v0427 stage-venue-viewpoints.css?v=20261216-v0427 stage-run-of-show.css?v=20261216-v0427 stage-timecode.css?v=20261216-v0427 stage-q-link.css?v=20261216-v0427 stage-show-overview.css?v=20261216-v0427">
 </head>
 <body class="is-standalone">
 
@@ -97,7 +97,7 @@
             <span class="stage-header-app-kicker-row">
               <span class="stage-header-app-kicker-deco" aria-hidden="true" data-no-i18n>
                 <span class="stage-header-app-kicker">STAGE SKETCH GAMMA</span>
-                <span class="stage-app-version">0.4.26</span>
+                <span class="stage-app-version">0.4.27</span>
                 <!-- Lite／Company の札は build-editions.mjs がこの位置へ入れる。 -->
                 <span class="stage-header-edition" data-no-i18n hidden></span>
               </span>
@@ -2910,17 +2910,24 @@
     <h2 id="stage-release-title">アップデート履歴</h2>
     <button type="button" class="stage-modal-close" id="stage-release-close" aria-label="閉じる"><svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
   </header>
-  <div class="stage-modal-body stage-release-body" id="stage-release-body" data-release-history-src="release-history.json?v=20261214-v0426">
+  <div class="stage-modal-body stage-release-body" id="stage-release-body" data-release-history-src="release-history.json?v=20261216-v0427">
     <p class="stage-release-lead">公開済みのアップデートを、新しい順に記録しています。</p>
     <!-- release-history:latest:begin（tools/build-release-history.mjs が作る・直接編集しない） -->
-    <section class="stage-release-entry" aria-labelledby="stage-release-v0426-title">
-      <header class="stage-release-entry-head"><h3 id="stage-release-v0426-title">v0.4.26</h3><time datetime="2026-12-14">2026-12-14</time></header>
+    <section class="stage-release-entry" aria-labelledby="stage-release-v0427-title">
+      <header class="stage-release-entry-head"><h3 id="stage-release-v0427-title">v0.4.27</h3><time datetime="2026-12-16">2026-12-16</time></header>
       <ul>
-        <li>照明の「詳細」で「＋ 新規」を押すと、「白紙から」「いまの明かりを引き継ぐ」「別の案として写す」から始め方を選べます。元のキューは残ります。</li>
-        <li>「劇場プレビュー」の「立体」で、「舞台前端」の文字を舞台の内側に表示し、客席と重ならないようにしました。</li>
-        <li>ブラウザの舞台の印刷で、インターネットに接続していないときも、開いた印刷画面の「印刷・PDF」ボタンや ⌘P で印刷を開始できるようにしました。</li>
-        <li>ブラウザを開くときの読み込みを減らし、「受け取った返答」「この劇場をショーへ反映」の影響の表示、舞台の「印刷／PDF」は、必要になったときに読み込むようにしました。</li>
-        <li>ブラウザの更新が途中で止まったあと、更新を再開するときに、古い版の画面や一部の機能が新しい版に混ざる問題を修正しました。</li>
+        <li>タッチ操作の狭い画面でも、照明の上部のボタンが重ならず押しやすくなりました。「かんたん」「詳細」の両方に対応しています。</li>
+        <li>舞台の印刷画面は最初にA4縦で開き、用紙全体が窓に収まるように表示します。開き直すと前回の用紙の向きで表示され、ブラウザが許す場合は向きごとの窓の大きさも戻ります。</li>
+        <li>「印刷に含める項目」で、シーンの説明や舞台図、舞台上の演者の一覧などを選べます。外した項目の隙間を詰め、説明を外したときに舞台図が収まるなら最初のページに載せます。</li>
+        <li>「紙向けの明るい地」で舞台を印刷すると、床のグリッドが薄いグレーになります。</li>
+        <li>左右対称の劇場では、舞台の中心線にグリッドをそろえます。配置済みの演者や道具は元の位置に残ります。</li>
+        <li>演者ごとのQシートでは、各シーンのキューをショーの時間順に表示します。進行表の担当・待機から演者を割り当てるときは名前などの完全一致で照合し、該当する行に GO／STBY を表示します。</li>
+        <li>配布済みの照明のQシートと見比べると、同じ時刻が並んでいても、時刻と指示の組み合わせや指示の順番が変わった箇所を確認できます。</li>
+        <li>ランの記録に「試しごとの一言」を残せます。振り返りでは、シーンと回を選んで読み返せます。</li>
+        <li>別案で演者などの位置を試している間は、前のシーンの動線を保ちます。別案を採用すると、移動前の位置に向かっていた動線の終点だけが新しい位置に追従します。</li>
+        <li>「この位置・姿勢を以降へ」で、今の位置と姿勢を「写す」か、後のシーンにある位置を動かした分だけ「ずらす」かを選べます。確認画面では、対象から外れる駒をシーンごとに理由と一緒に確認できます。</li>
+        <li>Google Drive などの自動バックアップを一時停止したまま「控えから開く」で過去の控えを確認できます。フォルダの控えが変わっていたり、フォルダや控えが見つからなかったりした場合は、理由を表示します。</li>
+        <li>演者・大道具・小道具の一覧で、右端のスクロールバーが表示されていても削除ボタンを押しやすくしました。タッチ操作では、上下の行のボタンが重ならないようにしました。</li>
         <li>説明書の画像は v0.4.1 時点の画面です。</li>
       </ul>
     </section>
@@ -4033,16 +4040,16 @@
   </button>
 </div>
 
-<script src="stage-bundle-body-before-manual.1450fe4759273f219acc04ee418b7ce6a847e79f224c9a6f870c77c528edcb2f.js"></script>
+<script src="stage-bundle-body-before-manual.3f4500a35f2810f4c46a2c8192a7473cd3279fc1837ca57380d77cf061cb487b.js"></script>
 <script src="stage-bundle-manual-scope.0537abee0b7acb692a76a4ed031825da3d1dc47c68cd17fe0346015a0099b5c3.js"></script>
-<script src="stage-bundle-manual-meta.1a009229937cb03138aef73ab10b1f489a8a1b220557aadf69175b02c96cd2de.js" data-manual-content="manual-gamma/manual-content.js?v=20261214-v0426"></script>
-<script src="stage-bundle-body-before-language-1.c78bb87174bfec77e9f798fe373e6bc76d18e64c306a3ebc7a5ad3531774c360.js"></script>
+<script src="stage-bundle-manual-meta.d178778aac162d280be495621a7fc16f27fb99ccc37c5c3671c1000155dd7850.js" data-manual-content="manual-gamma/manual-content.js?v=20261216-v0427"></script>
+<script src="stage-bundle-body-before-language-1.58f8cc73b5a5e95e4d09433ac53416d9f9094b2dd96de0487c0d002611533fac.js"></script>
 <script src="stage-bundle-body-before-language-2.3492c318153e08fbb3e30146a1fd7baeebbe38f5aed4a0f33210252f8145c602.js"></script>
 <script src="stage-bundle-body-before-language-3.c3670eb37f9d06bbbed5d20727e22425b240c3b11f1c307a25522992c463b603.js"></script>
-<script src="stage-bundle-language-loader.8d9e752575cbc07c42255325e8b2bc3fd7d343b112f59f89352d4fdba6d600b3.js"></script>
-<script src="stage-bundle-body-after-language.89355a73658488b5fdb85d6165e160e02c5d7a4e136604008d2e2d37b1e296f9.js"></script>
-<link rel="stylesheet" href="stage-bundle-field.abe3a0c820e9d04bafcee1655ae8bd324132d053e220de16db302d2f0b019d2d.css" data-stage-css-sources="stage-field-run.css?v=20261214-v0426">
-<script src="stage-bundle-body-after-field-css-1.bbe65a2602387187219e6d834c5f8113f41c02a6a768a98c8e78cc5509a415e3.js"></script>
+<script src="stage-bundle-language-loader.fd1e0c05d92bc7c72f1552074377bb0bfce01facd1ac1c556dd853fb2cffb5a5.js"></script>
+<script src="stage-bundle-body-after-language.19affb5a82ac895bfc4634d2b0709ba74d722a6c9db93ae2a0916350c964070f.js"></script>
+<link rel="stylesheet" href="stage-bundle-field.2395704228c5db1d3d1f91c21e50c89839b8d2563dc536f62e7904aeed0cdad0.css" data-stage-css-sources="stage-field-run.css?v=20261216-v0427">
+<script src="stage-bundle-body-after-field-css-1.eec5b786bf56f1563b038d76d687faca8ed3dbcc224861c6f978fdca709fd443.js"></script>
 <script src="stage-bundle-body-after-field-css-2.bec39f12e3df29b217a67942679c238c6c9224b1e0a770049eaef90e5df79eb0.js"></script>
 <script src="stage-bundle-body-after-field-css-3.80fb1161611b5e9a2dfbb855101ff8198e9bfc48c57f13ddc03e148e58dec66c.js"></script>
 </body>

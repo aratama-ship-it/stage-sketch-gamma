@@ -172,6 +172,29 @@
       queue.disable();epoch++;active={identity,destination,context:c,lastHistory:history?Date.parse(history.at):0,lastPackage:0,lastPackageSequence:0};sequence=saved.index.latest.sequence;
       queue.setContext({projectId:c.projectId,token:c.token});publish('ready',null,{cloudSync:'unknown',jsonAt:saved.index.latest.at,packageAt:saved.index.packages.at(-1)?.at,packageState:'older'});return {ok:true};
     }
+    // Read-only route while automatic writing is paused (H-1, 2026-12-15): the same show, folder and
+    // latest-backup checks as restore, without the saved-state proof and without a writer. The queue
+    // stays disabled, so nothing is written and nothing resumes; persisted/backupNow refuse it.
+    // Every call verifies the folder again, so a changed folder never serves an earlier list.
+    async function restoreReadOnly(bindingRecord){
+      const c=context(),operationEpoch=epoch;
+      if(!c || !bindingRecord || bindingRecord.projectId!==c.projectId)fail('ineligible-context');
+      queue.disable();if(active?.readOnly)active=null;
+      const destination=await browser.restoreDestination(bindingRecord.rootHandle,bindingRecord);
+      if(epoch!==operationEpoch || !matches(c))fail('stale-context');
+      const identity={slotId:bindingRecord.slotId,writerId:bindingRecord.writerId,projectId:bindingRecord.projectId};
+      const adapter=browser.adapter(destination),saved=await store.readIndex(adapter,identity,hash);
+      if(epoch!==operationEpoch || !matches(c))fail('stale-context');
+      if(!saved.index?.latest)fail('invalid-index');
+      const latest=await adapter.read('latest.stagesketch');
+      if(epoch!==operationEpoch || !matches(c))fail('stale-context');
+      if(!latest || await hash(latest)!==saved.index.latest.sha256)fail('destination-changed');
+      try{autosave.validateDocument(new TextDecoder('utf-8',{fatal:true}).decode(latest),identity.projectId);}catch(_){fail('invalid-destination');}
+      if(epoch!==operationEpoch || !matches(c))fail('stale-context');
+      queue.disable();epoch++;active={identity,destination,context:c,readOnly:true};candidate=null;
+      return {ok:true,jsonAt:saved.index.latest.at};
+    }
+    function hasReadBinding(){return Boolean(active && matches(active.context));}
     function reconnectFromGesture(bindingRecord){
       if(!env.navigator?.userActivation?.isActive)fail('user-activation-required');
       const promise=bindingRecord?.rootHandle?.requestPermission({mode:'readwrite'});
@@ -179,12 +202,12 @@
       return Promise.resolve(promise).then(value=>{if(value!=='granted')fail('permission-required');return restore(bindingRecord);});
     }
     function persisted(receipt){
-      if(!active || !matches(active.context))return false;
+      if(!active || active.readOnly || !matches(active.context))return false;
       try{validateReceipt(receipt,active.context);}catch(_){return false;}
       return queue.enqueue({...receipt,sequence:++sequence});
     }
     async function backupNow(receipt){
-      if(!active || !matches(active.context))fail('ineligible-context');
+      if(!active || active.readOnly || !matches(active.context))fail('ineligible-context');
       validateReceipt(receipt,active.context);
       if(!queue.enqueue({...receipt,sequence:++sequence,manual:true}))fail('not-ready');
       return queue.flush();
@@ -234,7 +257,7 @@
     function cancelSelection(){candidate=null;}
     function failed(){queue.disable();epoch++;active=null;candidate=null;publish('stopped','ordinary-save-failed');}
     function disable(){queue.disable();epoch++;active=null;candidate=null;publish('disabled');}
-    return Object.freeze({selectFromGesture,activate,restore,reconnectFromGesture,persisted,backupNow,listRestoreCandidates,listOrphans,readRestoreCandidate,pause,cancelSelection,failed,disable,waitForResetWrites,isWaitingForResetWrites,state:()=>status});
+    return Object.freeze({selectFromGesture,activate,restore,restoreReadOnly,hasReadBinding,reconnectFromGesture,persisted,backupNow,listRestoreCandidates,listOrphans,readRestoreCandidate,pause,cancelSelection,failed,disable,waitForResetWrites,isWaitingForResetWrites,state:()=>status});
   }
   return Object.freeze({HISTORY_MS,create});
 });

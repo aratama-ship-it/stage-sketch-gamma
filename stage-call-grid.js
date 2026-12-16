@@ -64,17 +64,22 @@
     for (let i = 0; i + 1 < hits.length; i += 2) result.push([hits[i], hits[i + 1]]);
     return result;
   }
-  function geometry(L, place, outline) {
+  function geometry(L, place, outline, gridLines) {
     const polygon = floorPolygon(L, outline);
     if (!polygon.length) return null;
     const project = p => place(p[0], p[1], L);
-    const lines = [];
-    for (let i = 1; i < COUNT; i++) {
-      const t = i / COUNT;
-      for (const [a, b] of spans(polygon, t, 0)) lines.push([[t, a], [t, b]].map(project));
+    const lines = [], centerLines = [];
+    const columns = gridLines ? gridLines(0, COUNT, 1, {
+      center: Number.isFinite(L.gridAxisX) ? COUNT / 2 : null,
+    }) : Array.from({ length: COUNT - 1 }, (_, i) => ({ position: i + 1, widthScale: 1 }));
+    const centerWidthScale = columns.find(column => column.widthScale > 1)?.widthScale ?? 1;
+    for (const { position, widthScale } of columns) {
+      const t = position / COUNT;
+      const verticals = widthScale > 1 ? centerLines : lines;
+      for (const [a, b] of spans(polygon, t, 0)) verticals.push([[t, a], [t, b]].map(project));
       for (const [a, b] of spans(polygon, t, 1)) lines.push([[a, t], [b, t]].map(project));
     }
-    return { polygon, clip: polygon.map(project), frame: RECT.map(project), lines, project };
+    return { polygon, clip: polygon.map(project), frame: RECT.map(project), lines, centerLines, centerWidthScale, project };
   }
   function palette(background) {
     const match = /^#([\da-f]{6})$/i.exec(background || "");
@@ -82,9 +87,9 @@
     const c = [0, 2, 4].map(i => parseInt(match[1].slice(i, i + 2), 16) / 255);
     return (.2126 * c[0] + .7152 * c[1] + .0722 * c[2]) > .55 ? TOKENS.light : TOKENS.dark;
   }
-  function draw(target, L, { place, outline, background, zoom = 1 } = {}) {
+  function draw(target, L, { place, outline, background, zoom = 1, gridLines } = {}) {
     if (!target || typeof place !== "function") return false;
-    const g = geometry(L, place, outline);
+    const g = geometry(L, place, outline, gridLines);
     if (!g) return false;
     const scale = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
     const origin = g.project([0, 0]), right = g.project([1, 0]), front = g.project([0, 1]);
@@ -109,6 +114,12 @@
       target.beginPath();
       for (const [a, b] of g.lines) { target.moveTo(a.x, a.y); target.lineTo(b.x, b.y); }
       target.stroke();
+      if (g.centerLines.length) {
+        target.lineWidth *= g.centerWidthScale;
+        target.beginPath();
+        for (const [a, b] of g.centerLines) { target.moveTo(a.x, a.y); target.lineTo(b.x, b.y); }
+        target.stroke();
+      }
       target.globalAlpha = 1;
       target.font = `500 ${font}px system-ui, sans-serif`;
       target.textAlign = "center"; target.textBaseline = "middle";

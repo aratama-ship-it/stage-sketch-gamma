@@ -32,6 +32,30 @@
 
   const TEXT = {
 
+    "タッチ操作の狭い画面でも、照明の上部のボタンが重ならず押しやすくなりました。「かんたん」「詳細」の両方に対応しています。": "The lighting toolbar buttons are easier to tap on narrow touchscreens and no longer overlap. This applies to both Simple and Details.",
+
+    "舞台の印刷画面は最初にA4縦で開き、用紙全体が窓に収まるように表示します。開き直すと前回の用紙の向きで表示され、ブラウザが許す場合は向きごとの窓の大きさも戻ります。": "The stage print window opens in A4 portrait the first time and fits the whole sheet in the window. Reopening it restores the last page orientation and, if your browser allows it, the last window size for that orientation.",
+
+    "「印刷に含める項目」で、シーンの説明や舞台図、舞台上の演者の一覧などを選べます。外した項目の隙間を詰め、説明を外したときに舞台図が収まるなら最初のページに載せます。": "Use “Items to print” to choose what to include, such as the scene description, stage views or the list of performers on stage. The layout closes gaps left by hidden items, and the stage views move onto the first page when they fit after the description is hidden.",
+
+    "「紙向けの明るい地」で舞台を印刷すると、床のグリッドが薄いグレーになります。": "The floor grid prints in light grey when you print the stage with “Light paper background” selected.",
+
+    "左右対称の劇場では、舞台の中心線にグリッドをそろえます。配置済みの演者や道具は元の位置に残ります。": "In a symmetrical theatre, the grid aligns with the centre line of the stage. Performers and props stay where you placed them.",
+
+    "演者ごとのQシートでは、各シーンのキューをショーの時間順に表示します。進行表の担当・待機から演者を割り当てるときは名前などの完全一致で照合し、該当する行に GO／STBY を表示します。": "In each performer’s Q sheet, cues within each scene appear in show time order. The run of show’s owner and standby fields are matched exactly against names or registered cast entries, and the relevant cues are marked GO or STBY.",
+
+    "配布済みの照明のQシートと見比べると、同じ時刻が並んでいても、時刻と指示の組み合わせや指示の順番が変わった箇所を確認できます。": "When comparing the lighting Q sheet with the distributed copy, you can now see changes to the cue order or to which instruction goes with each time, even if the same times are still listed.",
+
+    "ランの記録に「試しごとの一言」を残せます。振り返りでは、シーンと回を選んで読み返せます。": "In the run record, you can leave a “Note for this attempt”. In Review, choose a scene and attempt to read the note again.",
+
+    "別案で演者などの位置を試している間は、前のシーンの動線を保ちます。別案を採用すると、移動前の位置に向かっていた動線の終点だけが新しい位置に追従します。": "When you try moving performers or props in an alternative, the previous scene’s routes stay in place. Adopting the alternative updates only the endpoints of routes that led to the original positions.",
+
+    "「この位置・姿勢を以降へ」で、今の位置と姿勢を「写す」か、後のシーンにある位置を動かした分だけ「ずらす」かを選べます。確認画面では、対象から外れる駒をシーンごとに理由と一緒に確認できます。": "Use “Apply position and pose to later scenes” to “Copy” the current position and pose or “Shift” the existing positions by the same amount. The confirmation shows the pieces excluded from each scene and why.",
+
+    "Google Drive などの自動バックアップを一時停止したまま「控えから開く」で過去の控えを確認できます。フォルダの控えが変わっていたり、フォルダや控えが見つからなかったりした場合は、理由を表示します。": "While automatic backups to Google Drive or another folder are paused, you can use “Open a backup” to view earlier backups. A message explains if the backups in the folder have changed or if the folder or a backup cannot be found.",
+
+    "演者・大道具・小道具の一覧で、右端のスクロールバーが表示されていても削除ボタンを押しやすくしました。タッチ操作では、上下の行のボタンが重ならないようにしました。": "The Delete buttons in the performer, set piece and prop lists are easier to press when the scrollbar is visible at the right edge. Buttons in adjacent rows no longer overlap on touchscreens.",
+
     "照明の「詳細」で「＋ 新規」を押すと、「白紙から」「いまの明かりを引き継ぐ」「別の案として写す」から始め方を選べます。元のキューは残ります。": "Under “Lights”, click “＋ New” in “Details”. You can choose “Start from scratch”, “Keep the current lighting appearance” or “Copy as an alternative”. The original cue is kept.",
 
     "「劇場プレビュー」の「立体」で、「舞台前端」の文字を舞台の内側に表示し、客席と重ならないようにしました。": "In the “3D” view of “Theatre preview”, the “Downstage edge” label now sits inside the stage area so it does not overlap the house seating.",
@@ -5218,6 +5242,10 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "詳細を開く": "Open details",
   "この位置・姿勢を以降へ": "Apply position and pose to later scenes",
   "選んだ位置・姿勢を以降のシーンへ適用します。動線や転換の見え方も変わります。": "Apply the selected position and pose to later scenes. Movement paths and transitions will also look different.",
+  "動線や転換の見え方も変わります。": "Movement paths and transitions will also look different.",
+  "案": "Option",
+  "写す": "Copy",
+  "ずらす": "Shift",
   "適用する範囲": "Apply to",
   "このセクション": "This section",
   "ショー全体": "Whole show",
@@ -5246,6 +5274,14 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
 });
 
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {"ロック・器具・持ち物の関係がある駒は対象外です。": "Locked pieces and pieces linked to apparatus or held props are excluded."});
+// 案: forward selection exclusion wording.
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "{scene} · {name}は対象外（{reason}）": "{scene} · {name} excluded ({reason})",
+  "ロックされている": "locked",
+  "演者が持っている": "held by a performer",
+  "道具を持っている": "holding a prop",
+  "器具や駒と支えの関係がある": "supported by or supporting another piece",
+});
 
 // N-10: current editor labels and alternative status.
 Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
@@ -5283,6 +5319,12 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "シーンのメモは舞台タブで入力できます": "Add scene notes in the Stage tab.",
   "次のキューはありません（タイムラインの＋で追加できます）": "There is no next cue. Add one with + in the timeline.",
   "紙向けの明るい地（白い床・黒い線）": "Light paper background (white floor, dark lines)",
+  "印刷に含める項目": "Items to print",
+  "舞台上の演者": "Performers on stage",
+  "小道具の香盤表": "Props plot",
+  "小道具・受け渡し": "Props and handoffs",
+  "立ち位置の表": "Positions table",
+  "明かりのQシート": "Light Q sheet",
   "用紙の向き": "Page orientation",
   "先に機材配置で灯体を置いてください": "Place fixtures in Equipment placement first.",
   "進行表を用意しています…": "Preparing the running order…",
@@ -5977,6 +6019,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "進行位置": "Progress position",
   "停止中": "Stopped",
   "回目": "attempt",
+  "試しごとの一言": "Note for this attempt",
   "から": "from",
   "表示中の図を開始位置にする": "Set start to this drawing",
   "ここから次の試行": "Next attempt from here",
@@ -7099,6 +7142,8 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "drive.differs": "The saved show differs from the backup. Open a backup as another show or choose a new folder.",
   "drive.audioMissing": "JSON saved. The audio package is incomplete. Reconnect the audio before resuming.",
   "drive.failed": "Backup incomplete. The ordinary save and previous complete packages are retained. Check the folder, space and permissions.",
+  "drive.changed": "The backups in the selected folder have changed since the last check. The old list will not be used. Check the backup folder, then open the list again.",
+  "drive.notFound": "The backup folder or backup could not be found. Check whether the folder was moved or deleted, then select “Reconnect and resume” or choose a folder.",
   "drive.quota": "There is not enough space to complete the backup. The ordinary save and previous complete packages are retained. Check free space, then reconnect, or choose another folder.",
   "drive.package": "With audio",
   "drive.json": "JSON only (no audio bytes)",

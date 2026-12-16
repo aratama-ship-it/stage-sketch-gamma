@@ -1628,26 +1628,34 @@
   function drawGrid() {
     const layout = view();
     const gridStepM = niceGridStep(layout.scale);
-    const firstColumn = Math.ceil(layout.minX / gridStepM);
-    const lastColumn = Math.floor(layout.maxX / gridStepM);
-    const firstRow = Math.ceil(layout.minY / gridStepM);
-    const lastRow = Math.floor(layout.maxY / gridStepM);
+    const [templateId] = String(state.templateKey || "").split(":");
+    const template = templateId && library.venueV2ById(templateId);
+    const center = state.stagePresent ? window.STAGE_GRID.axisFor({
+      format: "venue-v2", basis: "custom",
+      floor: { outline: state.points, extensions: state.stageExtensions,
+        levels: template?.basis === "custom" ? template.floor?.levels : undefined },
+      room: state.room, audience: audienceOutput(), stageWings: stageWingOutput(),
+      fixtures: fixtureOutput(), access: accessOutput(), backScreens: state.backScreens,
+    }) : null;
     ctx.save();
     ctx.fillStyle = cssColor("--desk", "#191512");
     ctx.fillRect(0, 0, canvasCssWidth(), canvasCssHeight());
-    for (let column = firstColumn; column <= lastColumn; column += 1) {
-      const x = column * gridStepM;
+    for (const { position: x, index: column, widthScale } of window.STAGE_GRID.lines(
+      layout.minX, layout.maxX, gridStepM, { center, edges: true }
+    )) {
       const from = toCanvas([x, layout.minY]);
       const to = toCanvas([x, layout.maxY]);
       ctx.beginPath();
       ctx.moveTo(from[0], from[1]);
       ctx.lineTo(to[0], to[1]);
-      ctx.strokeStyle = column % 5 === 0 ? "rgba(211,172,89,0.20)" : "rgba(240,231,214,0.08)";
-      ctx.lineWidth = column % 5 === 0 ? 1.25 : 1;
+      const major = column % 5 === 0 && widthScale === 1;
+      ctx.strokeStyle = major ? "rgba(211,172,89,0.20)" : "rgba(240,231,214,0.08)";
+      ctx.lineWidth = major ? 1.25 : widthScale;
       ctx.stroke();
     }
-    for (let row = firstRow; row <= lastRow; row += 1) {
-      const y = row * gridStepM;
+    for (const { position: y, index: row } of window.STAGE_GRID.lines(
+      layout.minY, layout.maxY, gridStepM, { edges: true }
+    )) {
       const from = toCanvas([layout.minX, y]);
       const to = toCanvas([layout.maxX, y]);
       ctx.beginPath();
