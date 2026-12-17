@@ -96,7 +96,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 (async function () {
   "use strict";
 
-  const GAMMA_APP_VERSION = "v0.4.27";
+  const GAMMA_APP_VERSION = "v0.4.28";
   const GAMMA_EDITION = window.GAMMA_EDITION || "studio";
   function editionAllows(key) {
     const model = window.GAMMA_EDITIONS, features = window.GAMMA_EDITION_FEATURES;
@@ -706,7 +706,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   }
   // 0425 案B: loadRefusal loads (or prefetches) stage-refusal.js; see emphasizeSignInNotice.
   let contractNotice, paymentNoticeDismissed = false,
-    loadRefusal = () => loadDeferredScript("stage-refusal.js?v=20261216-v0427", () => self.STAGE_REFUSAL);
+    loadRefusal = () => loadDeferredScript("stage-refusal.js?v=20261217-v0428", () => self.STAGE_REFUSAL);
   let captureLicenseNoticeSource = null;
 
   function licenseNoticeCopy() {
@@ -1197,13 +1197,13 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     for (const waiter of nativeDownloadDecisionWaiters.values()) waiter.cancel();
   });
 
-  async function downloadBlob(blob, filename) {
+  async function downloadBlob(blob, filename, { reportStart = false } = {}) {
     if (browserPreview) { browserPreview.showGuide(); return false; }
     if (STUDY_READ_ONLY) return false;
-    return downloadBlobToDestination(blob, filename);
+    return downloadBlobToDestination(blob, filename, undefined, reportStart);
   }
 
-  async function downloadBlobToDestination(blob, filename, clickLink = link => link.click()) {
+  async function downloadBlobToDestination(blob, filename, clickLink = link => link.click(), reportStart = false) {
     const nativeDecision = prepareNativeDownloadDecision();
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -1219,7 +1219,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       throw error;
     }
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    return nativeDecision ? nativeDecision.promise : true;
+    if (nativeDecision) return nativeDecision.promise;
+    return reportStart ? "started" : true;
   }
 
   function hasProjectSaveLocationPicker() {
@@ -1228,16 +1229,17 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       || typeof window.showSaveFilePicker === "function";
   }
 
-  async function saveProjectBlob(blob, filename) {
+  async function saveProjectBlob(blob, filename, options) {
     if (browserPreview) { browserPreview.showGuide(); return false; }
     if (STUDY_READ_ONLY) return false;
     const bridge = window.stageSketchBridge;
     if ((bridge && typeof bridge.onDownloadDestinationDecision === "function")
       || typeof window.showSaveFilePicker !== "function") {
-      return await downloadBlob(blob, filename);
+      return downloadBlob(blob, filename, options);
     }
+    let handle;
     try {
-      const handle = await window.showSaveFilePicker({
+      handle = await window.showSaveFilePicker({
         suggestedName: filename,
         types: [
           {
@@ -1250,21 +1252,42 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
           },
         ],
       });
-      const writable = await handle.createWritable();
-      await writable.write(blob);
-      await writable.close();
-      return true;
     } catch (error) {
       if (error && error.name === "AbortError") return false;
       throw error;
     }
+    const writable = await handle.createWritable();
+    await writable.write(blob);
+    await writable.close();
+    return true;
   }
 
-  function applyProjectExportOutcome(targetState, didChooseDestination, exportedAt) {
-    if (!didChooseDestination) return false;
+  function applyProjectExportOutcome(targetState, outcome, exportedAt, coveredEdits = targetState.editsSinceExport || 0) {
+    if (outcome !== true) return false;
     targetState.lastExportAt = exportedAt;
-    targetState.editsSinceExport = 0;
+    targetState.editsSinceExport = Math.max(0, (targetState.editsSinceExport || 0) - Math.max(0, coveredEdits));
     return true;
+  }
+
+  const confirmedProjectExportEdits = new WeakMap();
+  function captureProjectExport() {
+    const owner = state, project = owner.project;
+    const nativeOwner = nativeProject?.identity();
+    const isCurrent = () => state === owner && state.project === project && (!nativeProject || nativeProject.matches(nativeOwner));
+    // Add back the previously covered edits so overlapping writes can finish in either order.
+    const through = (confirmedProjectExportEdits.get(owner) || 0) + (owner.editsSinceExport || 0);
+    return async (outcome, exportedProject) => {
+      if (!isCurrent()) return;
+      latestProjectExportComparable = exportedProjectComparisonJson(exportedProject);
+      const covered = confirmedProjectExportEdits.get(owner) || 0;
+      if (!applyProjectExportOutcome(owner, outcome, nowIso(), through - covered)) return;
+      confirmedProjectExportEdits.set(owner, Math.max(covered, through));
+      // The browser completion must outlive a reload immediately after the file closes.
+      await persistSoon({immediate: !nativeProject});
+      if (!isCurrent()) return;
+      syncSaveStamps();
+      updateBackupNote();
+    };
   }
 
   function defaultProjectExportBasename(project) {
@@ -1299,9 +1322,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const stem=String(value||"").replace(/\.(?:stageproj(?:\.zip)?|stagesketch|json|zip)$/i,"");
     return normaliseProjectExportFilename(stem).replace(/\.stagesketch$/i,"")+".stageproj.zip";
   }
-  async function saveProjectPackageBlob(blob, filename, handle = null) {
+  async function saveProjectPackageBlob(blob, filename, handle = null, options) {
     if (browserPreview) { browserPreview.showGuide(); return false; }
-    if(!handle)return downloadBlob(blob,filename);
+    if(!handle)return downloadBlob(blob,filename,options);
     const stream=await handle.createWritable();let closed=false;
     try{await stream.write(blob);await stream.close();closed=true;}finally{if(!closed)try{await stream.abort();}catch(_) {}}
     return true;
@@ -3014,6 +3037,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   // G-J: 二席で見比べる、正面図の隅の小さな絵（既定は隠す・機能を入れたときだけ描く）
   const canvas2 = document.getElementById("stage-canvas-2");
   const ctx2 = canvas2 ? canvas2.getContext("2d", { alpha: false }) : null;
+  const { entry: costumeViewEntry, dialog: costumeViewDialog } = mountCostumeView();
+  let costumeViewSelection = null;
   // どちらのキャンバスがどの視点かを引く
   const viewOf = (el) => (el === planCanvas ? "plan" : "front");
   const paintCanvas = document.createElement("canvas");
@@ -3168,7 +3193,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const PREFS_KEY = "gamma:shosai-stage-prefs-v1";
   const TOUR_KEY = "gamma:shosai-stage-tour-v1";
   const RELEASE_HISTORY_SEEN_KEY = "gamma:shosai-stage-release-history-seen-v1";
-  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-12-16`;
+  const RELEASE_HISTORY_CURRENT = `${GAMMA_APP_VERSION}-2026-12-17`;
   const LAST_USER_KEY = "gamma:shosai-stage-last-user-v1";
   /* ★利用者が替わったときに消すのは、端末の見た目に関するこの2つだけ。
      ショー・棚・モデル・言語の鍵はここへ足さない。 */
@@ -9112,7 +9137,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     formationModalSectionId = section.id;
     els.formationBackdrop.hidden = false; els.formationModal.hidden = false;
     setFormationStatus("セクションの演者・舞台・セットを読み込んでいます。", "Loading the section cast, stage and sets.");
-    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261216-v0427&embed=1&cast=locked";
+    els.formationFrame.src = "formation/prototype/record-from-video.html?v=20261217-v0428&embed=1&cast=locked";
     document.body.classList.add("stage-modal-open");
   }
 
@@ -12213,7 +12238,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       saveMaxTimer = null;
       if (autosaveRequested) flushAutosave();
     }, 2000);
-    if (options.immediate) void flushAutosave();
+    if (options.immediate) return flushAutosave();
   }
 
   let actionStatusTimer = null;
@@ -14021,7 +14046,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const receiver = receiverLighting(L);
     const shade = receiver ? receiver.api.bodyPaint(target, rig, {
       ...piece, u: pieceU(piece), v: pieceV(piece), base: finite(piece.animBase, finite(piece.base, 0)), hM: rig.H, facing: performerFacing(piece),
-    }, { W: L.size.width, D: L.size.depth }, { x: 0, y: 1, z: 0 }, receiver.emitters, { tMs: lightEffectClockMs() }) : null;
+    }, { W: L.size.width, D: L.size.depth }, { x: 0, y: 1, z: 0 }, receiver.emitters, { tMs: L.costumeView ? 0 : lightEffectClockMs() }) : null;
     const look = shade ? rawLook : rawLook ? {
       ...rawLook,
       skin: performerOverlapSkin(piece, costumeLitColorFor(piece, L, rawLook.skin) || rawLook.skin),
@@ -14091,7 +14116,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       const a = worldCorners[i], b = worldCorners[j], dx = b.x - a.x, dy = b.y - a.y, length = Math.hypot(dx, dy) || 1;
       return receiver.api.materialColor(piece.color, receiver.api.sample(receiver.emitters,
         { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + a.top) / 2 },
-        { x: -dy / length, y: dx / length, z: 0 }, lightEffectClockMs()));
+        { x: -dy / length, y: dx / length, z: 0 }, L.costumeView ? 0 : lightEffectClockMs()));
     };
     const rad = ((piece.facing || 0) * Math.PI) / 180;
     const cos = Math.cos(rad);
@@ -14155,7 +14180,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     // 天面
     target.fillStyle = worldCorners ? receiver.api.materialColor(piece.color, receiver.api.sample(receiver.emitters,
       { x: (worldCorners[0].x + worldCorners[2].x) / 2, y: (worldCorners[0].y + worldCorners[2].y) / 2, z: worldCorners[0].top },
-      { x: 0, y: 0, z: 1 }, lightEffectClockMs())) : rgba(piece.color, 0.78 * tint);
+      { x: 0, y: 0, z: 1 }, L.costumeView ? 0 : lightEffectClockMs())) : rgba(piece.color, 0.78 * tint);
     if (worldCorners) target.strokeStyle = target.fillStyle;
     target.beginPath();
     top.forEach((c, i) => (i ? target.lineTo(c.x, c.y) : target.moveTo(c.x, c.y)));
@@ -15465,7 +15490,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   function drawSceneEffects(target, L) {
     const fx = sceneEffects();
     if (!Object.keys(fx).length || !L || L.plan) return;
-    const t = lightEffectClockMs() / 1000;
+    const t = (L.costumeView ? 0 : lightEffectClockMs()) / 1000;
     const size = L.size || venueSize();
     const top = clamp(finite(size.height, 7), 3, 20) * 0.85;
     const at = (u, v, h) => { const p = place(u, v, L); const per = perMetre(p, L);
@@ -19872,11 +19897,11 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
     const frameCostToken = frameCost?.begin("stage.lighting.blackout");
     try {
-    if (!featureOn("lightPool") || !featureOn("workLightOff")) return false;
+    if (!L.costumeView && (!featureOn("lightPool") || !featureOn("workLightOff"))) return false;
     const api = window.SHOSAI_LIGHT_RENDER;
     if (!api || !lightCueOverlayForLayout(L)) return false;
     return api.paintWorkLight(target, lightCuePoolList(L) || [], worldProjector(L), {
-      beams: featureOn("lightBeam"), topDown: Boolean(L.plan), tMs: lightEffectClockMs(),
+      beams: Boolean(L.costumeView) || featureOn("lightBeam"), topDown: Boolean(L.plan), tMs: L.costumeView ? 0 : lightEffectClockMs(),
       floorClip: (maskCtx) => clipCueLightFloor(maskCtx, L),
     });
     } finally { frameCost?.end(frameCostToken); }
@@ -19914,7 +19939,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
     const frameCostToken = frameCost?.begin("stage.lighting.mirror");
     try {
-    if (!featureOn("lightPool")) return 0;
+    if (!L.costumeView && !featureOn("lightPool")) return 0;
     const api = window.SHOSAI_LIGHT_RENDER;
     if (!api || typeof api.paintMirrorBalls !== "function") return 0;
     const balls = lightCueMirrorBallList(L);
@@ -19923,9 +19948,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const facets = api.MIRROR_BALL_FACETS
       ? (featureOn("mirrorBallDense") ? api.MIRROR_BALL_FACETS.high : api.MIRROR_BALL_FACETS.mid) : 600;
     return api.paintMirrorBalls(target, balls, worldProjector(L), {
-      tMs: lightEffectClockMs(), dims: model && model.dims, facets,
+      tMs: L.costumeView ? 0 : lightEffectClockMs(), dims: model && model.dims, facets,
       surfaces: L.plan ? { floor: true } : { floor: true, back: true },
-      rays: featureOn("lightBeam"), topDown: Boolean(L.plan),
+      rays: Boolean(L.costumeView) || featureOn("lightBeam"), topDown: Boolean(L.plan),
       /* 球のきらめきの見る向き（球から見ている側へ）: 平面図は真上から・正面図は客席側のやや上から。 */
       viewDir: L.plan ? { x: 0, y: 0, z: 1 } : { x: 0, y: 1, z: 0.2 },
     });
@@ -19937,7 +19962,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
     const frameCostToken = frameCost?.begin("stage.lighting.lasers");
     try {
-    if (!featureOn("lightPool") || !featureOn("lightBeam")) return 0;
+    if (!L.costumeView && (!featureOn("lightPool") || !featureOn("lightBeam"))) return 0;
     const api = window.SHOSAI_LIGHT_RENDER;
     const lasers = lightCueLaserList(L);
     if (!api || !lasers) return 0;
@@ -19956,7 +19981,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
     const frameCostToken = frameCost?.begin("stage.lighting.bodies");
     try {
-    if (!featureOn("lightPool")) return 0;
+    if (!L.costumeView && !featureOn("lightPool")) return 0;
     const body = window.FIXTURE_BODY;
     const model = lightCueOverlayForLayout(L);
     if (!body || !model) return 0;
@@ -19997,7 +20022,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
     const frameCostToken = frameCost?.begin("stage.lighting.beams");
     try {
-    if (!featureOn("lightPool") || !featureOn("lightBeam")) return 0;
+    if (!L.costumeView && (!featureOn("lightPool") || !featureOn("lightBeam"))) return 0;
     const api = window.SHOSAI_LIGHT_RENDER;
     if (!api) return 0;
     const pools = lightCuePoolList(L);
@@ -20019,7 +20044,8 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   const receiverCache = { model: null, emitters: null };
   function receiverLighting(L) {
     const api = window.STAGE_LIGHT_RECEIVER;
-    if (!api || window.GAMMA_LIGHT_RECEIVER_MODE === "legacy" || L.plan || !featureOn("lightPool") || !featureOn("workLightOff")) return null;
+    if (!api || window.GAMMA_LIGHT_RECEIVER_MODE === "legacy" || L.plan
+      || (!L.costumeView && (!featureOn("lightPool") || !featureOn("workLightOff")))) return null;
     const model = lightCueOverlayForLayout(L);
     if (!model) return null;
     if (receiverCache.model !== model) {
@@ -20041,7 +20067,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     return stagePointSources.length ? window.SHOSAI_STAGE_POINT_SOURCE.tint(cue||baseColor,stagePointSources,pointSample(piece,L)) : cue;
   }
   function cueCostumeLitColorFor(piece, L, baseColor) {
-    if (!piece || !featureOn("costumeLight") || !featureOn("lightPool")) return null;
+    if (!piece || (!L.costumeView && (!featureOn("costumeLight") || !featureOn("lightPool")))) return null;
     const api = window.SHOSAI_LIGHT_RENDER;
     if (!api || typeof api.litColorAt !== "function" || typeof api.tintColor !== "function") return null;
     const model = lightCueOverlayForLayout(L);
@@ -20099,7 +20125,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const frameCost = globalThis.__GAMMA_LIGHT_FRAME_COST__;
     const frameCostToken = frameCost?.begin("stage.lighting.pools");
     try {
-    if (!featureOn("lightPool")) return 0;
+    if (!L.costumeView && !featureOn("lightPool")) return 0;
     const api = window.SHOSAI_LIGHT_RENDER;
     if (!api) return 0;
     const prepareToken = frameCost?.begin("stage.lighting.pools.prepare");
@@ -20109,7 +20135,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (!pools) return 0;
     const paintToken = frameCost?.begin("stage.lighting.pools.paint");
     let drawn;
-    try { drawn = api.paintPools(target, pools, project, { tMs: lightEffectClockMs() }); }
+    try { drawn = api.paintPools(target, pools, project, { tMs: L.costumeView ? 0 : lightEffectClockMs() }); }
     finally { frameCost?.end(paintToken); }
     return drawn;
     } finally { frameCost?.end(frameCostToken); }
@@ -20117,7 +20143,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 
   /* 舞台の寸法が照明デザインを作ったときと違うなら、重ねると嘘になるので描かない。 */
   function lightCueOverlayForLayout(L) {
-    const model = lightCueOverlayModel();
+    const model = L.costumeView ? L.costumeView.model : lightCueOverlayModel();
     if (!model || !model.counts.total) return null;
     if (Math.abs(finite(model.dims.W, -1) - Number(L.size.width)) > 0.01
       || Math.abs(finite(model.dims.D, -1) - Number(L.size.depth)) > 0.01) return null;
@@ -20611,6 +20637,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (frameCost?.stageViews && (target === ctx || target === planCtx))
       frameCost.stageViews.set(target.canvas.id, testOpts => drawStage(target, showSelection, view, {...opts, bypassCache: false, ...testOpts}));
     const prior = idleVisualDepth, priorStatic = staticStageDepth;
+    const priorPointSources = stagePointSources;
     // Only the live stage canvases may see playback offsets. Thumbnails/exports are static.
     idleVisualDepth = showSelection && (target === ctx || target === planCtx) ? 1 : 0;
     staticStageDepth = idleVisualDepth ? 0 : 1;
@@ -20626,6 +20653,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       return withDisplayBases(venueSize(), () => drawStageContent(target, showSelection, view, opts, staticLayerKey));
     } finally {
       idleVisualDepth = prior; staticStageDepth = priorStatic;
+      if (opts?.costumeView) stagePointSources = priorPointSources;
       frameCost?.end(frameCostToken);
     }
   }
@@ -20638,7 +20666,14 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     const blackoutStatic = staticLayerKey && stageBlackoutLayerEligible(target, view);
     const reuseBlackout = reuseStatic && blackoutStatic;
     let blackoutPainted = false;
-    const L = layout(view);
+    const costumeView = opts?.costumeView;
+    const L = costumeView
+      ? { ...layout(view, { seat: costumeView.seatId, pan: 0, panY: 0 }), costumeView }
+      : layout(view);
+    if (costumeView && !lightCueOverlayForLayout(L)) return false;
+    const lightSurface = costumeView
+      ? !costumeView.blackout
+      : (showSelection || STUDY_READ_ONLY) && ((L.plan && target === planCtx) || (!L.plan && target === ctx));
     stagePointSources = window.SHOSAI_STAGE_POINT_SOURCE?.collect(sc().pieces.map(p=>({...effectivelyPlacedPiece(p),propShape:propShapeOf(p),dims:pieceDims(p)})),L.size) || [];
     buildPaintLayer(L);
     const S = target.canvas ? target.canvas.width / W : 1;
@@ -20664,6 +20699,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       live: showSelection && target === planCtx, paper: printPaperSurface,
       readOnly: STUDY_READ_ONLY, phone: phoneViewerActive });
     if (L.plan) drawPlanVenue(target, L, callGrid);
+    else if (costumeView) drawFrontVenue(target, L, { grid: false });
     else drawFrontVenue(target, L);
     if (callGrid) {
       window.STAGE_CALL_GRID.draw(target, L, { place, outline: venueOutlineOf(L.venue, L.size),
@@ -20674,9 +20710,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     if (!reuseStatic) {
     if (L.plan && showSelection && target === planCtx) drawIdleAreas(target, L);
     if (showSelection && L.plan && target === planCtx) drawLightingPlanOverlay(target, L);
-    if ((showSelection || STUDY_READ_ONLY) && ((L.plan && target === planCtx) || (!L.plan && target === ctx))) {
+    if (lightSurface) {
       drawLightCuePools(target, L);
-      if (!featureOn("workLightOff")) { drawLightCueBeams(target, L); drawLightCueLasers(target, L); drawLightCueMirrorBalls(target, L); drawLightCueBodies(target, L); }
+      if (!L.costumeView && !featureOn("workLightOff")) { drawLightCueBeams(target, L); drawLightCueLasers(target, L); drawLightCueMirrorBalls(target, L); drawLightCueBodies(target, L); }
     }
     if (showSelection && L.plan && target === planCtx) drawLightCueOverlayPlan(target, L);
     if (showSelection && !L.plan && target === ctx) drawLightCueOverlayFront(target, L);
@@ -20720,7 +20756,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       ? solid.slice().sort((a, b) => (planLayer(a) - planLayer(b)) || (topH(a) - topH(b)))
       : solid.filter((piece) => !piece.heldBy)
         .sort((a, b) => frontDepthKey(a) - frontDepthKey(b));
-    if (!reuseStatic && stagePointSources.length && !featureOn("workLightOff")) {
+    if (!reuseStatic && stagePointSources.length && !L.costumeView && !featureOn("workLightOff")) {
       target.save(); clipCueLightFloor(target, L);
       window.SHOSAI_STAGE_POINT_SOURCE.paint(target, stagePointSources, worldProjector(L), { core: false });
       target.restore();
@@ -20756,7 +20792,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
 
     frameCost?.end(phase); phase = frameCost?.begin("stage.layer.lighting.overlay");
     // 名前。頭上（平面では点の脇）に小さく置く。演者・装置・照明は別々に出し入れする
-    if (!reuseBlackout && (showSelection || STUDY_READ_ONLY) && ((L.plan && target === planCtx) || (!L.plan && target === ctx))) {
+    if (!reuseBlackout && lightSurface) {
       if (drawLightCueWorkLight(target, L)) {
         blackoutPainted = true;
         redrawLitPieces(target, L, orderedPieces, draw);
@@ -20776,12 +20812,12 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         drawLightCueLasers(target, L);
         drawLightCueMirrorBalls(target, L);   // ミラーボールの粒も暗幕の上から加算
         drawLightCueBodies(target, L);
-      }
+      } else if (costumeView) return false;
     }
 
     if (!reuseBlackout && stagePointSources.length) {
       const api = window.SHOSAI_STAGE_POINT_SOURCE;
-      if (featureOn("workLightOff")) {
+      if (Boolean(L.costumeView) || featureOn("workLightOff")) {
         target.save(); clipCueLightFloor(target, L);
         api.paint(target, stagePointSources, worldProjector(L), { core: false });
         target.restore();
@@ -20807,6 +20843,9 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
     }
     // 光源印と光の始点を幕の奥へ隠す。演者名などの作図用ラベルはこの後で描く。
     if (!L.plan) drawFrontBorderCurtain(target, L);
+    // Crop out the editor overlays. A dark cue covers the finished stage,
+    // including scenery and practicals, using the same work-light mask.
+    if (costumeView) return costumeView.blackout ? drawLightCueWorkLight(target, L) : true;
 
     frameCost?.end(phase); phase = frameCost?.begin("stage.layer.labels");
     if (audiencePresenting && showSelection) drawAudienceFixtureNumbers(target);
@@ -21534,6 +21573,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
       planCanvas.setAttribute("aria-label", sx(`${v.label}（${size.label}）を上から見た平面図。${counts}。`, `Plan view of ${venueName(v)} (${sizeName(size)}) from above. ${counts}.`));
     }
     if (paintStageCanvases) renderSecondSeatView();
+    renderCostumeView();
     window.GAMMA_STAGE_VIEWPOINTS?.sync();
     if (els.frontCaption) {
       const L = layout("front");
@@ -25872,7 +25912,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
   /* 状態を書き換える前に、いまのショーを棚へ移し、次のショーを現行キーへ
      一度の二鍵トランザクションで入れ替える。次のショーは棚と現行キーへ
      二重保存しないので、大きなショーでもSafariの容量を無駄にしない。 */
-  async function prepareLoadedState(next, guard = () => true, beforeSave, preservePrevious = false) {
+  async function prepareLoadedState(next, guard = () => true, beforeSave, preservePrevious = false, onPreviousSaved) {
     const callerGuard = guard;
     guard = () => !contractReadOnly() && callerGuard();
     if (!guard()) return false;
@@ -25922,6 +25962,7 @@ if (typeof window !== "undefined") window.SHOSAI_STAGE_LAYOUT_LANES_MODEL = STAG
         autosaveFailed = !result.ok;
         if (!result.ok) reportProjectStoreFailure(result);
         if (!result.ok && previousVersion) showSwitchFailure("current");
+        if (result.ok && previousVersion) onPreviousSaved?.(previousVersion.id);
         return result.ok;
       }
       const result = await ProjectStore.switch({ currentProjectId: state.project.id,
@@ -36432,26 +36473,27 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       if (options.projectPackage) return await exportProjectPackage(includeVenue, filename, options);
       /* かつてこのローカル変数を document と名付けていて、グローバルの document を
          覆い隠していた。document.createElement が落ち、書き出しが無反応になっていた。 */
+      const recordExport = captureProjectExport();
+      const omittedVenue = !includeVenue && bundledVenueForProject(state.project);
       const exportDoc = makeProjectExportDocument(state.project, includeVenue, state.projectFileEnvelope);
       const data = JSON.stringify(exportDoc, null, 2);
       const blob = new Blob([data], { type: "application/json" });
-      const didChooseDestination = await (options.downloadOnly ? downloadBlob(blob, filename) : saveProjectBlob(blob, filename));
-      if (!applyProjectExportOutcome(state, didChooseDestination, nowIso())) {
+      const save = options.downloadOnly ? downloadBlob : saveProjectBlob;
+      const outcome = await save(blob, filename, {reportStart:true});
+      if (!outcome) {
         announce("書き出しをやめました。");
         return false;
       }
-      latestProjectExportComparable = exportedProjectComparisonJson(exportDoc.project);
-      // 既存の「ファイルへ書き出す」が実際に保存先まで完了した時刻だけを表示する。
-      syncSaveStamps();
-      persistSoon();
-      updateBackupNote();
-      announce(includeVenue || !bundledVenueForProject(state.project)
-        ? "このショーをファイルへ書き出しました。チームへ渡せます。"
-        : "劇場データを含めず、元の劇場IDを残してショーを書き出しました。");
+      await recordExport(outcome, exportDoc.project);
+      if (outcome === "started") announce(tx("控えの書き出しを開始しました。保存先の画面が出た場合は保存してください。"));
+      else announce(omittedVenue
+        ? "劇場データを含めず、元の劇場IDを残してショーを書き出しました。"
+        : "このショーをファイルへ書き出しました。チームへ渡せます。");
       return true;
     } catch (error) {
       console.error("stage export: ショーを書き出せませんでした", error);
       exportFailureNotice("ショーを書き出せませんでした。もう一度お試しください。");
+      return false;
     } finally {
       restoreProjectExportFocus();
     }
@@ -36538,7 +36580,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       const timer = setTimeout(() => finish(false), 30000);
       script.onload = () => finish(Boolean(rehearsalExporter()));
       script.onerror = () => finish(false);
-      script.src = "stage-rehearsal-export.js?v=20261216-v0427";
+      script.src = "stage-rehearsal-export.js?v=20261217-v0428";
       document.head.append(script);
     }).finally(() => { rehearsalExporterLoad = null; });
     return rehearsalExporterLoad;
@@ -36887,7 +36929,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     els.importSummary?.append(section);
     syncImportListTabStops();
   }
-  async function importProjectPackage(read, {librarySample=false,isCurrent=()=>true} = {}) {
+  async function importProjectPackage(read, {librarySample=false,isCurrent=()=>true,compareContents=true} = {}) {
     if (importingProjectPackage || committingProjectImport || STUDY_READ_ONLY || guestSessionActive()) return;
     importingProjectPackage = true;
     const viewing = contractReadOnly();
@@ -36905,7 +36947,8 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       // completes after expiry. Selecting the backup again now opens a view.
       if (!viewing && contractReadOnly()) { announceContractRefusal(); return false; }
       if(!isCurrent())return false;
-      const next = await importProjectText(data.text, {name:"show.json"}, data, false, librarySample);
+      const next = await importProjectText(data.text, {name:"show.json"}, data, false, librarySample,
+        undefined, { compareContents });
       if (librarySample && next && pendingImport === next && pendingProjectPackage === data) {
         if (pendingImportLightingMigration) {
           pendingLibraryImportPreview = next;
@@ -37035,6 +37078,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       // with the persisted project at serialization. Recheck ownership/stamps now.
       if (validatePackageCarry(state, false)) persistSoon();
       notifyDiscardedPackageCarry(state);
+      const recordExport = captureProjectExport();
       const exported = makeProjectExportDocument(state.project, includeVenue, state.projectFileEnvelope);
       const exportProjectId = state.project.id, exportOwner = state.project, exportGeneration = loadedStateGeneration;
       const destination = !options.downloadOnly && typeof window.showSaveFilePicker === "function"
@@ -37044,7 +37088,11 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       const nativeSource = nativeProjectPackageExtras;
       const nativeOwner = nativeProject?.identity();
       const workSource = activeWorkFolder(), exportAudioRevision = workSource?.audioRevision;
-      const chosenHandle = destination ? await destination : null;
+      const chosenHandle = destination ? await destination.catch(error => {
+        if (error?.name === "AbortError") return null;
+        throw error;
+      }) : null;
+      if (destination && !chosenHandle) return false;
       if(!exportCurrent())return false;
       if(chosenHandle && workSource && await workSource.ownsFile(chosenHandle)) throw Object.assign(Error("reserved-destination"),{code:"reserved-destination"});
       const carry = nativeProject ? await nativeProjectExportCarry(nativeSource)
@@ -37066,20 +37114,19 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
         exportFailureNotice(warnings.map(w=>tx("持ち越せなかった知らないファイル {count} 件。元のパッケージを保管してください。").replace("{count}",w.count)).join("\n"));
         clearTimeout(exportFailureNotice._t);
       }
-      const saved = await (options.downloadOnly ? downloadBlob(blob,filename) : saveProjectPackageBlob(blob,filename,chosenHandle));
-      if (!saved) return false;
-      if (state.project.id === exportProjectId && (!nativeProject || (nativeProjectPackageExtras === nativeSource && nativeProject.matches(nativeOwner)))) {
-        applyProjectExportOutcome(state, true, nowIso());
-        latestProjectExportComparable = exportedProjectComparisonJson(exported.project);
-        syncSaveStamps(); persistSoon(); updateBackupNote();
-      }
-      announce(tx("音源入りのプロジェクトを書き出しました。"));
+      const outcome = await (options.downloadOnly ? downloadBlob(blob,filename,{reportStart:true})
+        : saveProjectPackageBlob(blob,filename,chosenHandle,{reportStart:true}));
+      if (!outcome) return false;
+      if (!nativeProject || nativeProjectPackageExtras === nativeSource) await recordExport(outcome, exported.project);
+      announce(tx(outcome === "started"
+        ? "控えの書き出しを開始しました。保存先の画面が出た場合は保存してください。"
+        : "音源入りのプロジェクトを書き出しました。"));
       return true;
     } catch (error) {
-      if(error?.name === "AbortError")return false;
       exportFailureNotice(error?.code === "audio-unavailable" ? tx("音源を読み出せないため書き出しを止めました。音源を再接続してください。") : error?.code === "carry-unavailable"
         ? tx("追加データを読み出せないため書き出しを止めました。元のパッケージを読み込み直してください。") : projectPackageError(error));
       if (error?.code === "carry-unavailable") clearTimeout(exportFailureNotice._t);
+      return false;
     }
   }
   document.getElementById("stage-export-project-file")?.addEventListener("click", () => {
@@ -37110,12 +37157,13 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     };
     reader.onload = () => {
       if (!viewing && contractReadOnly()) { announceContractRefusal(); return false; }
-      return importProjectText(String(reader.result), file, null, false, false, undefined, { noticeAiDraft });
+      return importProjectText(String(reader.result), file, null, false, false, undefined,
+        { noticeAiDraft, compareContents: true });
     };
     reader.readAsText(file);
   }
 
-  async function importProjectText(text, file, packageData = null, nativeOpen = false, librarySample = false, nativeGuard = () => true, { noticeAiDraft = false, workFolderPreview = false } = {}) {
+  async function importProjectText(text, file, packageData = null, nativeOpen = false, librarySample = false, nativeGuard = () => true, { noticeAiDraft = false, workFolderPreview = false, compareContents = false } = {}) {
       let parsed = null;
       try {
         parsed = window.STAGE_DATA_SAFETY.parseJson(text);
@@ -37260,7 +37308,8 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       pendingImportLightingMigration = lightingMigration;
       pendingImportMatchesLatestExport = matchesLatestProjectExport;
       if (librarySample) return next; // Candidate stays read-only until the selected open path commits it.
-      openImportPreview(next, editSummary, lightingMigration, packageData, aiDraftFile, mcpPlacementNotice);
+      openImportPreview(next, editSummary, lightingMigration, packageData, aiDraftFile, mcpPlacementNotice,
+        compareContents && !editSummary && !lightingMigration && !aiDraftFile);
       if (noticeAiDraft) void inspectOpenedAiDraft(next, file, originalDocument, text);
   }
 
@@ -37303,7 +37352,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       await new Promise(resolve => window.requestAnimationFrame(resolve));
       await new Promise(resolve => setTimeout(resolve, 0));
       if (!isCurrent()) return;
-      await loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261216-v0427",
+      await loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261217-v0428",
         () => Boolean(window.ShodaiAiJsonCheck));
       if (!isCurrent()) return;
       await new Promise(resolve => {
@@ -37346,6 +37395,55 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     };
   }
 
+  function compareImportProjects(current, incoming) {
+    const indexById = rows => {
+      const entries = new Map();
+      for (const row of rows) {
+        if (typeof row?.id !== "string" || !row.id || entries.has(row.id)) throw Error("ambiguous import comparison");
+        entries.set(row.id, row);
+      }
+      return entries;
+    };
+    const added = [], removed = [], positions = [];
+    try {
+      const currentRows = indexById(current.scenes);
+      const incomingRows = indexById(incoming.scenes);
+      const currentNumbers = sceneNumberMap(current.scenes);
+      const incomingNumbers = sceneNumberMap(incoming.scenes);
+      const sceneLabel = (row, numbers) => [numbers.get(row.id), row.title].filter(Boolean).join(" ");
+      if (exportedProjectComparisonJson(current) === exportedProjectComparisonJson(incoming)) {
+        return { status: "same", added, removed, positions };
+      }
+
+      for (const before of currentRows.values()) {
+        if (before.kind !== "scene") continue;
+        const after = incomingRows.get(before.id);
+        const currentLabel = sceneLabel(before, currentNumbers);
+        if (after?.kind !== "scene") {
+          removed.push(currentLabel);
+          continue;
+        }
+        const incomingLabel = sceneLabel(after, incomingNumbers);
+        const label = currentLabel === incomingLabel ? currentLabel : `${currentLabel} → ${incomingLabel}`;
+        const afterPieces = indexById(after.pieces);
+        for (const piece of indexById(before.pieces).values()) {
+          const next = afterPieces.get(piece.id);
+          if (!next || (piece.u === next.u && piece.v === next.v)) continue;
+          if (![piece.u, piece.v, next.u, next.v].every(Number.isFinite)) continue;
+          positions.push({ label, name: next.name || piece.name, from: [piece.u, piece.v], to: [next.u, next.v] });
+        }
+      }
+      for (const row of incomingRows.values()) {
+        if (row.kind === "scene" && currentRows.get(row.id)?.kind !== "scene") {
+          added.push(sceneLabel(row, incomingNumbers));
+        }
+      }
+      return { status: "changed", added, removed, positions };
+    } catch (_) {
+      return { status: "unavailable", added: [], removed: [], positions: [] };
+    }
+  }
+
   function previousImportVersion(next) {
     if (exportedProjectComparisonJson(next.project) === exportedProjectComparisonJson(state.project)) return null;
     const copy = projectIoClone(state);
@@ -37364,9 +37462,9 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     return { id: project.id, serializedState: JSON.stringify(alternativesState(copy)) };
   }
 
-  function openImportPreview(next, editSummary, lightingMigration, packageData, aiDraftFile = false, mcpPlacementNotice = "") {
+  function openImportPreview(next, editSummary, lightingMigration, packageData, aiDraftFile = false, mcpPlacementNotice = "", compareContents = false) {
     clearImportAiDraftNotice();
-    renderImportSummary(next, editSummary, lightingMigration, aiDraftFile);
+    renderImportSummary(next, editSummary, lightingMigration, aiDraftFile, compareContents);
     if (mcpPlacementNotice) {
       const notice = document.createElement("p");
       notice.className = "stage-profile-hint";
@@ -37412,7 +37510,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
   }
   window.addEventListener("resize", scheduleImportListTabStops);
 
-  function renderImportSummary(next, editSummary = null, lightingMigration = null, aiDraftFile = false) {
+  function renderImportSummary(next, editSummary = null, lightingMigration = null, aiDraftFile = false, compareContents = false) {
     const host = els.importSummary;
     if (!host) return;
     const previewText = (key, values) => tx(key).replace(/\{(\w+)\}/g, (_, name) => String(values[name]));
@@ -37420,10 +37518,12 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     host.innerHTML = "";
     const a = importCounts(state);
     const b = importCounts(next);
-    const head = createImportList([
-      previewText("ファイル:「{file}」（{version}）", { file: next.project.title, version: next.project.versionLabel || "v1" }),
-      previewText("いま開いているのは「{current}」", { current: state.project.title }),
-    ]);
+    const comparison = compareContents ? compareImportProjects(state.project, next.project) : null;
+    const fileLabel = previewText("ファイル:「{file}」（{version}）", { file: next.project.title, version: next.project.versionLabel || "v1" });
+    const currentLabel = previewText("いま開いているのは「{current}」", { current: state.project.title });
+    const head = createImportList(comparison
+      ? [`${currentLabel}（${state.project.versionLabel || "v1"}）`, fileLabel]
+      : [fileLabel, currentLabel]);
     head.className = "stage-profile-hint";
     host.append(head);
     const table = createImportList([
@@ -37434,6 +37534,13 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     ]);
     table.className = "stage-profile-hint";
     host.append(table);
+    if (comparison) {
+      const line = document.createElement("p");
+      line.className = "stage-profile-hint";
+      const difference = { same: tx("なし"), changed: "≥1", unavailable: tx("不明") };
+      line.textContent = `${tx("差")}: ${difference[comparison.status]}`;
+      host.append(line);
+    }
     if (lightingMigration) {
       const section = document.createElement("section");
       const heading = document.createElement("h3");
@@ -37481,11 +37588,6 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       }
       host.append(section);
     }
-    // シーン名の見比べ: ファイルといまのショーの片側にだけある名前
-    const mine = new Set(a.titles);
-    const theirs = new Set(b.titles);
-    const added = b.titles.filter((t2) => !mine.has(t2));
-    const lost = a.titles.filter((t2) => !theirs.has(t2));
     const appendSceneList = (items, label) => {
       if (!items.length) return;
       const line = document.createElement("p");
@@ -37495,13 +37597,25 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       list.className = "stage-profile-hint";
       host.append(line, list);
     };
-    appendSceneList(added, tx("ファイル側にだけあるシーン"));
-    if (lost.length) {
-      const preservesCurrent = !lightingMigration && !nativeProject && next.mcpRevision === null && !workFolderImports.has(next);
-      const heading = preservesCurrent
-        ? "いまのショーにだけあるシーン（置き換え前の版はショー一覧に残ります）"
-        : !lightingMigration ? "いまのショーにだけあるシーン（置き換えると消える）" : "いまのショーにだけあるシーン";
-      appendSceneList(lost, tx(heading));
+    if (comparison) {
+      appendSceneList(comparison.added, tx("ファイル側にだけあるシーン"));
+      appendSceneList(comparison.removed, tx("いまのショーにだけあるシーン"));
+      const positions = comparison.positions.map(({ label, name, from, to }) =>
+        `${[label, name].filter(Boolean).join(" · ")}: (${from.join(", ")}) → (${to.join(", ")})`);
+      appendSceneList(positions, tx("立ち位置"));
+    } else {
+      const mine = new Set(a.titles);
+      const theirs = new Set(b.titles);
+      const added = b.titles.filter((title) => !mine.has(title));
+      const lost = a.titles.filter((title) => !theirs.has(title));
+      appendSceneList(added, tx("ファイル側にだけあるシーン"));
+      if (lost.length) {
+        const preservesCurrent = !lightingMigration && !nativeProject && next.mcpRevision === null && !workFolderImports.has(next);
+        const heading = preservesCurrent
+          ? "いまのショーにだけあるシーン（置き換え前の版はショー一覧に残ります）"
+          : !lightingMigration ? "いまのショーにだけあるシーン（置き換えると消える）" : "いまのショーにだけあるシーン";
+        appendSceneList(lost, tx(heading));
+      }
     }
     const editDetails = normalizeImportEditSummary(
       editSummary,
@@ -37845,7 +37959,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     const deferOfflineStatus = Boolean(pendingVenues) || preservePrevious;
     const packageResult = await installProjectPackage(replacement, packageData, deferOfflineStatus);
     if (packageData && !packageResult) return;
-    let draftScope=null,prepared=false;
+    let draftScope=null,prepared=false,previousVersionId;
     try {
       const prepareDraftScope = () => {
         if (!nativeProject && replacement.mcpRevision === null) draftScope = prepareBrowserDraftScope(replacement.project.id);
@@ -37861,7 +37975,8 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
           prepareDraftScope();
         });
       } : undefined;
-      prepared = await prepareLoadedState(replacement, work ? () => pendingImport === next : replaceGuard, beforeSave, preservePrevious);
+      prepared = await prepareLoadedState(replacement, work ? () => pendingImport === next : replaceGuard,
+        beforeSave, preservePrevious, id => { previousVersionId = id; });
       if(!prepared)return;
       draftScope?.commit();
     } catch(error) {importFailureNotice(error.message);return;}
@@ -37898,7 +38013,9 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     persistSoon();
     const loadedMessage = `${state.project.title}（${state.project.versionLabel}）を読み込み、ショー一覧へ保存しました。`;
     const backupName = browserCopy?.name;
-    announce(backupName ? `${sx(loadedMessage)} ${driveText("work.currentFile").replace("{file}", () => backupName)}` : loadedMessage);
+    const previousTitle = previousVersionId && availableShows()[previousVersionId]?.state?.project?.title;
+    if (previousTitle) announce(`${sx(loadedMessage)} ${tx("ショー一覧")} · ${previousTitle}`);
+    else announce(backupName ? `${sx(loadedMessage)} ${driveText("work.currentFile").replace("{file}", () => backupName)}` : loadedMessage);
     // Package/library replacement bypasses applyLoadedState's gate refresh.
     // Re-evaluate UI restrictions from the imported show, without changing it.
     window.GAMMA_WORKSPACE?.syncGate?.();
@@ -38576,6 +38693,168 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
       `${seatName(seat2)}から見た正面図（比較用・明かりの見え方は出ません）`,
       `Front view from ${seatName(seat2)} (comparison, lighting not shown)`,
     ));
+  }
+
+  function mountCostumeView() {
+    const seats = document.getElementById("stage-seat-list");
+    const tools = seats?.parentElement.querySelector(".stage-canvas-tools");
+    if (!tools || STUDY_READ_ONLY) return {};
+    // Mount beside the seat strip in the shared stage shell, including editions
+    // that use a generated copy of the shell.
+    const template = document.createElement("template");
+    template.innerHTML = `
+    <button type="button" id="stage-costume-view-open" class="stage-seat"
+            aria-haspopup="dialog" aria-controls="stage-costume-view" hidden>衣装の見え方</button>
+    <dialog id="stage-costume-view" class="stage-surface-dialog" aria-labelledby="stage-costume-view-title" data-no-i18n>
+      <header class="stage-modal-head">
+        <h2 id="stage-costume-view-title" data-costume-text="衣装の見え方">衣装の見え方</h2>
+        <button type="button" class="stage-modal-close" aria-label="閉じる">
+          <svg class="stage-square-glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </header>
+      <div class="stage-costume-view-controls">
+        <label><span data-costume-text="見る席">見る席</span>
+          <select id="stage-costume-view-seat" class="stage-select"></select>
+        </label>
+        <label><span data-costume-text="照明キュー">照明キュー</span>
+          <select id="stage-costume-view-cue" class="stage-select"></select>
+        </label>
+      </div>
+      <figure class="stage-costume-view-result">
+        <figcaption id="stage-costume-view-scene"></figcaption>
+        <p id="stage-costume-view-status" role="status"></p>
+        <canvas id="stage-costume-view-canvas" width="1280" height="720" role="img"
+                aria-labelledby="stage-costume-view-title stage-costume-view-scene" hidden></canvas>
+      </figure>
+    </dialog>`;
+    const [entry, dialog] = template.content.children;
+    tools.prepend(entry);
+    document.body.append(dialog);
+    return { entry, dialog };
+  }
+
+  // Resolve the exact saved cue. The overlay's scene/playback fallback is for
+  // the main stage and must never stand in for a missing inspection cue.
+  function resolveCostumeViewCue(design, sceneId, cues, cueId) {
+    if (!cueId) return { reason: "照明キューを選んでください" };
+    const row = cues.find(cue => cue.id === cueId);
+    if (!row) return { reason: "照明キューが削除されています" };
+    const cue = row.cue;
+    const schedule = window.STAGE_LIGHT_SCHEDULE;
+    const unavailable = { reason: "この照明キューは正面図で表示できません" };
+    if (row.enabled === false || !cue?.lights || !schedule) return unavailable;
+    if (schedule.hasMotion(cue)) return { reason: "動く照明キューは表示できません" };
+    const model = window.SHOSAI_STAGE_LIGHT_CUE_OVERLAY?.build(design, sceneId,
+      lightingPlanOverlayApi(), { cue, representative: true, tFxMs: 0 });
+    if (!model?.hasCue || !window.SHOSAI_LIGHT_RENDER?.paintWorkLight) return unavailable;
+
+    const emitters = new Map(model.fixtures.map(fixture => [fixture.id, fixture]));
+    for (const [id, light] of Object.entries(cue.lights)) {
+      if (!light?.on || !(finite(light.level, 100) > 0)) continue;
+      const fixture = emitters.get(id);
+      if (!fixture || (!fixture.pool && !fixture.laser && !fixture.receiver && !fixture.mirrorBall)) return unavailable;
+    }
+    if (model.fixtures.some(fixture => fixture.mirrorBall?.rpm > 0 && fixture.mirrorBall.sources.length)) {
+      return { reason: "動く照明キューは表示できません" };
+    }
+    const blackout = !model.fixtures.some(fixture => fixture.state === "on" && fixture.level > 0);
+    return { model, blackout };
+  }
+
+  function syncCostumeViewOptions(select, options, value) {
+    if (select.options.length !== options.length || options.some(([id, label], index) =>
+      select.options[index].value !== id || select.options[index].text !== label)) {
+      select.replaceChildren(...options.map(([id, label]) => new Option(label, id)));
+    }
+    select.value = value;
+  }
+
+  function renderCostumeView() {
+    if (!costumeViewEntry || !costumeViewDialog) return;
+    const available = state.showFront && !phoneViewerActive && editionAllows("lightRender");
+    costumeViewEntry.hidden = !available;
+    const title = tx("衣装の見え方");
+    if (costumeViewEntry.textContent !== title) costumeViewEntry.textContent = title;
+    if (!costumeViewSelection) return;
+    if (!available) {
+      costumeViewDialog.close();
+      return;
+    }
+    const dialog = costumeViewDialog;
+    dialog.querySelectorAll("[data-costume-text]").forEach(element => {
+      element.textContent = tx(element.dataset.costumeText);
+    });
+    dialog.querySelector(".stage-modal-close").setAttribute("aria-label", tx("閉じる"));
+
+    const { seatId, cueId } = costumeViewSelection;
+    const project = state.project;
+    const scene = sc();
+    const design = project.lightingDesign;
+    const sheet = window.SHOSAI_CUE_SHEET;
+    const cues = sheet?.lxSortedOf(design?.scenes?.find(row => row.id === scene.id)) || [];
+    const seats = frontSeatList();
+    const seat = seats.find(candidate => candidate.id === seatId);
+    const seatReason = "この席は正面図で表示できません";
+    const seatOptions = seats.map(row => [row.id, seatName(row)]);
+    if (!seat) seatOptions.unshift([seatId, tx(seatReason)]);
+    syncCostumeViewOptions(dialog.querySelector("#stage-costume-view-seat"), seatOptions, seatId);
+    const labels = sheet?.lightCueDisplayMap(design, sheet.cueNamingOf(project), project);
+    const cueOptions = [["", tx("照明キューを選んでください")]];
+    if (cueId && !cues.some(row => row.id === cueId)) cueOptions.push([cueId, tx("照明キューが削除されています")]);
+    cues.forEach(row => cueOptions.push([row.id, [labels.get(row.id), row.name].filter(Boolean).join(" · ")]));
+    syncCostumeViewOptions(dialog.querySelector("#stage-costume-view-cue"), cueOptions, cueId);
+    const number = sceneNumberMap(project.scenes).get(scene.id);
+    dialog.querySelector("#stage-costume-view-scene").textContent = `${tx("シーン番号")} ${number}`;
+
+    const look = !seat || seat.only3D ? { reason: seatReason }
+      : resolveCostumeViewCue(design, scene.id, cues, cueId);
+    const preview = dialog.querySelector("#stage-costume-view-canvas");
+    const status = dialog.querySelector("#stage-costume-view-status");
+    let reason = look.reason;
+    if (!reason) {
+      const target = preview.getContext("2d", { alpha: false });
+      if (preview.width !== W) preview.width = W;
+      if (preview.height !== H) preview.height = H;
+      if (!target || sceneAnim || !drawStage(target, false, "front", { noZoom: true, costumeView: { ...look, seatId } })) {
+        reason = "この照明キューは正面図で表示できません";
+      }
+    }
+    preview.hidden = Boolean(reason);
+    const message = reason ? tx(reason) : look.blackout ? tx("暗転") : "";
+    if (status.textContent !== message) status.textContent = message;
+    status.hidden = !message;
+  }
+
+  if (costumeViewEntry && costumeViewDialog) {
+    const seat = costumeViewDialog.querySelector("#stage-costume-view-seat");
+    const cue = costumeViewDialog.querySelector("#stage-costume-view-cue");
+    let releaseFocus;
+    const close = () => costumeViewDialog.close();
+    costumeViewEntry.addEventListener("click", () => {
+      if (costumeViewDialog.open) return;
+      costumeViewSelection = { seatId: state.seat, cueId: "" };
+      renderCostumeView();
+      costumeViewDialog.showModal();
+      releaseFocus = window.GAMMA_UI?.containDialog(costumeViewDialog, {
+        initialFocus: seat, returnFocus: costumeViewEntry, onCancel: close,
+      });
+    });
+    costumeViewDialog.querySelector(".stage-modal-close").addEventListener("click", close);
+    costumeViewDialog.addEventListener("close", () => {
+      costumeViewSelection = null;
+      releaseFocus?.();
+      releaseFocus = null;
+    });
+    seat.addEventListener("change", () => {
+      if (!costumeViewSelection) return;
+      costumeViewSelection.seatId = seat.value;
+      renderCostumeView();
+    });
+    cue.addEventListener("change", () => {
+      if (!costumeViewSelection) return;
+      costumeViewSelection.cueId = cue.value;
+      renderCostumeView();
+    });
   }
 
   // 正面と平面はそれぞれ独立に開閉する。ただし両方閉じることはできない
@@ -39297,7 +39576,7 @@ const ROSTER_PROP_SPECIAL_KINDS = Object.freeze([
     if (!partsLoading) {
       partsLoading = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'light-design/part-lighting-model.js?v=20261216-v0427';
+        script.src = 'light-design/part-lighting-model.js?v=20261217-v0428';
         script.onload = () => {
           script.remove();
           if (window.GAMMA_PART_LIGHTING) resolve(window.GAMMA_PART_LIGHTING);
@@ -47443,6 +47722,33 @@ ${stagePrintWindowScriptTag()}
   }
 
   let cueSheetReturnFocus = null;
+  let cueSheetQuickChange = null;
+
+  function clearCueSheetQuickChange() {
+    cueSheetQuickChange?.panel.remove();
+    cueSheetQuickChange = null;
+  }
+
+  function syncCueSheetQuickChange(kind, key) {
+    const showId = state.project.id;
+    if (cueSheetQuickChange && (!cueSheetIntegrated || kind !== "performer"
+      || cueSheetQuickChange.key !== key || cueSheetQuickChange.showId !== showId)) clearCueSheetQuickChange();
+    const createPanel = window.SHOSAI_CUE_SHEET?.createQuickChangePanel;
+    if (!cueSheetIntegrated || kind !== "performer" || !createPanel) return;
+    if (cueSheetQuickChange) cueSheetQuickChange.refresh();
+    else cueSheetQuickChange = {
+      ...createPanel(els.cueSheetContent, () => state.project, {
+        tx, language: () => lang,
+      }),
+      key, showId,
+    };
+  }
+
+  for (const event of ["stage-timecode-change", "stage-timeline-cues-change"]) {
+    window.addEventListener(event, () => {
+      if (cueSheetQuickChange && viewingCueSheet) syncCueSheetQuickChange(viewingCueSheet.kind, viewingCueSheet.key);
+    });
+  }
 
   function cueSheetHelpers() {
     return {
@@ -47478,6 +47784,7 @@ ${stagePrintWindowScriptTag()}
   }
 
   function showCueSheetList() {
+    clearCueSheetQuickChange();
     if (els.cueSheetModal) els.cueSheetModal.classList.remove("is-viewing-sheet");
     if (els.cueSheetList) els.cueSheetList.hidden = false;
     if (els.cueSheetView) els.cueSheetView.hidden = true;
@@ -47715,6 +48022,7 @@ ${stagePrintWindowScriptTag()}
     if (els.cueSheetTitle) els.cueSheetTitle.textContent = sheet.title;
     /* 見ている表から、そのまま紙とCSVへ出せるようにする（一覧へ戻らせない）。 */
     viewingCueSheet = { kind, key };
+    syncCueSheetQuickChange(kind, key);
     if (kind === "performer" && !cueSheetA4) bindCueSheetColumns(sheet, key);
     if (els.cueSheetViewTitle) els.cueSheetViewTitle.textContent = sheet.title;
     if (!keepFocus && !cueSheetIntegrated && els.cueSheetBack) els.cueSheetBack.focus({preventScroll:true});
@@ -47851,6 +48159,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if (els.cueSheetBackdrop) els.cueSheetBackdrop.hidden = true;
   }
   function hideCueSheetHost() {
+    clearCueSheetQuickChange();
     if (els.cueSheetModal) els.cueSheetModal.hidden = true;
     if (!cueSheetIntegrated) showCueSheetList();
   }
@@ -51724,11 +52033,11 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
 
   // The SW keeps these exact URLs for open tabs, including before first use.
   const DEFERRED_CORE_SCRIPTS = Object.freeze({
-    reply: "stage-study-reply.js?v=20261216-v0427",
-    replyStore: "stage-study-reply-store.js?v=20261216-v0427",
-    replyImport: "stage-study-reply-import.js?v=20261216-v0427",
-    venueReport: "stage-venue-report.js?v=20261216-v0427",
-    printExport: "stage-print-export.js?v=20261216-v0427",
+    reply: "stage-study-reply.js?v=20261217-v0428",
+    replyStore: "stage-study-reply-store.js?v=20261217-v0428",
+    replyImport: "stage-study-reply-import.js?v=20261217-v0428",
+    venueReport: "stage-venue-report.js?v=20261217-v0428",
+    printExport: "stage-print-export.js?v=20261217-v0428",
   });
   window.SHOSAI_STAGE_DEFERRED_CORE_URLS = Object.values(DEFERRED_CORE_SCRIPTS);
 
@@ -52034,14 +52343,25 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     return downloadBlobToDestination(blob, "stage-sketch-ai-manual.md", clickLink);
   }
 
+  function aiDraftDurationExcess(minutes, draft) {
+    const seconds = minutes * 60;
+    if (!seconds) return 0;
+    const tolerance = Math.max(seconds / 10, 30);
+    const distance = Math.abs(seconds - draft.durationSeconds);
+    // Each scene adds two nonnegative terms. Allow for their accumulated
+    // floating-point error at the boundary while retaining the original times.
+    const roundoff = Number.EPSILON * Math.max(seconds, draft.durationSeconds) * ((draft.scenes?.length ?? 0) + 1);
+    const excess = distance - tolerance;
+    return excess > roundoff ? excess : 0;
+  }
+
   function aiDraftBasicDifferences(basics, draft) {
     if (draft.status !== "ok") return [];
     const differences = [];
     if (basics.venue && (basics.venue !== draft.venue || (basics.venueSize && basics.venueSize !== draft.venueSize))) {
       differences.push("venue");
     }
-    const seconds = basics.minutes * 60;
-    if (seconds && Math.abs(seconds - draft.durationSeconds) > Math.max(seconds / 10, 30)) differences.push("minutes");
+    if (aiDraftDurationExcess(basics.minutes, draft)) differences.push("minutes");
     if (basics.cast && basics.cast !== draft.cast) differences.push("cast");
     return differences;
   }
@@ -52164,9 +52484,17 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
           case "venue": return format("会場: 選んだのは {a}、案は {b}", {
             a: describeVenue(basics.venue, basics.venueSize), b: describeVenue(next.venue, next.venueSize),
           });
-          case "minutes": return format("全体の時間: 選んだのは {a} 分、案は {m} 分 {s} 秒", {
-            a: basics.minutes, m: Math.floor(next.seconds / 60), s: next.seconds % 60,
-          });
+          case "minutes": {
+            const excess = aiDraftDurationExcess(basics.minutes, next);
+            // Clear subtraction noise before formatting the decimal tie. Keep
+            // a significant digit for warnings too small to display in tenths.
+            const decimal = Number(excess.toFixed(9)) || excess;
+            const amount = new Intl.NumberFormat(lang, decimal < 0.05
+              ? { maximumSignificantDigits: 1 } : { maximumFractionDigits: 1 }).format(decimal);
+            return format("全体の時間: 選んだのは {a} 分、案は {m} 分 {s} 秒。許容範囲から{excess}秒外れています。", {
+              a: basics.minutes, m: Math.floor(next.seconds / 60), s: next.seconds % 60, excess: amount,
+            });
+          }
           case "cast": return format("出演者: 選んだのは {a} 人、案は {b} 人", { a: basics.cast, b: next.cast });
         }
       });
@@ -52184,7 +52512,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       }
 
       function format(ja, values) {
-        return basicText(ja).replace(/\{([abms])\}/g, (_, key) => values[key]);
+        return basicText(ja).replace(/\{([abms]|excess)\}/g, (_, key) => values[key]);
       }
     }
 
@@ -52467,7 +52795,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
 
     function open(entry) {
       if (!aiDraftAvailable() || !dialog.hidden) return false;
-      checkerLoad = loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261216-v0427",
+      checkerLoad = loadDeferredScript("./public/ai-json/ai-json-check.browser.js?v=20261217-v0428",
         () => Boolean(window.ShodaiAiJsonCheck)).then(() => window.ShodaiAiJsonCheck, () => null);
       part("preview-note").hidden = !browserPreview;
       setInputMode(aiDraftFileAvailable() ? "empty" : "paste");
@@ -52604,7 +52932,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
       renderManualButtons();
       const current = session, revision = basicsRevision;
       const chosen = { ...basics };
-      const manual = fetch("./public/ai-json/AI_MANUAL_ja.md?v=20261216-v0427").then(response => {
+      const manual = fetch("./public/ai-json/AI_MANUAL_ja.md?v=20261217-v0428").then(response => {
         if (!response.ok || response.redirected) throw new Error("Manual unavailable");
         return response.text();
       });
@@ -52707,7 +53035,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if (fileAutosaveUi) return Promise.resolve(fileAutosaveUi);
     if (fileAutosaveLoad) return fileAutosaveLoad;
     fileAutosaveLoad = (async () => {
-      await loadDeferredScript("stage-file-autosave.js?v=20261216-v0427", () => Boolean(window.STAGE_FILE_AUTOSAVE && window.STAGE_FILE_AUTOSAVE_UI));
+      await loadDeferredScript("stage-file-autosave.js?v=20261217-v0428", () => Boolean(window.STAGE_FILE_AUTOSAVE && window.STAGE_FILE_AUTOSAVE_UI));
       if (!fileAutosaveUi) {
         const container = document.getElementById("stage-file-autosave");
         if (!container || !window.STAGE_FILE_AUTOSAVE || !window.STAGE_FILE_AUTOSAVE_UI) return null;
@@ -52936,7 +53264,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
         const owner=driveBackupContext().token,isCurrent=()=>driveBackupContext().token===owner && !contractReadOnly() && !guestSessionActive();
         const data=value.kind==='packages'?await window.STAGE_PROJECT_FILE.unpack(value.blob):null;
         if(!isCurrent())return;
-        if(data)await importProjectPackage(async()=>data,{isCurrent});
+        if(data)await importProjectPackage(async()=>data,{isCurrent,compareContents:false});
         else {const text=await value.blob.text();if(!isCurrent())return;await importProjectText(text,{name:'backup.stagesketch'});}
         if(isCurrent() && pendingImport && pendingImport!==before && (!data || pendingProjectPackage===data)){
           const next=pendingImport;
@@ -52972,7 +53300,7 @@ html[lang="en"] .cue-sheet-paper[data-cue-sheet-kind="handover"] .cue-sheet-tabl
     if(driveBackupUi)return Promise.resolve(driveBackupUi);
     if(driveBackupLoad)return driveBackupLoad;
     driveBackupLoad=(async()=>{
-      await loadDeferredScript('stage-i18n.ja.js?v=20261216-v0427', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
+      await loadDeferredScript('stage-i18n.ja.js?v=20261217-v0428', () => Boolean(window.SHOSAI_I18N_PACKS?.ja?.text?.['drive.title']));
       await loadFileAutosaveUi();
       if (!window.STAGE_FILE_AUTOSAVE || !window.STAGE_FILE_AUTOSAVE_UI) throw new Error('file-autosave-load-failed');
       for (const [name, key] of [

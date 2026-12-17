@@ -558,13 +558,8 @@ html[data-gamma-embedded] .slp-list .slp-card b {
 
 #front-curtain-options > button { min-width: var(--ctrl-lg,44px); min-height: var(--ctrl-lg,44px); }
 
-/* B-026: narrow touch screens in the embedded lighting editor. A plain media query, so the
-   toolbar does not depend on a JS-set attribute. .figbar is written inside .canvases but
-   simple-lighting-ui.js moves it to .body at start-up; the rules name either parent. The row
-   layout is for 詳細 (かんたん keeps its narrow layout above); the 44px token is for both. With :is([data-fit],:not([data-fit])) (any fit level) they have the
-   specificity of the :not(.simple-light-active) .figbar[data-fit] rules and follow them. .gamma-icon-button sizes itself from --gamma-icon-box with !important
-   (gamma-ui-tokens.css), so min-* or --icon-sm alone cannot enlarge it: set the token.
-   The 1px shared edge of the かんたん/詳細 segmented pair stays as designed. */
+/* Both modes use 44px controls on narrow touch screens. .gamma-icon-button reads
+   --gamma-icon-box with !important, so set the token on the toolbar. */
 @media (pointer: coarse) and (max-width: 600px) {
   html[data-gamma-embedded] .figbar.simple-light-toolbar {
     --gamma-icon-box: var(--ctrl-lg);
@@ -575,6 +570,12 @@ html[data-gamma-embedded] .slp-list .slp-card b {
     min-width: var(--ctrl-lg);
     min-height: var(--ctrl-lg);
   }
+}
+
+/* Stack the Detail toolbar at narrow widths. .figbar starts inside .canvases and
+   simple-lighting-ui.js moves it to .body. The selectors cover both placements
+   and match the specificity of the earlier [data-fit] rules. */
+@media (max-width: 600px) {
   html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) :is(.body,.canvases) > .figbar.simple-light-toolbar:is([data-fit],:not([data-fit])) {
     grid-template: auto auto auto / minmax(0, 1fr);
   }
@@ -610,7 +611,7 @@ html[data-gamma-embedded] .slp-list .slp-card b {
   html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) :is(.body,.canvases) > .figbar.simple-light-toolbar:is([data-fit],:not([data-fit])) #scenerow > #q-next { grid-area: 2 / 2; }
   /* The divider between scene and cue arrows has no cell in the stacked rows. */
   html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) :is(.body,.canvases) > .figbar.simple-light-toolbar:is([data-fit],:not([data-fit])) #scenerow > #qsep { display: none; }
-  /* The scene title may wrap; the arrows keep 44px. */
+  /* The scene title may wrap while the arrows keep their control size. */
   html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) :is(.body,.canvases) > .figbar.simple-light-toolbar:is([data-fit],:not([data-fit])) #scenenav {
     display: flex;
     min-width: 0;
@@ -632,32 +633,29 @@ html[data-gamma-embedded] .slp-list .slp-card b {
     max-width: 100%;
     flex-wrap: wrap;
   }
-}
 
-/* Detail stacking follows app.js (data-light-coarse-pointer from the host's primary pointer). */
-@media (max-width: 600px) {
-  /* Both figures and the panel keep their full width in separate rows. */
-  html[data-gamma-embedded][data-gamma-light-mode="move"][data-light-coarse-pointer] .figgrid.detail-columns:not([data-solo]) {
+  /* Match syncFigureSizes in app.js. Each figure and rail has its own row. */
+  html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figgrid.detail-columns:not([data-solo]) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(4, max-content);
     align-content: start;
   }
-  html[data-gamma-embedded][data-gamma-light-mode="move"][data-light-coarse-pointer] .figgrid.detail-columns:not([data-solo]) > :is(.planwrap,.sec.front,.sec.side.l,.leftcol,.light-panel-right) {
+  html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figgrid.detail-columns:not([data-solo]) > :is(.planwrap,.sec.front,.sec.side.l,.leftcol,.light-panel-right) {
     grid-column: 1;
   }
-  html[data-gamma-embedded][data-gamma-light-mode="move"][data-light-coarse-pointer] .figgrid.detail-columns:not([data-solo]) > .sec.side.l {
+  html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figgrid.detail-columns:not([data-solo]) > .sec.side.l {
     grid-row: 3;
   }
-  html[data-gamma-embedded][data-gamma-light-mode="move"][data-light-coarse-pointer] .figgrid.detail-columns:not([data-solo]) > .leftcol {
+  html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figgrid.detail-columns:not([data-solo]) > .leftcol {
     grid-row: 4;
     height: auto;
     max-height: none;
     margin-bottom: 0;
   }
-  html[data-gamma-embedded][data-gamma-light-mode="move"][data-light-coarse-pointer] .figgrid.detail-columns:not([data-solo]) > .light-panel-right {
+  html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figgrid.detail-columns:not([data-solo]) > .light-panel-right {
     grid-row: 5;
   }
-  html[data-gamma-embedded][data-gamma-light-mode="move"][data-light-coarse-pointer] .figgrid.detail-columns:not([data-solo]) > .light-figure-resize {
+  html[data-gamma-embedded][data-gamma-light-mode="move"]:not(.simple-light-active) .figgrid.detail-columns:not([data-solo]) > .light-figure-resize {
     left: 0;
   }
 }

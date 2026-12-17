@@ -1123,10 +1123,11 @@
       const solo = state.soloFigure;
       const single=document.documentElement.dataset.lightPanelStyle==='single';
       const side=document.documentElement.dataset.lightPanelSide;
-      const stacked = !solo && innerWidth <= 600 && document.documentElement.hasAttribute("data-light-coarse-pointer");
+      const embedded = document.documentElement.hasAttribute("data-gamma-embedded");
+      const stacked = embedded && !solo && innerWidth <= 600;
       const {left,right,mid,leftMin} = stacked
         ? {left:r.width, right:0, mid:r.width, leftMin:0}
-        : LIGHT_LAYOUT.columns(r.width,document.documentElement.hasAttribute('data-gamma-embedded')?parent.innerHeight:innerHeight,lightWidths.get(innerWidth)??{},single,solo,0,side);
+        : LIGHT_LAYOUT.columns(r.width,embedded?parent.innerHeight:innerHeight,lightWidths.get(innerWidth)??{},single,solo,0,side);
       const heights = FIGURE_VIEW.split(r.height, figureSplit);
       const height = solo ? Math.max(160, r.height) : heights.available + PAD.gap;
       // The row frames depend only on viewport height. Each canvas contains its drawing.

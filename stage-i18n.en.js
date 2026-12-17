@@ -1471,6 +1471,18 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "選んだ条件と違う所があります。このまま開くこともできます。": "Some details differ from your selections. You can still open the draft.",
   "選んだ条件と違う所はありません。": "There are no differences from your selections.",
   "会場: 選んだのは {a}、案は {b}": "Venue: you selected {a}, the draft uses {b}",
-  "全体の時間: 選んだのは {a} 分、案は {m} 分 {s} 秒": "Total duration: you selected {a} min, the draft runs {m} min {s} sec",
+  "全体の時間: 選んだのは {a} 分、案は {m} 分 {s} 秒。許容範囲から{excess}秒外れています。": "Total duration: you selected {a} min, the draft runs {m} min {s} sec. The draft is {excess} seconds outside the allowed range.",
   "出演者: 選んだのは {a} 人、案は {b} 人": "Cast: you selected {a} people, the draft has {b} people",
 };
+
+// Costume visibility panel copy (proposal).
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "衣装の見え方": "Costume visibility",
+  "見る席": "Viewing seat",
+  "照明キュー": "Lighting cue",
+  "照明キューを選んでください": "Choose a lighting cue",
+  "照明キューが削除されています": "That lighting cue was deleted",
+  "この照明キューは正面図で表示できません": "This lighting cue is unavailable in the front view",
+  "動く照明キューは表示できません": "Moving lighting cues are unavailable in this view",
+  "この席は正面図で表示できません": "This seat is unavailable in the front view",
+});

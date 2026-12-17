@@ -261,9 +261,9 @@
 <style id="stage-print-styles">
   body { font-family: 'Hiragino Kaku Gothic ProN', sans-serif; color: #1c1a17; margin: 24px; }
   h1 { font-size: 20px; margin: 0 0 4px; }
-  .stamp { color: #777; font-size: 12px; margin: 0 0 var(--print-stamp-gap, 18px); }
-  .print-toggle { font-size: 12px; color: #555; margin: 0 0 14px; }
-  h2.section { font-size: 15px; letter-spacing: 0.1em; border-bottom: 1px solid #999; padding-bottom: 4px; margin: var(--print-section-gap, 26px 0 10px); page-break-after: avoid; }
+  .stamp { color: #777; font-size: 12px; margin: 0 0 18px; }
+  .print-toggle { font-size: 14px; color: #555; margin: 0 0 14px; }
+  h2.section { font-size: 15px; letter-spacing: 0.1em; border-bottom: 1px solid #999; padding-bottom: 4px; margin: 26px 0 10px; page-break-after: avoid; }
   .scene { page-break-inside: avoid; margin: 0 0 26px; }
   .scene header { display: flex; align-items: baseline; gap: 10px; border-bottom: 2px solid #1c1a17; padding-bottom: 4px; margin-bottom: 8px; }
   .scene .no { font-size: 18px; font-weight: bold; }
@@ -273,10 +273,12 @@
   .pics img { display: block; border: 1px solid #ccc; }
   .pics .front { width: 58%; height: auto; }
   .pics .plan { width: 40%; height: auto; }
-  .pics img:only-child { width: 100%; height: auto; box-sizing: var(--print-single-diagram-sizing, content-box); }
+  .pics img:only-child { width: 100%; height: auto; }
+  /* Keep the frame inside the preview window and preserve the diagram height. */
+  .sheet-flow .pics img:only-child { border-inline-width: 0; outline: 1px solid #ccc; outline-offset: -1px; }
   body.two-up .pics .front { width: 44%; }
   body.two-up .pics .plan { width: 30%; }
-  .meta { margin-top: var(--print-meta-gap, 6px); }
+  .meta { margin-top: 6px; }
   /* シーンの説明は絵の前に置く。何が起きるシーンかを読んでから図を見る順番になる */
   .desc { font-size: 13px; line-height: 1.6; margin: 0 0 8px; white-space: pre-wrap; }
   .desc-label { display: inline-block; font-size: 10px; letter-spacing: 0.08em; color: #666;
@@ -291,31 +293,15 @@
   table.props-plot-table th, table.props-plot-table td { overflow-wrap: anywhere; padding: 2px 3px; }
   table.props-plot-table th:first-child { width: 20%; }
   table.props-plot-table td.changed { font-weight: 600; text-decoration: underline; text-decoration-color: #888; }
+  /* Drop the excluded boxes from normal flow and preserve the surviving boxes' spacing. */
   :is([data-print-item], .times, .meta)[hidden] { display: none; }
-  /* Tighten the space where an optional block was skipped. */
-  .scene:has(> .desc[hidden]) > header,
-  .scene:has(> .pics[hidden]) > .desc { margin-bottom: 4px; }
-  .pics[hidden] + .meta { margin-top: 0; }
-  .scene:has(> .pics[hidden]):not(:has(> .meta > :not([hidden]))) > .desc { margin-bottom: 0; }
-  :is(.pics[hidden] + .meta, .meta:has(> [hidden])):not(:has(> p:not([hidden]))) > .bamiri { margin-top: 0; }
-  /* Inherit the same spacing in the preview's shadow tree. The browser fits
-     the resulting scene against the A4 page or column, at full diagram size. */
-  body:has(#print-items input:not(:checked)) {
-    --print-stamp-gap: 4px;
-    --print-section-gap: 4px 0;
-    --print-meta-gap: 4px;
-    --print-heading-line-height: 1.2;
-    --print-single-diagram-sizing: border-box;
-  }
-  :is(h1, .stamp, h2.section, .scene header, .meta) {
-    line-height: var(--print-heading-line-height, normal);
-  }
   @page { size: A4 ${orientation}; margin: 10mm; }
   @media screen {
     .print-toggle, .print-items {
       display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px;
     }
     .print-toggle > label { white-space: nowrap; }
+    .print-toggle :is(select, button) { font-size: inherit; }
     .print-items { flex: 1 1 380px; min-width: 0; line-height: 1.5; }
     .print-items-label { font-weight: 600; }
     .print-items > label {

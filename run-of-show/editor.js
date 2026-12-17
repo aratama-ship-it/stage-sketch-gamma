@@ -131,9 +131,52 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,onFallback=()=>{},tex
     span.className='q-distribution-stamp';span.setAttribute('data-no-i18n','');span.textContent=value;
     host.append(span);
   }
+  // Owner 12-16: before printing the master, department or performer sheet, stop only when a
+  // column heading really leaves the paper. Judge the pages actually written for print, after the
+  // column split and with their body rows, exactly as the browser lays them out for paper: any
+  // heading text line ending at or beyond 1 CSS px past the page's inner right edge.
+  function printedHeadingsLeavePaper(printed){
+    const view=printed.defaultView;
+    for(const page of printed.querySelectorAll('.q-page')){
+      const head=page.querySelector('table')?.tHead?.rows[0];
+      if(!head)continue;
+      const box=page.getBoundingClientRect(),style=view.getComputedStyle(page);
+      const width=parseFloat(style.width),scale=width>0&&box.width>0?box.width/width:1;
+      const innerRight=box.right-((parseFloat(style.paddingRight)||0)+(parseFloat(style.borderRightWidth)||0))*scale;
+      for(const cell of head.cells){
+        const walker=printed.createTreeWalker(cell,4/* NodeFilter.SHOW_TEXT */);
+        while(walker.nextNode()){
+          if(!walker.currentNode.textContent.trim())continue;
+          const range=printed.createRange();range.selectNodeContents(walker.currentNode);
+          for(const bounds of range.getClientRects())if(bounds.width&&bounds.right-innerRight>=scale)return true;
+        }
+      }
+    }
+    return false;
+  }
   function paginate(article){
     syncDistributionStamp(article);
-    const p=prefs();style.textContent=paperCSS(p.orientation)+`#stage-cue-sheet-view-a4,#stage-cue-sheet-view:not(.is-handover) #stage-cue-sheet-view-orient,#stage-cue-sheet-view-one-page,#stage-cue-sheet-view:not(.is-handover) #stage-cue-sheet-view-print,.cue-column-options{display:none!important}#ros-cue-pages{width:100%;overflow:auto;padding:4px;--q-font:${p.font}pt;--q-bg:${p.ink==='black'?'#232421':'#fff'};--q-ink:${p.ink==='black'?'#eee9df':'#25352f'}}#ros-cue-pages .q-slot{position:relative;margin-bottom:8px}#ros-cue-pages .q-page{transform-origin:top left}#stage-cue-sheet-content.q-paper-source{position:absolute;left:-100000px;visibility:hidden;width:1000px}#stage-cue-sheet-view{overflow:auto}#stage-cue-sheet-view-bar{flex:none}#stage-cue-sheet-content .cue-sheet-paper{width:${p.format==='free'&&p.freeWidth?p.freeWidth+'px':'auto'};max-width:none;background:${p.ink==='black'?'#232421':'#fff'};color:${p.ink==='black'?'#eee9df':'#25352f'};font-size:${p.font}pt;padding:8px}#stage-cue-sheet-content .cue-sheet-paper :is(h1,p,th,td,input,select,span,footer){color:inherit!important;background:transparent!important}#stage-cue-sheet-content .cue-sheet-paper :is(table,th,td,input,select){font-size:inherit!important}`;
+    const p=prefs();
+    const paperBackground=p.ink==='black'?'#232421':'#fff';
+    style.textContent=paperCSS(p.orientation)+`#stage-cue-sheet-view-a4,#stage-cue-sheet-view:not(.is-handover) #stage-cue-sheet-view-orient,#stage-cue-sheet-view-one-page,#stage-cue-sheet-view:not(.is-handover) #stage-cue-sheet-view-print,.cue-column-options{display:none!important}#ros-cue-pages{width:100%;overflow:auto;padding:4px;--q-font:${p.font}pt;--q-bg:${paperBackground};--q-ink:${p.ink==='black'?'#eee9df':'#25352f'}}#ros-cue-pages .q-slot{position:relative;margin-bottom:8px}#ros-cue-pages .q-page{transform-origin:top left}#stage-cue-sheet-content.q-paper-source{position:absolute;left:-100000px;visibility:hidden;width:1000px}#stage-cue-sheet-view{overflow:auto}#stage-cue-sheet-view-bar{flex:none}#stage-cue-sheet-content .cue-sheet-paper{width:${p.format==='free'&&p.freeWidth?p.freeWidth+'px':'auto'};max-width:none;background:${paperBackground};color:${p.ink==='black'?'#eee9df':'#25352f'};font-size:${p.font}pt;padding:8px}#stage-cue-sheet-content .cue-sheet-paper :is(h1,p,th,td,input,select,span,footer){color:inherit!important;background:transparent!important}#stage-cue-sheet-content .cue-sheet-paper :is(table,th,td,input,select){font-size:inherit!important}`;
+    if(p.format==='free'){
+      // The table can extend beyond the article, and sticky cells pass over body text.
+      const performerTable='#stage-cue-sheet-content > .cue-sheet-paper[data-cue-sheet-kind="performer"] .cue-sheet-table';
+      style.textContent+=`@media screen {
+        ${performerTable},
+        ${performerTable} tr:not(.cue-sheet-section-row) > th:first-child {
+          background-color:${paperBackground}!important;
+        }
+        ${performerTable} thead th {
+          background-color:${paperBackground}!important;
+          overflow-wrap:anywhere;
+        }
+        /* Keep the sticky heading above the resize handles of passing columns. */
+        ${performerTable} thead th:first-child {
+          z-index:4;
+        }
+      }`;
+    }
     output.hidden=false;output.dataset.ready='false';output.replaceChildren();const snapshot=cleanClone(article),original=snapshot.querySelector('table');if(!original)return;
     const header=snapshot.querySelector('header'),children=[...snapshot.children],at=children.indexOf(original),before=children.slice(0,at).filter(n=>n!==header),after=children.slice(at+1);
     const allHeads=[...original.querySelectorAll('thead th')],master=article.dataset.cueSheetKind==='master',performer=article.dataset.cueSheetKind==='performer';let cap=p.orientation==='portrait'?8:12;
@@ -437,7 +480,10 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,onFallback=()=>{},tex
       if(!ok||!canPrint(job)||state!=='ready')return false;
       const p=prefs();
       win.document.open();win.document.write('<!doctype html><html data-gamma-print-orientation="'+p.orientation+'"><head><meta charset="utf-8"><title></title><style>'+paperCSS(p.orientation)+'body{margin:0}.q-page{--q-font:'+p.font+'pt;transform:none!important}</style></head><body>'+[...output.querySelectorAll('.q-page')].map(page=>{const c=page.cloneNode(true);c.style.removeProperty('transform');return c.outerHTML;}).join('')+'</body></html>');
-      win.document.close();win.document.title=source.querySelector('h1')?.textContent||'Q';win.focus();
+      win.document.close();win.document.title=source.querySelector('h1')?.textContent||'Q';
+      // The popup is closed by the finally block below when printing stops here.
+      if(printedHeadingsLeavePaper(win.document))throw Error(text('列の見出しが長く、紙に収まりません。短くするか、用紙を横にしてください'));
+      win.focus();
       if(!canPrint(job))return false;
       win.print();pendingPrints.delete(job);
       parent.SHOSAI_STAGE_CUE_SHEET_HOST.printOpened();return true;
@@ -475,7 +521,7 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,onFallback=()=>{},tex
   const lite=bridge?.edition?.()==="lite";
   const readOnlyPaper=()=>Boolean(parent.SHOSAI_STAGE_CUE_SHEET_HOST?.readOnly?.());
   const expiredLitePaper=()=>bridge?.expiredLite?.()===true;
-  if(runOnly||lite){document.body.classList.add(lite?"lite-paper":"run-paper");const css=document.createElement("link");css.rel="stylesheet";css.href="../run.css?v=20261216-v0427";if(lite)css.media="screen";document.head.append(css);}
+  if(runOnly||lite){document.body.classList.add(lite?"lite-paper":"run-paper");const css=document.createElement("link");css.rel="stylesheet";css.href="../run.css?v=20261217-v0428";if(lite)css.media="screen";document.head.append(css);}
   if(!bridge){document.body.textContent="舞台スケッチγの進行表タブから開いてください。";return;}
   let packet;try{packet=bridge.read();}catch(error){document.body.textContent=error.message;return;}
   let token=packet.token,syncing=true;
@@ -2072,6 +2118,57 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,onFallback=()=>{},tex
     }
     if(railScrollTop!==null)cueRailScroller().scrollTop=railScrollTop;
   }
+  function watchPerformerCueScroll(doc){
+    const source=doc.getElementById('stage-cue-sheet-content');
+    if(!source)return;
+    const {ResizeObserver,MutationObserver}=doc.defaultView;
+    let table=null;
+    function syncFocus(){
+      const canScroll=table&&!source.classList.contains('q-paper-source')&&
+        source.clientWidth>0&&source.scrollWidth>source.clientWidth;
+      if(canScroll){
+        source.setAttribute('tabindex','0');
+        source.setAttribute('role','region');
+        source.setAttribute('aria-labelledby','stage-cue-sheet-view-title');
+      }else{
+        source.removeAttribute('tabindex');
+        source.removeAttribute('role');
+        source.removeAttribute('aria-labelledby');
+      }
+    }
+    const resize=new ResizeObserver(syncFocus);
+    function syncTable(){
+      const next=source.querySelector(':scope > .cue-sheet-paper[data-cue-sheet-kind="performer"]')
+        ?.querySelector('.cue-sheet-table')??null;
+      if(table!==next){
+        if(table)resize.unobserve(table);
+        table=next;
+        if(table)resize.observe(table);
+      }
+      syncFocus();
+    }
+    function scrollPerformerCueWithKey(event){
+      if(event.target!==source||doc.activeElement!==source||source.tabIndex!==0||
+        event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      const max=source.scrollWidth-source.clientWidth;
+      if(max<=0)return;
+      const step=40;
+      let left;
+      switch(event.key){
+        case 'ArrowLeft': left=source.scrollLeft-step;break;
+        case 'ArrowRight': left=source.scrollLeft+step;break;
+        case 'Home': left=0;break;
+        case 'End': left=max;break;
+        default: return;
+      }
+      event.preventDefault();
+      source.scrollTo({left:Math.max(0,Math.min(max,left)),behavior:'instant'});
+    }
+    source.addEventListener('keydown',scrollPerformerCueWithKey);
+    resize.observe(source);
+    new MutationObserver(syncTable).observe(source,{childList:true,attributeFilter:['class']});
+    syncTable();
+  }
   function mountCueFrame(){
     cueFrame.addEventListener("load",()=>{
       const doc=cueFrame.contentDocument;if(cueMounted||!doc?.getElementById("gamma-cuesheet-workspace"))return;
@@ -2121,6 +2218,12 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,onFallback=()=>{},tex
         #gamma-cuesheet-workspace .stage-cue-sheet-view-bar{flex-wrap:wrap}
         @media screen {
           body::before{background:none}
+          /* Let the existing themed scrollbar render even when the OS uses auto-hiding bars. */
+          html[data-stage-skin] #stage-cue-sheet-content:not(.q-paper-source):has(> .cue-sheet-paper[data-cue-sheet-kind="performer"]){
+            scrollbar-width:auto;
+            scrollbar-color:auto;
+          }
+          #stage-cue-sheet-content[tabindex="0"]:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
           ${readonlyMaster},
           ${readonlyMaster} :is(body,#gamma-cuesheet-workspace,#stage-cue-sheet-modal,.stage-cue-sheet-body,#stage-cue-sheet-view){
             height:auto;overflow:visible;
@@ -2131,6 +2234,7 @@ window.ROSCuePaper={create({doc,settings,columns,onColumns,onFallback=()=>{},tex
         }`;
       doc.head.append(style);
       cueMounted=cueHost.mount(doc.getElementById("gamma-cuesheet-workspace"));
+      if(cueMounted&&doc.defaultView)watchPerformerCueScroll(doc);
       doc.addEventListener("keydown",event=>{
         if(event.isComposing)return;
         if(event.key==="Escape"&&!event.target.matches("input,textarea,select,[contenteditable=true]")){event.preventDefault();if(cueHost.readOnly())parent.GAMMA_WORKSPACE.normal();else{showRunOfShow();$("cue-performer").focus({preventScroll:true});}}

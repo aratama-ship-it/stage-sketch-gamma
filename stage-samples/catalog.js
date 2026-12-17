@@ -12,7 +12,7 @@ const index = [
     "description": "",
     "type": "cued",
     "rawBytes": 1005076,
-    "url": "./stage-samples/romeo-juliet-cued.json?v=20261216-v0427"
+    "url": "./stage-samples/romeo-juliet-cued.json?v=20261217-v0428"
   },
   {
     "id": "romeo-juliet-rj-second-v1",
@@ -24,7 +24,7 @@ const index = [
     "description": "",
     "type": "second",
     "rawBytes": 1537790,
-    "url": "./stage-samples/romeo-juliet-second.json?v=20261216-v0427"
+    "url": "./stage-samples/romeo-juliet-second.json?v=20261217-v0428"
   },
   {
     "id": "midsummer-rehearsal-v1",
@@ -36,7 +36,7 @@ const index = [
     "description": "γの機能を一通り見せる28シーン。職人たちの芝居づくり。",
     "type": "second",
     "rawBytes": 1877273,
-    "url": "./stage-samples/midsummer-rehearsal.json?v=20261216-v0427"
+    "url": "./stage-samples/midsummer-rehearsal.json?v=20261217-v0428"
   },
   {
     "id": "gamma-feature-test-v48-standard26",
@@ -47,8 +47,8 @@ const index = [
     "branchReason": "",
     "description": "",
     "type": "fixture",
-    "rawBytes": 795369,
-    "url": "./stage-samples/feature-test-show.json?v=20261215-int131",
+    "rawBytes": 795292,
+    "url": "./stage-samples/feature-test-show.json?v=20261217-int159",
     "audioFiles": {
       "ft-track-b": "./stage-samples/audio/test-count-120bpm.m4a"
     }

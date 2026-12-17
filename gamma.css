@@ -106,6 +106,51 @@ body[data-gamma-workspace="cuesheet"].stage-timeline-expanded:not(.stage-fullscr
 #gamma-cuesheet-workspace #stage-cue-sheet-view:not([hidden]) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 #gamma-cuesheet-workspace .stage-cue-sheet-view-bar { flex: 0 0 auto; }
 #gamma-cuesheet-workspace .stage-cue-sheet-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.cue-quick-change {
+  flex: none;
+  margin-block-end: var(--gamma-gap);
+  padding-inline: var(--gamma-gap);
+  background: var(--desk);
+  color: var(--milk);
+  font-size: var(--fs-4);
+  line-height: 1.5;
+}
+.cue-quick-change summary {
+  align-content: center;
+  min-height: var(--ctrl-lg);
+  cursor: pointer;
+  font-weight: 600;
+}
+.cue-quick-change-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gamma-gap);
+  padding-block-end: var(--gamma-gap);
+}
+.cue-quick-change-row label {
+  display: flex;
+  align-items: center;
+  gap: var(--gamma-gap);
+  max-width: 100%;
+}
+.cue-quick-change .stage-text-input {
+  width: auto;
+  min-width: 0;
+  min-height: var(--ctrl-md);
+  margin: 0;
+  font-size: inherit;
+}
+.cue-quick-change select { max-width: min(30ch, 40vi); }
+.cue-quick-change input { max-width: 9ch; }
+#cue-quick-change-result[data-state="surplus"] { color: var(--moss); }
+#cue-quick-change-result:is([data-state="shortage"], [data-state="invalid"]) { color: var(--danger); }
+@media (pointer: coarse) {
+  #gamma-cuesheet-workspace .cue-quick-change .stage-text-input { min-height: var(--ctrl-lg); }
+}
+@media print {
+  .cue-quick-change { display: none; }
+}
 /* The Q-sheet iframe has its own viewport, including in the phone viewer. */
 @media screen and (max-width: 899px) {
   @supports (-webkit-touch-callout: none) or (-webkit-hyphenate-limit-after: 2) {
@@ -1511,6 +1556,46 @@ html:not(.stage-pwa-tablet):not(.stage-phone-viewer) .stage-sketch-head:has(#sta
 .stage-surface-dialog footer button {width:auto;flex:0 0 auto;white-space:nowrap;min-width:76px;text-align:center}
 
 .stage-modal.stage-surface-dialog {transform:none;inset:0;margin:auto;position:fixed;height:fit-content}
+
+#stage-costume-view-open:not([hidden]) {
+  flex: 0 0 auto;
+  min-height: var(--ctrl-lg);
+  font-size: var(--fs-4);
+  color: var(--milk);
+  border-color: var(--edge-control);
+}
+#stage-costume-view {
+  box-sizing: border-box;
+  width: min(var(--gamma-dialog-lg), calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: var(--gamma-gap);
+  font-size: var(--fs-4);
+}
+#stage-costume-view .stage-modal-head { padding: 0 0 var(--gamma-gap); }
+#stage-costume-view .stage-modal-head button {
+  min-width: var(--ctrl-lg);
+  min-height: var(--ctrl-lg);
+  padding: 0;
+  border-color: var(--edge-control);
+}
+.stage-costume-view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gamma-gap);
+  padding-block: var(--gamma-gap);
+}
+.stage-costume-view-controls label { display: grid; gap: var(--gamma-gap); flex: 1 1 14em; min-width: 0; }
+#stage-costume-view .stage-costume-view-controls select {
+  min-width: 0;
+  min-height: var(--ctrl-md);
+  padding: 0 var(--gamma-gap);
+  border-color: var(--edge-control);
+}
+.stage-costume-view-result { margin: 0; }
+.stage-costume-view-result figcaption { margin-bottom: var(--gamma-gap); }
+.stage-costume-view-result p { margin: 0; }
+.stage-costume-view-result p:not([hidden]) { padding: var(--gamma-gap); border: 1px solid var(--line-dark); }
+.stage-costume-view-result canvas:not([hidden]) { display: block; width: 100%; height: auto; }
 
 /* N-29: keep the newly added timeline cue visible without motion. */
 .stage-timeline-cue.is-just-added{outline:3px solid var(--brass,#c7ad67);outline-offset:2px;z-index:3}

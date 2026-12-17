@@ -2,16 +2,30 @@
  * 言語: ?lang=ja|en が最優先 → アプリの言語設定（localStorage gamma:shosai-stage-lang。ja 以外は英語版）→ 日本語。
  * 本文: 日本語は content/NN-*.js、英語は content/en/NN-*.js（節の id は両方で同じ＝#リンクがそのまま通じる）。
  * FILES の並びが部の順番（tools/check.mjs もこの配列を読む）。 */
-window.MANUAL_LANG = (function () {
+function manualLanguage() {
   const q = new URLSearchParams(location.search).get("lang");
   if (q === "ja" || q === "en") return q;
   try { const v = localStorage.getItem("gamma:shosai-stage-lang"); if (v) return v === "ja" ? "ja" : "en"; } catch (_) {}
   return "ja";
-})();
-document.documentElement.lang = window.MANUAL_LANG;
-// The app booklet builder and Mac bundler also read this chapter list from index.html.
-const FILES = JSON.parse(document.getElementById("manual-chapter-files").textContent.match(/\[[^\]]*\]/)[0]);
-(async function load() {
+}
+
+function loadRehearsalEditions() {
+  // Read the app's release settings in a worker so its editor and licence bootstraps stay idle.
+  const src = document.currentScript?.src;
+  if (!src || typeof Worker !== "function") return null;
+  let worker;
+  try { worker = new Worker(src); } catch (_) { return null; }
+  return new Promise(resolve => {
+    worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
+    worker.onerror = () => { worker.terminate(); resolve([]); };
+  });
+}
+
+async function loadBooklet() {
+  const rehearsalConfig = loadRehearsalEditions();
+  document.documentElement.lang = window.MANUAL_LANG = manualLanguage();
+  // The app booklet builder and Mac bundler also read this chapter list from index.html.
+  const FILES = JSON.parse(document.getElementById("manual-chapter-files").textContent.match(/\[[^\]]*\]/)[0]);
   window.MANUAL_PAGES_TRIAL = location.hostname === 'aratama-ship-it.github.io'
     && location.pathname.startsWith('/stage-sketch-gamma/');
   if (!window.MANUAL_PAGES_TRIAL && !window.GAMMA_MAC_GUIDANCE) {
@@ -41,15 +55,22 @@ const FILES = JSON.parse(document.getElementById("manual-chapter-files").textCon
   const complete = !failedFiles.length && helpersReady && chapterCount === expectedChapters;
   const detail = { complete, failedFiles, helpersReady, chapterCount, expectedChapters };
   if (!complete) console.error("Incomplete booklet content", detail);
+  const rehearsalEditions = rehearsalConfig ? await rehearsalConfig : [];
+  window.addEventListener("manual-ready", () => renderBooklet(rehearsalEditions), { once: true });
   window.dispatchEvent(new CustomEvent("manual-ready", { detail }));
-})();
+}
 
 /* 器のふるまい: 目次・検索・深いリンク・図の拡大。文章は content/*.js から。 */
-window.addEventListener("manual-ready", function () {
+function renderBooklet(rehearsalEditions) {
   "use strict";
   if (!window.MANUAL?.chapters?.length) return;
   const edition = window.GAMMA_MANUAL_SCOPE.normalize(new URLSearchParams(location.search).get('edition'));
-  const M = { ...window.MANUAL, chapters: window.GAMMA_MANUAL_SCOPE.chaptersFor(window.MANUAL.chapters, edition) };
+  let chapters = window.GAMMA_MANUAL_SCOPE.chaptersFor(window.MANUAL.chapters, edition);
+  if (!rehearsalEditions.includes(edition ?? "studio")) {
+    const rehearsalSections = new Set(["rehearsal-tab", "new-03-field"]);
+    chapters = chapters.map(ch => ({ ...ch, sections: ch.sections.filter(sec => !rehearsalSections.has(sec.id)) }));
+  }
+  const M = { ...window.MANUAL, chapters };
   const LANG = window.MANUAL_LANG === "en" ? "en" : "ja";
   const UI = {
     ja: { skip: "本文へ", toc: "目次", tocWidth: "目次の幅", sideClose: "✕ 目次を閉じる", title: "使いかたの冊子", openAll: "すべて開く", closeAll: "すべて閉じる",
@@ -357,7 +378,7 @@ window.addEventListener("manual-ready", function () {
     }));
   }
   const p = new URLSearchParams(location.search).get("q"); if (p) { findEl.value = p; renderResults(p); }
-});
+}
 
 function setupManualTocResize(handle) {
   if (!handle) return;
@@ -449,4 +470,14 @@ function setupManualTocResize(handle) {
   refreshWidth();
   // After initialization the screen media query alone controls visibility.
   handle.hidden = false;
+}
+
+if (typeof window === "undefined") {
+  importScripts("../gamma-editions.js?v=20261217-v0428");
+  const { RELEASE_FEATURES, EDITIONS } = self.GAMMA_EDITIONS;
+  self.postMessage(RELEASE_FEATURES.rehearsal
+    ? Object.keys(EDITIONS).filter(edition => EDITIONS[edition].tabs.includes("rehearsal"))
+    : []);
+} else {
+  loadBooklet();
 }

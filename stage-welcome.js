@@ -5,14 +5,14 @@
   if (!root) return;
   const skins = {dark:'warm-black', blue:'blue-black', light:'paper-light'};
   let payload = null, selected = 0, revision = 0, previousFocus = null, editorInert = false;
-  let update = null, locale = 'ja', renderedLocale = null;
+  let update = null, updateRevision = 0, locale = 'ja', renderedLocale = null;
   let welcomeStyle;
   function loadWelcomeStyle() {
     if (!welcomeStyle) {
       welcomeStyle = new Promise((resolve, reject) => {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'stage-welcome.css?v=20261216-v0427';
+        link.href = 'stage-welcome.css?v=20261217-v0428';
         link.onload = resolve;
         link.onerror = () => {
           link.remove();
@@ -257,6 +257,7 @@
       ids.add(item.id);
     }
     const token = ++revision, wasHidden = root.hidden, hadFocus = root.contains(document.activeElement);
+    const requestedUpdateRevision = updateRevision;
     // At start-up the shell asks for the welcome before the page has applied its stored language (<html lang> is
     // still the markup default), and the language pack below loads asynchronously. Remember the page language this
     // request was made against: when the page changed it meanwhile, the page's language wins. Writing the older one
@@ -283,7 +284,10 @@
     const oldId = wasHidden ? null : payload?.recent[selected]?.id;
     payload = {...input, recent:input.recent.map(item => ({...item}))};
     selected = Math.max(0,payload.recent.findIndex(item => item.id === oldId));
-    update = input.update && typeof input.update.version === 'string' ? {...input.update} : null;
+    // Keep any native notice or dismissal that arrived while this request was loading.
+    if (requestedUpdateRevision === updateRevision) {
+      update = input.update && typeof input.update.version === 'string' ? {...input.update} : null;
+    }
     if (!pageChanged) document.documentElement.lang = locale;
     const skin = skins[input.skin] || input.skin;
     if (['warm-black','blue-black','paper-light'].includes(skin)) document.documentElement.dataset.stageSkin = skin;
@@ -300,6 +304,7 @@
     if (root.contains(document.activeElement)) previousFocus?.focus?.({preventScroll:true});
   }
   function nativeUpdate(value) {
+    ++updateRevision;
     locale = document.documentElement.lang || locale;
     update = value && typeof value.version === 'string'
       && (value.kind !== 'olderCopy' || typeof value.location === 'string' && value.location)

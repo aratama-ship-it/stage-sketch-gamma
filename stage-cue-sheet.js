@@ -233,6 +233,138 @@
     });
   }
 
+  // A cue becomes an exit or entrance only when the performer sheet's user selects it.
+  function quickChangeCueOptions(project, helpers) {
+    const D = root.STAGE_TIME_DOMAIN;
+    if (!D) return [];
+    const domain = D.resolve(project);
+    if (domain.config && !domain.valid) return [];
+    const numbers = sceneNumberMap(project.scenes);
+    return cuePresentations(project, helpers).flatMap(cue => {
+      const localSeconds = cue.sectionId ? cue.atSeconds : cue.offsetSeconds;
+      if (cue.kind !== "timeline" || cue.positionUnspecified || !Number.isFinite(localSeconds) || localSeconds < 0) return [];
+      const position = D.cuePosition(domain, cue);
+      if (!position || !Number.isFinite(position.seconds) || position.seconds < 0 || position.seconds >= domain.duration) return [];
+      const scene = numbers.get(position.sceneId);
+      if (!scene) return [];
+      return [{ id: cue.id, seconds: position.seconds, scene, clock: D.clock(position.seconds),
+        label: [cue.displayName, cue.memo?.split("\n", 1)[0]].filter(Boolean).join(" · ") }];
+    }).sort((a, b) => a.seconds - b.seconds);
+  }
+
+  function quickChangeResult(exit, entrance, required, badInput = false) {
+    const input = required.trim();
+    const seconds = Number(input);
+    const invalid = badInput || Boolean(input && (!Number.isFinite(seconds) || seconds <= 0));
+    if (!Number.isFinite(exit) || !Number.isFinite(entrance) || entrance <= exit) {
+      return { state: "time", invalid };
+    }
+    // The stored stage clock uses tenths. Avoid subtraction noise when both
+    // endpoints are tenths, while retaining precision for formation timings.
+    const ticks = [exit, entrance].map(value => Math.round(value * 10));
+    const onTicks = [exit, entrance].every((value, index) => (
+      Math.abs(value - ticks[index] / 10) <= Number.EPSILON * Math.max(1, Math.abs(value))
+    ));
+    const tickDifference = ticks[1] - ticks[0];
+    const available = onTicks && tickDifference > 0 ? tickDifference / 10 : entrance - exit;
+    if (!input || invalid) return { state: "empty", invalid, available };
+    const difference = available - seconds;
+    return { state: difference > 0 ? "surplus" : difference < 0 ? "shortage" : "exact",
+      invalid, available, difference };
+  }
+
+  function createQuickChangePanel(host, getProject, helpers) {
+    const { ownerDocument: doc } = host;
+    const t = key => translate(helpers, key);
+    const panel = doc.createElement("details");
+    panel.className = "cue-quick-change";
+    panel.dataset.noI18n = "";
+    panel.innerHTML = `<summary></summary>
+      <div class="cue-quick-change-row">
+        <label><span></span><select class="stage-text-input"></select></label>
+        <span aria-hidden="true">→</span>
+        <label><span></span><select class="stage-text-input"></select></label>
+        <span data-available role="status"></span>
+      </div>
+      <div class="cue-quick-change-row">
+        <label><span></span><input class="stage-text-input" type="number" step="any" inputmode="decimal"
+          aria-describedby="cue-quick-change-result"></label>
+        <span id="cue-quick-change-result" role="status"></span>
+      </div>`;
+    const selects = [...panel.querySelectorAll("select")];
+    const input = panel.querySelector("input");
+    const available = panel.querySelector("[data-available]");
+    const result = panel.querySelector("#cue-quick-change-result");
+    let cues = new Map(), optionSignature = "";
+
+    function renderResult() {
+      const [exit, entrance] = selects.map(select => cues.get(select.value)?.seconds);
+      const check = quickChangeResult(exit, entrance, input.value, input.validity.badInput);
+      const amount = value => {
+        const formatted = new Intl.NumberFormat(helpers.language(), { maximumFractionDigits: 1 });
+        return value < 0.05 ? `<${formatted.format(0.1)}` : formatted.format(value);
+      };
+      const setText = (element, value) => { if (element.textContent !== value) element.textContent = value; };
+      setText(available, check.state === "time"
+        ? (selects.every(select => select.value) ? t("時刻を要確認") : "")
+        : t("使える秒数 {seconds}秒").replace("{seconds}", amount(check.available)));
+      const messages = { surplus: "{seconds}秒余り", exact: "ちょうど（余裕0秒）", shortage: "{seconds}秒不足" };
+      setText(result, check.invalid ? t("0より大きい秒数を入れてください。")
+        : messages[check.state] ? t(messages[check.state]).replace("{seconds}", () => amount(Math.abs(check.difference))) : "");
+      result.dataset.state = check.invalid ? "invalid" : check.state;
+      input.setAttribute("aria-invalid", String(check.invalid));
+    }
+
+    function refresh() {
+      panel.querySelector("summary").textContent = t("裏回り・着替え");
+      panel.querySelectorAll("label > span").forEach((label, index) => {
+        label.textContent = t(["ハケ", "次の出", "必要秒（裏回り＋着替え）"][index]);
+      });
+      if (!panel.open) return;
+      const options = quickChangeCueOptions(getProject(), helpers);
+      cues = new Map(options.map(cue => [cue.id, cue]));
+      const choices = options.map(cue => [cue.id, t("シーン {number}／{detail}")
+        .replace("{number}", cue.scene).replace("{detail}", () => `${cue.clock} · ${cue.label}`)]);
+      const placeholder = t("選択");
+      const timeWarning = t("時刻を要確認");
+      const missing = selects.map(select => select.value && !cues.has(select.value) ? select.value : "");
+      const signature = JSON.stringify([placeholder, timeWarning, choices, missing]);
+      if (signature !== optionSignature) {
+        for (const select of selects) {
+          const selected = select.value;
+          const entries = [["", placeholder], ...choices];
+          if (selected && !cues.has(selected)) entries.push([selected, timeWarning]);
+          select.replaceChildren(...entries.map(([value, label]) => {
+            const option = doc.createElement("option");
+            option.value = value;
+            option.textContent = label;
+            return option;
+          }));
+          select.value = selected;
+        }
+        optionSignature = signature;
+      }
+      renderResult();
+    }
+
+    panel.addEventListener("toggle", () => {
+      if (panel.open) refresh();
+      else {
+        selects.forEach(select => select.replaceChildren());
+        optionSignature = "";
+        cues.clear();
+        input.value = "";
+        available.textContent = result.textContent = "";
+        input.removeAttribute("aria-invalid");
+      }
+    });
+    panel.addEventListener("change", refresh);
+    input.addEventListener("input", renderResult);
+    host.before(panel);
+    refresh();
+    return { panel, refresh };
+  }
+
   // Build a single undoable registration without mutating the source project.
   // Pin legacy ordinal links before inserting, so their light settings stay attached.
   function registerTimelineLightCue(project, cue, sourceDesign, lxId) {
@@ -1056,6 +1188,9 @@ html, body { margin: 0; padding: 0; color: #1c1a17; background: #fff; font-famil
   }
 
   root.SHOSAI_CUE_SHEET = Object.freeze({
+    createQuickChangePanel,
+    quickChangeCueOptions,
+    quickChangeResult,
     lightCueDisplayMap,
     lightCueSeekTarget,
     lightCueLink,

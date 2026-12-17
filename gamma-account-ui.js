@@ -42,8 +42,19 @@ function translate() {
   if(view==='admin') {showInsider();showInsiderAudit();showIntake();showBillingHolds();}
 }
 function showDeadline() {
-  const node = document.getElementById('deadline'); node.hidden = false;
-  node.textContent = copy('deadline') + ': ' + new Date(meta.expiresAt).toISOString().replace('T',' ').replace('.000Z',' UTC');
+  const node = document.getElementById('deadline');
+  const {expiresAt} = meta;
+  const date = new Date(Number.isFinite(expiresAt) ? expiresAt : NaN);
+  node.hidden = Number.isNaN(date.getTime());
+  if (node.hidden) {
+    node.textContent = '';
+    return;
+  }
+  const formatted = new Intl.DateTimeFormat(locale, {
+    year:'numeric', month:'numeric', day:'numeric',
+    hour:'numeric', minute:'2-digit', timeZoneName:'short',
+  }).format(date);
+  node.textContent = copy('deadline') + ': ' + formatted;
 }
 document.getElementById('language').addEventListener('change',event => {locale = accountLocale(event.target.value);translate();});
 document.querySelectorAll('[data-toggle]').forEach(button => button.addEventListener('click',() => {
@@ -428,7 +439,7 @@ document.querySelectorAll('form').forEach(form => form.addEventListener('submit'
     path = action==='email-confirm'?'/account/email-confirm':view==='reset'?'/account/reset':'/account/setup';
     body = {...link,generation:meta.generation,...(action==='redeem'?{password:data.password,confirmation:data.confirmation}:{})};
     if (meta.needsUserId && action === 'redeem') body.userId = data.userId;
-    success = action==='email-confirm'?'emailChanged':'changed';
+    success = action==='email-confirm'?'emailChanged':view==='reset'?'changed':'setupDone';
   } else if (action === 'purchase-claim') {
     if (!link || !claimTarget) return message(pageStatus,'claimUnavailable',true);
     path='/account/purchase-claim';body=link;

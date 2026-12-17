@@ -32,6 +32,34 @@
 
   const TEXT = {
 
+    "演者のQシートに「裏回り・着替え」を追加しました。ハケと次の出のキューを選び、裏回りと着替えに必要な秒数を入れると、余りや不足が分かります。": "Each performer’s Q sheet now has a “Backstage crossover & quick change” panel. Choose the exit and next entrance cues and enter the time you need for crossing backstage and changing to see how many seconds you have to spare or are short.",
+
+    "演者のQシートを自由な幅で表示するとき、横に送っても固定した列や右端の見出しが読みやすくなりました。表を選ぶと、左右の矢印キーや Home／End でも横に送れます。": "When you view a performer’s Q sheet at a custom width, the fixed column and headings at the right edge stay legible as you scroll sideways. With the table focused, you can also scroll with the left and right arrow keys or Home and End.",
+
+    "Qシートの印刷で、列の見出しが紙の右にはみ出すと、印刷を止めて知らせます。知らせが出たら、見出しを短くするか、用紙を横にして試せます。": "If a column heading extends past the right edge of the paper, printing the Q sheet stops and shows a message. Shorten the heading or switch to landscape orientation and try again.",
+
+    "正面図の「衣装の見え方」で、見る席と照明キューを選び、その明かりで衣装がどう見えるかを確認できます。動く照明キューや正面図で表示できない席を選んだときは、理由が表示されます。": "In the front view, use “Costume visibility” to choose a viewing seat and a lighting cue and see how the costume looks under that lighting. If you select a moving lighting cue or a seat that the front view cannot show, a message explains why.",
+
+    "狭い画面で照明の「詳細」を開くと、マウス操作でも左右の欄が縦に並びます。": "On narrow screens, the Details panels in lighting stack vertically, including when you use a mouse.",
+
+    "舞台の印刷で「印刷に含める項目」の文字の大きさをそろえました。項目を外すと、その項目の分だけ隙間が詰まります。": "The “Items to print” controls use a consistent text size when you print the stage. Turning off an item closes the space left by that item.",
+
+    "舞台の印刷プレビューで、正面図か平面図を一つだけ載せるときも、図の枠が紙に収まるようになりました。": "When only one stage view is included in the stage print preview, its frame now fits on the paper. This applies to both the front view and the plan view.",
+
+    "進行表のA4表示では、紙が収まる幅の窓で紙面が中央にそろいます。窓が狭いときも、紙の左端から確認できます。": "In the Run of show’s A4 view, the page sits in the centre when the window is wide enough. You can still see the page from its left edge in a narrow window.",
+
+    "ショーのファイルを読み込む前に、今のショーとファイルの版、どちらかにだけあるシーン、立ち位置が変わった駒を確認できます。内容が違うショーで置き換え、前の版がショー一覧に保存された場合は、その名前もお知らせします。": "Before importing a show file, you can see the versions of the current show and the file, scenes found on only one side, and which pieces have changed positions. If you replace a show with different contents and the previous version is saved in All shows, the message also gives its name.",
+
+    "ショーの控えは、保存の完了を確認できたときに、最終書き出しの記録を更新します。ブラウザからダウンロードを始めた時点では、保存を案内します。": "The record of your last show backup export updates when the save can be confirmed. When the browser starts a download, you see a message asking you to save the file if prompted.",
+
+    "AIの下書きが選んだ時間の許容範囲を外れると、その差が何秒か表示します。許容範囲の端にちょうど収まるときの誤った警告も直しました。": "When an AI draft falls outside the allowed duration range, the warning says by how many seconds. Drafts exactly on the boundary of the allowed range no longer show a false warning.",
+
+    "招待からアカウントを初めて設定したときは、設定の完了と次のログインを案内します。招待リンクの有効期限は、選んだ言語と端末の時間帯に合わせて表示します。": "When you set up an account for the first time from an invitation, the message confirms setup and asks you to sign in. The invitation link expiry is shown in your selected language and your device’s time zone.",
+
+    "古い Mac 版の更新案内から開くページに、公式のダウンロードページへの案内を用意しました。自動で移動するほか、リンクからすぐ開けます。": "The page opened by older Mac update notices now guides you to the official download page. It redirects automatically, or you can follow the link straight away.",
+
+    "リハーサル機能を使えない版では、説明書でその機能を案内する二つの節を外しました。": "In editions where rehearsal features are unavailable, the manual hides the two sections that describe them.",
+
     "タッチ操作の狭い画面でも、照明の上部のボタンが重ならず押しやすくなりました。「かんたん」「詳細」の両方に対応しています。": "The lighting toolbar buttons are easier to tap on narrow touchscreens and no longer overlap. This applies to both Simple and Details.",
 
     "舞台の印刷画面は最初にA4縦で開き、用紙全体が窓に収まるように表示します。開き直すと前回の用紙の向きで表示され、ブラウザが許す場合は向きごとの窓の大きさも戻ります。": "The stage print window opens in A4 portrait the first time and fits the whole sheet in the window. Reopening it restores the last page orientation and, if your browser allows it, the last window size for that orientation.",
@@ -5019,7 +5047,7 @@
     [/^(.+)には映す面がありません。奥も客席です。$/, "$1 has no projection surface. The back is audience too."],
     [/^(.+)を組みました（明かり(\d+)個）。個々の明かりはあとから自由に動かせます。$/, "Built $1 ($2 lights). Each light can be moved freely afterwards."],
     [/^旧ベータ照明の変換結果は、新しいショーとしてだけ開けます。$/, "A converted legacy beta lighting project can only be opened as a new show."],
-    [/^(.+)（(.+)）を読み込み、ショー一覧へ保存しました。$/, "Loaded $1 ($2) and saved it to the show list."],
+    [/^(.+)（(.+)）を読み込み、ショー一覧へ保存しました。$/, "Loaded $1 ($2) and saved it to All shows."],
     [/^([^:：（）]+)（([^（）]+)）$/, "$1 ($2)"],
     // 広い網は最後
     [/^(.+)を(.+)にしました。$/, "$1 is now $2."],
@@ -5927,6 +5955,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "現在の表をA4紙面で印刷・PDF保存します。": "Print the current table on A4 or save it as PDF.",
   "印刷画面を開けませんでした。": "Could not open the print window.",
   "印刷用のスタイルを読み込めませんでした。": "Could not load the print styles.",
+  "列の見出しが長く、紙に収まりません。短くするか、用紙を横にしてください": "The column headings are too long to fit on the page. Shorten them or switch to landscape orientation.",
   "控え: 最終 ○日前": "Backup: last exported ○ days ago",
   "控えを書き出してください": "Please export a backup",
   "このショーは ○日間開かれていません。ブラウザ内の保存は消えることがあります。いま控えを書き出しておくと安全です。": "This show has not been opened for ○ days. Data saved in the browser may disappear. Exporting a backup now helps keep it safe.",
@@ -8533,7 +8562,7 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "選んだ条件と違う所があります。このまま開くこともできます。": "Some details differ from your selections. You can still open the draft.",
   "選んだ条件と違う所はありません。": "There are no differences from your selections.",
   "会場: 選んだのは {a}、案は {b}": "Venue: you selected {a}, the draft uses {b}",
-  "全体の時間: 選んだのは {a} 分、案は {m} 分 {s} 秒": "Total duration: you selected {a} min, the draft runs {m} min {s} sec",
+  "全体の時間: 選んだのは {a} 分、案は {m} 分 {s} 秒。許容範囲から{excess}秒外れています。": "Total duration: you selected {a} min, the draft runs {m} min {s} sec. The draft is {excess} seconds outside the allowed range.",
   "出演者: 選んだのは {a} 人、案は {b} 人": "Cast: you selected {a} people, the draft has {b} people",
 };
 
@@ -8623,4 +8652,29 @@ Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
   "別の案として写す": "Copy as an alternative",
   "{cue} を別の案として写す": "Copy {cue} as an alternative",
   "明かりと時間を写します。別案は無効・未配置です。": "Copy the lighting appearance and timing. The alternative is disabled and unplaced."
+});
+
+// 案: 演者Qシートの裏回り・着替え。
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "裏回り・着替え": "Backstage crossover & quick change",
+  "ハケ": "Exit",
+  "次の出": "Next entrance",
+  "必要秒（裏回り＋着替え）": "Required seconds (crossover + change)",
+  "時刻を要確認": "Check cue times",
+  "使える秒数 {seconds}秒": "Available: {seconds} sec",
+  "{seconds}秒余り": "{seconds} sec to spare",
+  "ちょうど（余裕0秒）": "Exactly enough (0 sec to spare)",
+  "{seconds}秒不足": "{seconds} sec short",
+  "0より大きい秒数を入れてください。": "Enter a number of seconds greater than 0.",
+});
+// Costume visibility panel copy (proposal).
+Object.assign(window.SHOSAI_I18N_PACKS["en"].text, {
+  "衣装の見え方": "Costume visibility",
+  "見る席": "Viewing seat",
+  "照明キュー": "Lighting cue",
+  "照明キューを選んでください": "Choose a lighting cue",
+  "照明キューが削除されています": "That lighting cue was deleted",
+  "この照明キューは正面図で表示できません": "This lighting cue is unavailable in the front view",
+  "動く照明キューは表示できません": "Moving lighting cues are unavailable in this view",
+  "この席は正面図で表示できません": "This seat is unavailable in the front view",
 });

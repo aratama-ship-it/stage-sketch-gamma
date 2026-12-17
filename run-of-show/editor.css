@@ -356,9 +356,12 @@ html[data-stage-skin] .distribution-dialog button.primary{background:var(--gamma
   .ros-page-stack{--screen-page-width:var(--a4-long);--screen-page-gap:var(--page-gap);display:none}
   [data-paper-format="a4-portrait"] > .ros-page-stack{--screen-page-width:var(--a4-short)}
   .ros-page-stack:has(> #page-output:not([hidden])){
+    --scaled-screen-page-width:calc(var(--screen-page-width) * var(--page-scale));
     display:flow-root;
-    min-width:max(100%,calc(var(--screen-page-width) * var(--page-scale) + 2 * var(--s4)));
-    padding:var(--s4);
+    min-width:max(100%,var(--scaled-screen-page-width));
+    padding-block:var(--s4);
+    /* Share the scrollport space left after the paper and outer padding. */
+    padding-inline:clamp(0px,calc((100% - var(--scaled-screen-page-width)) / 2),var(--s4));
     overflow:clip;
   }
   .ros-page-stack > #page-output{--page-gap:calc(var(--screen-page-gap) / var(--page-scale))}
